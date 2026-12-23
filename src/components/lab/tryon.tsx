@@ -4,6 +4,7 @@ import type { Garment } from "@/contracts";
 import type { TryOnView } from "@/server/tryon";
 import { create } from "zustand";
 import { useLab } from "@/lab/store";
+import { GARMENTS } from "@/lib/catalog";
 
 type Phase =
   | { at: "idle" }
@@ -56,6 +57,7 @@ function TryOnFor({ garment }: { garment: Garment }) {
   const setConsent = (consent: boolean) => usePhoto.setState({ consent });
   const [phase, setPhase] = useState<Phase>({ at: "idle" });
   const [seconds, setSeconds] = useState(0);
+  const [worn, setWorn] = useState<Garment[]>([garment]);
   const input = useRef<HTMLInputElement>(null);
   const live = useRef(0);
 
@@ -90,15 +92,20 @@ function TryOnFor({ garment }: { garment: Garment }) {
     }
   };
 
-  const start = async (photoId: string) => {
+  const start = (photoId: string) => follow("/api/tryon", { photoId, garmentId: garment.id }, "Putting it on you");
+  // Clothsy wears one garment at a time, so an outfit is the next garment over the finished picture.
+  const addPiece = (tryonId: string, piece: Garment) => follow("/api/outfit", { tryonId, garmentId: piece.id }, `Adding the ${piece.title.toLowerCase()}`, piece);
+
+  const follow = async (url: string, what: Record<string, string>, note: string, piece?: Garment) => {
     const mine = ++live.current;
-    setPhase({ at: "working", note: "Putting it on you", since: clock() });
+    setPhase({ at: "working", note, since: clock() });
     try {
-      let view = await call<TryOnView>("/api/tryon", {
+      let view = await call<TryOnView>(url, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ consent: true, adult: true, photoId, garmentId: garment.id, requestId: crypto.randomUUID() }),
+        body: JSON.stringify({ consent: true, adult: true, ...what, requestId: crypto.randomUUID() }),
       });
+      setWorn((w) => (piece ? [...w, piece] : [garment]));
       const id = view.id;
       while (mine === live.current && (view.status === "pending" || view.verifyStatus === "running" || view.verifyStatus === "waiting")) {
         if (view.status === "failed") break;
@@ -112,6 +119,10 @@ function TryOnFor({ garment }: { garment: Garment }) {
       if (mine === live.current) setPhase({ at: "failed", message: (e as Error).message });
     }
   };
+
+  const has = (kinds: Garment["kind"][]) => worn.some((g) => kinds.includes(g.kind));
+  const goesWith = has(["dress"]) || (has(["trousers"]) && has(["tee", "shirt"])) ? [] : GARMENTS.filter((g) =>
+    (garment.sex === "unisex" || g.sex === garment.sex) && (has(["trousers"]) ? g.kind === "tee" || g.kind === "shirt" : g.kind === "trousers"));
 
   return (
     <section aria-labelledby="you-h">
@@ -138,13 +149,21 @@ function TryOnFor({ garment }: { garment: Garment }) {
       {phase.at === "done" && phase.view.resultUrl && (
         <figure className="mt-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, and optimising would strip the AI label in the file */}
-          <img src={phase.view.resultUrl} alt={`AI-generated preview of you wearing the ${garment.title}`} className="w-full rounded-xl bg-chalk" />
+          <img src={phase.view.resultUrl} alt={`AI-generated preview of you wearing the ${worn.map((g) => g.title).join(" and the ")}`} className="w-full rounded-xl bg-chalk" />
           <figcaption className="mt-2 text-quiet">
             {phase.view.testServer ? "Test server picture, not a real try-on." : "AI-generated try-on by Clothsy AI. Real fit, colour and drape may differ."}
             {phase.view.timings?.finishedMs && ` Ready in ${(phase.view.timings.finishedMs / 1000).toFixed(1)} s.`}
             {phase.view.verify && ` ${VERDICT[phase.view.verify.verdict]}${phase.view.verify.colour.deltaE00 !== null ? ` (difference ${phase.view.verify.colour.deltaE00.toFixed(1)})` : ""}.`}
           </figcaption>
-          <button className="btn btn-line mt-3" onClick={() => setPhase({ at: "idle" })}>Try again</button>
+          {goesWith.length > 0 && (
+            <div className="mt-4">
+              <h3 className="text-lg">Wear it with</h3>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {goesWith.map((g) => <button key={g.id} className="btn btn-ink" onClick={() => addPiece(phase.view.id, g)}>{g.title}</button>)}
+              </div>
+            </div>
+          )}
+          <button className="btn btn-line mt-3" onClick={() => setPhase({ at: "idle" })}>Start over</button>
         </figure>
       )}
     </section>

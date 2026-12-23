@@ -14,7 +14,7 @@ export function HeroStage() {
   useEffect(() => { const g = getGarment("rigid-jean-f")!; open(g); select("S", "sit"); }, [open, select]);
   const r = results[key(size, "sit")];
   const s = garment?.sizes.find((x) => x.label === size);
-  const v = r && s && garment ? rateSize(garment, s, { ...body, girths: { ...r.shape.girths, ...body.girths } }, getFabric(garment.fabricId)!, [r.summary]).moves[0] : null;
+  const v = r && s && garment ? rateSize(garment, s, body, getFabric(garment.fabricId)!, [r.summary]).moves[0] : null;
   return (
     <div className="relative h-full min-h-[30rem]">
       <Stage controls={false} wide />

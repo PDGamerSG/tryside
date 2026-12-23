@@ -16,7 +16,7 @@ export function Report() {
     const r = results[key(label, m)];
     if (!r) return null;
     const s = garment.sizes.find((x) => x.label === label)!;
-    return rateSize(garment, s, { ...body, girths: { ...r.shape.girths, ...body.girths } }, fabric, [r.summary]).moves[0];
+    return rateSize(garment, s, body, fabric, [r.summary]).moves[0];
   };
   const now = here ? rating(size, move) : null;
 
@@ -29,7 +29,7 @@ export function Report() {
         ) : report ? (
           <>
             <p className="text-3xl font-extrabold tracking-tight [font-variation-settings:'wdth'_112]">{report.recommended ? `Get size ${report.recommended}` : "Not sure"}</p>
-            <ul className="mt-2 space-y-1 text-quiet">{report.reasons.slice(0, 3).map((r) => <li key={r}>{r}</li>)}</ul>
+            <ul className="mt-2 space-y-1 text-quiet">{report.reasons.slice(0, 5).map((r) => <li key={r}>{r}</li>)}</ul>
           </>
         ) : (
           <>

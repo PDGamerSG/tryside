@@ -169,7 +169,7 @@ def dress():
     sleeves(bm, -0.05)
     shoulder = h.bone_head("LeftArm")
     for sign in (1, -1):
-        cut(bm, (sign * abs(shoulder[0]) * 0.84, 0, shoulder[2]), (sign, 0, 0), above=Z["bust"] + 0.03)
+        cut(bm, (sign * abs(shoulder[0]) * 0.74, 0, shoulder[2]), (sign, 0, 0.0), above=Z["bust"] + 0.005)
     neckline(bm, 0.008, 0.5)
     skirt(bm, 0.40, 0.42)
     return bm
@@ -201,6 +201,11 @@ def export(kind, bm):
     region = shell_region[[tree.find(c)[1] for c in co]].copy()
     low = kind == "dress"
     if low:
+        # Sleeveless, so nothing may follow the arms. Otherwise the armpit edge swings with them.
+        arms = [i for i, b in enumerate(h.bones) if "Arm" in b or "Hand" in b]
+        weights[:, h.bones.index("mixamorig:Spine2")] += weights[:, arms].sum(axis=1)
+        weights[:, arms] = 0
+        region[(region == 1) | (region == 2)] = 0
         below = co[:, 2] < max(Z["hip"], crotch + 0.03) - 1e-4
         region[below] = 0
         hips = h.bones.index("mixamorig:Hips")

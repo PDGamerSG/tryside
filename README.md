@@ -80,6 +80,7 @@ curl -X POST https://YOUR-HOST/api/v1/fit \
 
 - Ratings are estimates. Fabric values are engineering estimates, not lab measurements, and results have not yet been compared with real people wearing real clothes.
 - There are four garment shapes: tee, shirt, trousers and dress. A garment photo sets colour and print, not the exact cut.
+- The cloth drawing favours stability over exact physics. It uses reduced gravity, so ride-up is probably understated, and sleeves do not collide with the shirt body.
 - Skin and muscle are not simulated, so the change in girth comes from the skeleton's movement alone.
 - Photos, queues and limits are held in one server process.
 

@@ -50,7 +50,7 @@ export const useLab = create<LabState>((set, get) => {
           const wide = Object.values(results);
           set({
             results,
-            report: all ? buildReport(garment, { ...body, girths: { ...r.shape.girths, ...body.girths } }, fabric, wide.map((x) => ({ ...x.summary, positions: EMPTY, strain: EMPTY }))) : null,
+            report: all ? buildReport(garment, body, fabric, wide.map((x) => ({ ...x.summary, positions: EMPTY, strain: EMPTY }))) : null,
           });
         })
         .catch((e: Error) => group === String(run) && set({ error: e.message }));
