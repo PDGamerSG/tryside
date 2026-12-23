@@ -31,7 +31,7 @@ LOOKS = {
     "m": dict(
         macro=dict(gender=1.0, age=0.5, muscle=0.62, weight=0.45, proportions=0.85, height=0.55, cupsize=0.5, firmness=0.5),
         race=dict(asian=0.35, caucasian=0.4, african=0.25),
-        skin="young_asian_male", hair="hair/short02", brows="eyebrow006", lashes="eyelashes02", shoes="clothes/shoes04",
+        skin="young_asian_male", hair="hair/short04", brows="eyebrow009", lashes="eyelashes02", shoes="clothes/shoes04",
     ),
 }
 

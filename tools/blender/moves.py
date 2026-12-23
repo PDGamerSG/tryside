@@ -53,7 +53,7 @@ def walk(f, n):
         l_elbow=16 - 7 * math.cos(2 * math.pi * p), r_elbow=16 + 7 * math.cos(2 * math.pi * p),
         pelvis_turn=5 * math.cos(2 * math.pi * p), pelvis_list=3.5 * s,
         spine_turn=-9 * math.cos(2 * math.pi * p), spine_list=-3.5 * s,
-        adduct=2.5, sway=0.018 * s, spine=2, plant="lowest",
+        adduct=0.6, sway=0.018 * s, spine=2, plant="lowest",
     )
     return pose
 
@@ -65,14 +65,15 @@ def sit(f, n):
     return dict(
         l_hip=88 * k, r_hip=88 * k, l_knee=90 * k, r_knee=90 * k, l_ankle=2 * k, r_ankle=2 * k,
         pelvis_tilt=lean * 0.6, spine=6 * k + lean * 0.4,
-        l_arm=24 * k, r_arm=24 * k, l_elbow=12 + 46 * k, r_elbow=12 + 46 * k, plant="both",
+        # Filled in per body: the hands come to rest on the thighs.
+        lap=k, l_elbow=16, r_elbow=16, plant="both",
     )
 
 
 def reach(f, n):
     k = envelope(f, n, 26, 26)
     return dict(
-        l_arm=168 * k, r_arm=168 * k, l_elbow=12 - 6 * k, r_elbow=12 - 6 * k,
+        l_arm=168 * k, r_arm=168 * k, l_elbow=16 - 6 * k, r_elbow=16 - 6 * k,
         shrug=16 * k, spine=-9 * k, l_ankle=-14 * k, r_ankle=-14 * k, plant="lowest",
     )
 
@@ -82,7 +83,7 @@ def bend(f, n):
     return dict(
         pelvis_tilt=62 * k, spine=52 * k, neck=-14 * k,
         l_hip=66 * k, r_hip=66 * k, l_knee=10 * k, r_knee=10 * k, l_ankle=6 * k, r_ankle=6 * k,
-        l_arm=104 * k, r_arm=104 * k, l_elbow=12 - 4 * k, r_elbow=12 - 4 * k, plant="both",
+        l_arm=104 * k, r_arm=104 * k, l_elbow=16 - 4 * k, r_elbow=16 - 4 * k, plant="both",
     )
 
 
@@ -92,7 +93,7 @@ def climb(f, n):
         # An ordinary stair, about 18 cm, taken with the usual knee lift.
         l_hip=64 * k, l_knee=80 * k, l_ankle=8 * k, r_hip=-4 * k, r_knee=6 * k, r_ankle=8 * k,
         pelvis_tilt=8 * k, spine=8 * k, l_arm=-18 * k, r_arm=34 * k,
-        l_elbow=12 + 20 * k, r_elbow=12 + 34 * k, plant="right",
+        l_elbow=16 + 20 * k, r_elbow=16 + 34 * k, plant="right",
     )
 
 
@@ -117,6 +118,7 @@ class Poser:
         self.rest_elbow = {s: self._rest_elbow(s) for s in ("Left", "Right")}
         self.pronate = {s: self._pronation(s) for s in ("Left", "Right")}
         self.stand = self.solve(dict(plant="none"))[2]
+        self.lap = self._hands_in_lap()
 
     def head(self, name):
         return self.rest[P + name].translation
@@ -125,11 +127,12 @@ class Poser:
         d = self.head(side + "ForeArm") - self.head(side + "Arm")
         sign = 1 if side == "Left" else -1
         out = math.degrees(math.atan2(abs(d.x), -d.z))
-        return sign * (out - 9)
+        return sign * (out - 6)
 
     def _leg_adduct(self, side):
         d = self.head(side + "Foot") - self.head(side + "UpLeg")
-        return -math.degrees(math.atan2(d.x, -d.z)) * 0.72
+        # Feet under the hips, as people stand, instead of the wide bind pose.
+        return math.degrees(math.atan2(d.x, -d.z)) * 0.72
 
     def _curl_axis(self, side):
         along = (self.head(side + "HandMiddle2") - self.head(side + "HandMiddle1")).normalized()
@@ -154,6 +157,22 @@ class Poser:
         palm = (palm - axis * palm.dot(axis)).normalized()
         return math.degrees(math.atan2(axis.dot(palm.cross(want)), palm.dot(want))) * 0.8
 
+    def _hands_in_lap(self):
+        """Searches for the seated arm pose that rests a palm on the middle of the thigh."""
+        base = dict(l_hip=88, l_knee=90, l_ankle=2, spine=6, plant="none")
+        best = None
+        for arm in range(-20, 44, 4):
+            for elbow in range(24, 108, 5):
+                for inward in range(0, 34, 4):
+                    joints = self.solve(dict(base, l_arm=arm, l_elbow=elbow, l_in=inward))[2]
+                    hip, knee = joints["LeftUpLeg"], joints["LeftLeg"]
+                    target = hip.lerp(knee, 0.72) + Vector((0.015, 0, 0.108))
+                    miss = (joints["LeftHandMiddle1"] - target).length + abs(joints["LeftHand"].z - target.z - 0.015) * 0.6
+                    if best is None or miss < best[0]:
+                        best = (miss, dict(arm=arm, elbow=elbow, inward=inward))
+        print("LAP", round(best[0] * 100, 1), "cm", best[1])
+        return best[1]
+
     def rotations(self, a):
         g = lambda k: a.get(k, 0.0)
         out = {}
@@ -171,10 +190,11 @@ class Poser:
             low = rot("Y", self.lower[side])
             flex = g(s + "arm")
             out[side + "Shoulder"] = rot("Y", -sign * g("shrug"))
-            out[side + "Arm"] = rot("X", -flex) @ low
+            out[side + "Arm"] = rot("Z", -sign * g(s + "in")) @ rot("X", -flex) @ low
             axis = low.inverted() @ Vector((1, 0, 0))
             curl, along = self.curl[side]
-            twist = Matrix.Rotation(math.radians(self.pronate[side] / 2), 3, along)
+            turn = self.pronate[side] / 2 + sign * g("palm") / 2
+            twist = Matrix.Rotation(math.radians(turn), 3, along)
             out[side + "ForeArm"] = Matrix.Rotation(math.radians(self.rest_elbow[side] - g(s + "elbow")), 3, axis) @ twist
             out[side + "Hand"] = twist
             for finger, amount in (("Index", 12), ("Middle", 16), ("Ring", 19), ("Pinky", 22)):
@@ -184,6 +204,13 @@ class Poser:
 
     def solve(self, a):
         """Returns per-bone basis matrices, the root offset, and world joint positions."""
+        if a.get("lap"):
+            k, lap = a["lap"], self.lap
+            # The trunk leans while sitting down, so the shoulders undo that lean to keep the hands low.
+            lean = a.get("pelvis_tilt", 0) + a.get("spine", 0) - 6 * k
+            a = dict(a, palm=82 * k)
+            for s in ("l_", "r_"):
+                a[s + "arm"], a[s + "elbow"], a[s + "in"] = lap["arm"] * k + lean, 16 + (lap["elbow"] - 16) * k, lap["inward"] * k
         r = self.rotations(a)
         world, basis = {}, {}
         for n in self.order:

@@ -31,6 +31,46 @@ function propHeight(collider: Collider, motion: BodyMotion): number | null {
   return Number.isFinite(low) ? low : null;
 }
 
+/**
+ * Irons out solver noise before drawing. Each round shrinks slightly and then grows back, so
+ * real folds stay and the garment keeps its size. Open edges only follow their own loop.
+ */
+function iron(positions: Float32Array, template: GarmentTemplate, frames: number, rounds = 3) {
+  const n = template.positions.length / 3, uses = new Map<string, number>();
+  const id = (a: number, b: number) => (a < b ? a * n + b : b * n + a).toString();
+  for (let i = 0; i < template.triangles.length; i += 3)
+    for (let k = 0; k < 3; k++) {
+      const e = id(template.triangles[i + k], template.triangles[i + ((k + 1) % 3)]);
+      uses.set(e, (uses.get(e) ?? 0) + 1);
+    }
+  const edge = new Uint8Array(n), pairs: number[] = [];
+  const all = template.edges;
+  for (let e = 0; e < all.length; e += 2) if (uses.get(id(all[e], all[e + 1])) === 1) edge[all[e]] = edge[all[e + 1]] = 1;
+  for (let e = 0; e < all.length; e += 2) {
+    const [a, b] = [all[e], all[e + 1]], open = uses.get(id(a, b)) === 1;
+    if (open || !edge[a]) pairs.push(a, b);
+    if (open || !edge[b]) pairs.push(b, a);
+  }
+  const count = new Float32Array(n);
+  for (let i = 0; i < pairs.length; i += 2) count[pairs[i]]++;
+  const sum = new Float32Array(n * 3);
+  for (let f = 0; f < frames; f++) {
+    const o = f * n * 3;
+    for (let r = 0; r < rounds; r++)
+      for (const step of [0.5, -0.52]) {
+        sum.fill(0);
+        for (let i = 0; i < pairs.length; i += 2) {
+          const a = pairs[i] * 3, b = pairs[i + 1] * 3;
+          sum[a] += positions[o + b]; sum[a + 1] += positions[o + b + 1]; sum[a + 2] += positions[o + b + 2];
+        }
+        for (let v = 0; v < n; v++) {
+          if (!count[v]) continue;
+          for (let c = 0; c < 3; c++) positions[o + v * 3 + c] += step * (sum[v * 3 + c] / count[v] - positions[o + v * 3 + c]);
+        }
+      }
+  }
+}
+
 interface Prepared { shape: BodyShape; motion: BodyMotion; girths: Record<Zone, Float32Array> }
 export type Memo = Map<string, Prepared>;
 
@@ -50,6 +90,7 @@ export function runJob(job: LabJob, assets: Assets, memo: Memo = new Map()): Lab
     memo.set(key, known);
   }
   const cloth = simulate({ template: assets.template, size: job.size, fabric, motion: known.motion });
+  iron(cloth.positions, assets.template, known.motion.frames);
   // The verdict comes from how much the moving body grows, not from the cloth solver's contact
   // forces: it can be checked by hand and never rates a bigger size tighter. The solver gives
   // the drape and how far the hem rides up.

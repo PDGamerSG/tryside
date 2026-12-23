@@ -2,7 +2,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, type RefObject } from "react";
-import { AnimationMixer, BufferAttribute, Color, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type SkinnedMesh, Vector3 } from "three";
+import { AnimationMixer, BufferAttribute, Color, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, ShaderChunk, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { BodySex, GarmentKind, GarmentTemplate, Move } from "@/contracts";
 import type { BodyShape } from "@/body/shape";
@@ -48,6 +48,24 @@ function cutAbove(mesh: SkinnedMesh, y: number) {
   mesh.geometry.setIndex(keep);
 }
 
+/**
+ * Skin lets light travel under its surface, mostly red light, so shadow edges are soft and warm.
+ * Letting each colour channel wrap a little past the terminator gives that look at no cost.
+ */
+function skinMaterial(from: MeshStandardMaterial) {
+  const m = new MeshPhysicalMaterial({
+    map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, roughness: 1,
+    specularIntensity: 0.5, sheen: 0.18, sheenRoughness: 0.45, sheenColor: new Color("#ffc4ae"),
+  });
+  m.normalScale.set(0.7, 0.7);
+  m.onBeforeCompile = (shader) => {
+    const direct = ShaderChunk.lights_physical_pars_fragment.replace("vec3 irradiance = dotNL * directLight.color;", `vec3 bleed = vec3(0.34, 0.13, 0.07);
+      vec3 irradiance = clamp((dot(geometryNormal, directLight.direction) + bleed) / ((1.0 + bleed) * (1.0 + bleed)), 0.0, 1.0) * directLight.color;`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <lights_physical_pars_fragment>", direct);
+  };
+  return m;
+}
+
 interface Props { sex: BodySex; kind: GarmentKind; template: GarmentTemplate; shape: BodyShape; move: Move; fps: number; frame: RefObject<number> }
 
 export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
@@ -63,7 +81,7 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
       m.castShadow = m.receiveShadow = true;
       const old = m.material as MeshStandardMaterial;
       if (m.name === "body") {
-        m.material = new MeshPhysicalMaterial({ map: old.map, roughness: 0.56, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new Color("#ffb59a"), specularIntensity: 0.45 });
+        m.material = skinMaterial(old);
       } else {
         const next = old.clone();
         if (m.name === "eyes") Object.assign(next, { transparent: false, alphaTest: 0.5, roughness: 0.12, envMapIntensity: 0.6 });
