@@ -74,7 +74,7 @@ def reach(f, n):
     k = envelope(f, n, 26, 26)
     return dict(
         l_arm=168 * k, r_arm=168 * k, l_elbow=16 - 6 * k, r_elbow=16 - 6 * k,
-        shrug=16 * k, spine=-9 * k, l_ankle=-14 * k, r_ankle=-14 * k, plant="lowest",
+        shrug=32 * k, spine=-9 * k, l_ankle=-14 * k, r_ankle=-14 * k, plant="lowest",
     )
 
 
@@ -92,8 +92,8 @@ def climb(f, n):
     return dict(
         # An ordinary stair, about 18 cm, taken with the usual knee lift.
         l_hip=64 * k, l_knee=80 * k, l_ankle=8 * k, r_hip=-4 * k, r_knee=6 * k, r_ankle=8 * k,
-        pelvis_tilt=8 * k, spine=8 * k, l_arm=-18 * k, r_arm=34 * k,
-        l_elbow=16 + 20 * k, r_elbow=16 + 34 * k, plant="right",
+        pelvis_tilt=8 * k, spine=8 * k, l_arm=-12 * k, r_arm=20 * k,
+        l_elbow=16 + 12 * k, r_elbow=16 + 22 * k, plant="right",
     )
 
 
@@ -127,7 +127,8 @@ class Poser:
         d = self.head(side + "ForeArm") - self.head(side + "Arm")
         sign = 1 if side == "Left" else -1
         out = math.degrees(math.atan2(abs(d.x), -d.z))
-        return sign * (out - 6)
+        # Arms hang a little clear of the ribs, or skin and cloth cut through each other.
+        return sign * (out - 9)
 
     def _leg_adduct(self, side):
         d = self.head(side + "Foot") - self.head(side + "UpLeg")
@@ -197,7 +198,7 @@ class Poser:
             twist = Matrix.Rotation(math.radians(turn), 3, along)
             out[side + "ForeArm"] = Matrix.Rotation(math.radians(self.rest_elbow[side] - g(s + "elbow")), 3, axis) @ twist
             out[side + "Hand"] = twist
-            for finger, amount in (("Index", 12), ("Middle", 16), ("Ring", 19), ("Pinky", 22)):
+            for finger, amount in (("Index", 8), ("Middle", 11), ("Ring", 13), ("Pinky", 15)):
                 for j in (1, 2, 3):
                     out[f"{side}Hand{finger}{j}"] = Matrix.Rotation(math.radians(-amount * (1 if j == 1 else 1.3)), 3, curl)
         return out

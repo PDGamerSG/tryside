@@ -67,7 +67,8 @@ export function buildMotion(collider: Collider, shape: BodyShape, clip: Clip, te
   const arms = Uint8Array.from({ length: count }, (_, v) => {
     let best = 0;
     for (let k = 1; k < 4; k++) if (collider.skinWeight[v * 4 + k] > collider.skinWeight[v * 4 + best]) best = k;
-    return /Arm|Hand/.test(collider.bones[collider.skinIndex[v * 4 + best]]) ? 1 : 0;
+    const bone = collider.bones[collider.skinIndex[v * 4 + best]];
+    return /ForeArm|Hand/.test(bone) ? 2 : /Arm/.test(bone) ? 1 : 0;
   });
   const bodyPositions = new Float32Array(clip.frames * rest.length);
   const bodyNormals = new Float32Array(clip.frames * rest.length);

@@ -54,8 +54,8 @@ function Props3D({ move, y, scale }: { move: Move; y: number | null; scale: numb
   }
   const top = Math.max(0.05, y - 0.03);
   return (
-    <mesh position={[0.1 * scale, top / 2, 0.36 * scale]} castShadow receiveShadow>
-      <boxGeometry args={[0.46, top, 0.42]} />
+    <mesh position={[0.1 * scale, top / 2, 0.3 * scale]} castShadow receiveShadow>
+      <boxGeometry args={[0.42, top, 0.32]} />
       <meshStandardMaterial color="#141414" roughness={0.55} />
     </mesh>
   );
@@ -70,7 +70,7 @@ function Framing({ wide, tall }: { wide: boolean; tall: number }) {
     const d = (aspect < 0.62 ? 5.2 : 4.75) * Math.max(1, tall / 165);
     camera.position.set(wide ? d * 0.5 : d * 0.4, 1.2, d * 0.9);
     // The home page has captions under the figure, so aim lower to lift it clear of them.
-    camera.lookAt(0, (wide ? 0.62 : 0.98) * Math.max(1, tall / 165), 0);
+    camera.lookAt(0, (wide ? 0.62 : 0.94) * Math.max(1, tall / 165), 0);
     // Beside the title on wide screens, so nothing written ever covers a raised hand.
     const side = !wide && size.width > 700 ? size.width * 0.09 : 0;
     if (camera instanceof PerspectiveCamera) camera.setViewOffset(size.width, size.height, -side, 0, size.width, size.height);
@@ -117,7 +117,7 @@ export default function Stage({ controls = true, wide = false }: { controls?: bo
           <Props3D move={shown.result.move} y={shown.result.propY} scale={shown.result.shape.scale} />
         </Suspense>
       )}
-      {controls && <OrbitControls target={[0, 0.98 * Math.max(1, body.heightCm / 165), 0]} enablePan={false} minDistance={1.4} maxDistance={6} maxPolarAngle={Math.PI * 0.54} />}
+      {controls && <OrbitControls target={[0, 0.94 * Math.max(1, body.heightCm / 165), 0]} enablePan={false} minDistance={1.4} maxDistance={6} maxPolarAngle={Math.PI * 0.54} />}
     </Canvas>
   );
 }
