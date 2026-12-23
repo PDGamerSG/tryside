@@ -35,6 +35,28 @@ describe.each<BodySex>(["f", "m"])("body %s", (sex) => {
     expect(s.estimated).toEqual(["thigh", "upperarm", "neck"]);
   });
 
+  it("never crosses the arms, in any move", () => {
+    const shape = shapeBody(collider, { sex, heightCm: collider.heightCm, girths: {} });
+    const template = json<GarmentTemplate>(`garments/tee-${sex}.json`);
+    const strongest = (v: number) => {
+      let best = 0;
+      for (let k = 1; k < 4; k++) if (collider.skinWeight[v * 4 + k] > collider.skinWeight[v * 4 + best]) best = k;
+      return collider.bones[collider.skinIndex[v * 4 + best]];
+    };
+    const bones = Array.from({ length: collider.positions.length / 3 }, (_, v) => strongest(v));
+    for (const m of MOVES) {
+      const mo = buildMotion(collider, shape, skeleton.clips[m], template);
+      for (let f = 0; f < mo.frames; f += 3) {
+        const middle = (side: string) => {
+          const x = bones.flatMap((b, v) => (b.includes(side + "ForeArm") ? [mo.bodyPositions[(f * bones.length + v) * 3]] : []));
+          return x.reduce((a, b) => a + b, 0) / x.length;
+        };
+        // The body faces +Z, so its left is at +X. Forearms closer than this would touch.
+        expect(middle("Left") - middle("Right"), `${m} frame ${f}`).toBeGreaterThan(0.1);
+      }
+    }
+  });
+
   it("keeps the feet on the floor and the body whole through each move", () => {
     const shape = shapeBody(collider, { sex, heightCm: collider.heightCm, girths: {} });
     const template = json<GarmentTemplate>(`garments/trousers-${sex}.json`);

@@ -2,7 +2,7 @@ import type { BodyMotion, GarmentTemplate, Move } from "@/contracts";
 import type { Clip } from "./glb";
 import { morphed, type BodyShape, type Collider } from "./shape";
 
-function skin(out: Float32Array, o: number, rest: Float32Array, index: ArrayLike<number>, weight: ArrayLike<number>, m: Float32Array, mo: number, scale: number) {
+export function skin(out: Float32Array, o: number, rest: Float32Array, index: ArrayLike<number>, weight: ArrayLike<number>, m: Float32Array, mo: number, scale: number) {
   for (let v = 0; v < rest.length / 3; v++) {
     const x = rest[v * 3], y = rest[v * 3 + 1], z = rest[v * 3 + 2];
     let a = 0, b = 0, c = 0;

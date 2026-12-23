@@ -107,7 +107,7 @@ export function runJob(job: LabJob, assets: Assets, memo: Memo = new Map()): Lab
   if (!known) {
     const shape = shapeBody(assets.collider, job.body);
     const motion = buildMotion(assets.collider, shape, assets.skeleton.clips[job.move], assets.template);
-    known = { shape, motion, girths: bodyGirths(assets.collider, shape, motion, morphed(assets.collider, shape.morphs)) };
+    known = { shape, motion, girths: bodyGirths(assets.collider, shape, motion, morphed(assets.collider, shape.morphs), assets.skeleton.clips[job.move]) };
     if (memo.size > 5) memo.delete(memo.keys().next().value!);
     memo.set(key, known);
   }
