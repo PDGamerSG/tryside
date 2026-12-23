@@ -64,6 +64,11 @@ export function buildMotion(collider: Collider, shape: BodyShape, clip: Clip, te
   const rest = morphed(collider, shape.morphs);
   const cloth = drapeTemplate(collider, rest, template);
   const count = rest.length / 3, bones = clip.matrices.length / clip.frames / 16;
+  const arms = Uint8Array.from({ length: count }, (_, v) => {
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (collider.skinWeight[v * 4 + k] > collider.skinWeight[v * 4 + best]) best = k;
+    return /Arm|Hand/.test(collider.bones[collider.skinIndex[v * 4 + best]]) ? 1 : 0;
+  });
   const bodyPositions = new Float32Array(clip.frames * rest.length);
   const bodyNormals = new Float32Array(clip.frames * rest.length);
   const garmentTargets = new Float32Array(clip.frames * cloth.length);
@@ -73,5 +78,5 @@ export function buildMotion(collider: Collider, shape: BodyShape, clip: Clip, te
     normals(bodyNormals, f * rest.length, bodyPositions, collider.triangles, count);
     skin(garmentTargets, f * cloth.length, cloth, template.skinIndex, template.skinWeight, clip.matrices, m, shape.scale);
   }
-  return { move: clip.name as Move, fps: clip.fps, frames: clip.frames, bodyVertexCount: count, bodyPositions, bodyNormals, garmentTargets };
+  return { move: clip.name as Move, fps: clip.fps, frames: clip.frames, bodyVertexCount: count, arms, bodyPositions, bodyNormals, garmentTargets };
 }

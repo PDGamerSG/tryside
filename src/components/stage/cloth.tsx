@@ -5,7 +5,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, MeshPhysicalMaterial, Repe
 import type { Fabric, GarmentTemplate } from "@/contracts";
 import { strainColor, strainLevel } from "@/lib/strain";
 import { POSITION_UNIT, STRAIN_UNIT, type LabResult } from "@/lab/protocol";
-import { garmentTexture, printTexture, weaveTexture } from "./patterns";
+import { garmentTexture, printTexture, weaveTexture, yarnTexture } from "./patterns";
 
 interface Props { template: GarmentTemplate; result: LabResult; fabric: Fabric; color: string; print?: string; heat: boolean; frame: RefObject<number> }
 
@@ -78,10 +78,14 @@ export function Cloth({ template, result, fabric, color, print, heat, frame }: P
     bump.wrapS = bump.wrapT = RepeatWrapping;
     bump.channel = 1;
     const satin = fabric.id === "silk-satin";
-    const uniforms = { backMap: { value: back }, heatAmount: { value: 1 } };
+    const yarn = yarnTexture(fabric.id);
+    yarn.wrapS = yarn.wrapT = RepeatWrapping;
+    yarn.anisotropy = 8;
+    const uniforms = { backMap: { value: back }, yarnMap: { value: yarn }, heatAmount: { value: 1 } };
     const material = new MeshPhysicalMaterial({
       map: front, bumpMap: bump, bumpScale: satin ? 0.1 : 0.7, side: DoubleSide,
-      roughness: satin ? 0.36 : 0.9, sheen: satin ? 0.8 : 0.35, sheenRoughness: satin ? 0.3 : 0.8, sheenColor: color,
+      // Satin glows along its folds instead of mirroring lights the way vinyl does.
+      roughness: satin ? 0.52 : 0.92, specularIntensity: satin ? 0.55 : 0.3, sheen: satin ? 1 : 0.35, sheenRoughness: satin ? 0.38 : 0.8, sheenColor: color,
     });
     material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms);
@@ -89,15 +93,16 @@ export function Cloth({ template, result, fabric, color, print, heat, frame }: P
         .replace("#include <common>", "#include <common>\nattribute float facing;\nattribute vec4 heat;\nvarying float vFacing;\nvarying vec4 vHeat;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFacing = facing;\nvHeat = heat;");
       s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform sampler2D backMap;\nuniform float heatAmount;\nvarying float vFacing;\nvarying vec4 vHeat;")
+        .replace("#include <common>", "#include <common>\nuniform sampler2D backMap;\nuniform sampler2D yarnMap;\nuniform float heatAmount;\nvarying float vFacing;\nvarying vec4 vHeat;")
         .replace("#include <map_fragment>", `vec4 cloth = vFacing >= 0.0 ? texture2D(map, vMapUv) : texture2D(backMap, vMapUv);
           diffuseColor *= cloth;
+          diffuseColor.rgb *= 0.45 + 1.1 * texture2D(yarnMap, vBumpMapUv * 0.045).r;
           diffuseColor.rgb = mix(diffuseColor.rgb, vHeat.rgb, heatAmount * vHeat.a * 0.92);`);
     };
     return { material, uniforms };
   }, [template, color, fabric, print]);
 
-  useEffect(() => () => { material.map?.dispose(); material.bumpMap?.dispose(); uniforms.backMap.value.dispose(); material.dispose(); }, [material, uniforms]);
+  useEffect(() => () => { material.map?.dispose(); material.bumpMap?.dispose(); uniforms.backMap.value.dispose(); uniforms.yarnMap.value.dispose(); material.dispose(); }, [material, uniforms]);
   useEffect(() => () => { geometry.dispose(); base.dispose(); }, [geometry, base]);
 
   useFrame((_, dt) => {

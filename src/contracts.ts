@@ -94,6 +94,8 @@ export interface BodyMotion {
   fps: number;
   frames: number;
   bodyVertexCount: number;
+  /** Per body vertex, 1 when it is arm or hand. Sleeveless garments must not catch on it. */
+  arms?: Uint8Array;
   bodyPositions: Float32Array;
   bodyNormals: Float32Array;
   /** Garment vertices carried by the skeleton alone, before any cloth physics. */

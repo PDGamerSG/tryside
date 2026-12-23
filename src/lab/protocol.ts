@@ -30,3 +30,6 @@ export const STRAIN_UNIT = 1 / 500;
 
 export type ToWorker = { id: number; job: LabJob };
 export type FromWorker = { id: number; result: LabResult } | { id: number; error: string };
+
+/** The stool in the sit move, metres. Its centre is this far behind the standing point at scale 1. */
+export const SEAT = { radius: 0.24, back: 0.36 };

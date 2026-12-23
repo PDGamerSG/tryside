@@ -139,11 +139,13 @@ export function labelBody(
     if (z === HIP || z === THIGH) lower[template.edges[e * 2]] = lower[template.edges[e * 2 + 1]] = 1;
   }
   const reach = walk((v) => (lower[v] ? 0 : REACH - REACH_UPPER));
+  // A hanging arm touches the ribs, so closeness alone would let a bodice wrap around it.
+  const bare = template.edgeZone.includes(UPPERARM) ? undefined : motion.arms;
   const distances = PARTS.map((part) => walk((v) => (clothParts[v] === part ? 0 : Infinity)));
   const parts = new Uint8Array(count);
   let any = false;
   for (let b = 0; b < count; b++) {
-    if (reach[b] > REACH) continue;
+    if (reach[b] > REACH || bare?.[b]) continue;
     const nearest = Math.min(...distances.map((d) => d[b]));
     PARTS.forEach((part, i) => {
       if (distances[i][b] <= nearest + OVERLAP) parts[b] |= part;

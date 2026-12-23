@@ -118,7 +118,7 @@ def skirt(bm, length, flare):
     ring = loops(bm)[0]
     start = np.array([v.co for v in ring])
     centre = start.mean(axis=0)
-    rows = max(8, round(length / 0.022))
+    rows = max(3, round(length / 0.02))
     prev = ring
     for r in range(1, rows + 1):
         t = r / rows
@@ -135,19 +135,26 @@ def skirt(bm, length, flare):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
 
+# Lowest height at which the trunk is still one tube. Below it the shell splits into legs, and a
+# hem cut there gets pinched between them, so anything longer hangs straight down from here.
+TUBE = max(Z["hip"], crotch + 0.03) + 0.004
+
+
 def tee():
     bm = shell()
-    cut(bm, (0, 0, Z["hip"] - 0.005), (0, 0, -1))
+    cut(bm, (0, 0, TUBE), (0, 0, -1))
     sleeves(bm, 0.66)
     neckline(bm, 0.005, 0.42)
+    skirt(bm, 0.03, 0.015)
     return bm
 
 
 def shirt():
     bm = shell()
-    cut(bm, (0, 0, Z["hip"] - 0.035), (0, 0, -1))
+    cut(bm, (0, 0, TUBE), (0, 0, -1))
     sleeves(bm, 1.93)
     neckline(bm, -0.012, 0.25)
+    skirt(bm, 0.075, 0.03)
     return bm
 
 
@@ -179,8 +186,8 @@ def dress():
 def ease(kind, co, region):
     e = np.ones(len(co))
     if kind == "trousers":
-        below = np.clip((crotch - 0.12 - co[:, 2]) / 0.28, 0, 1)
-        e *= 1 + 0.30 * below
+        below = np.clip((crotch - 0.28 - co[:, 2]) / 0.26, 0, 1)
+        e *= 1 + 0.26 * below
     if kind == "shirt":
         reach = np.abs(co[:, 0])
         e *= 1 + 0.12 * np.clip((reach - 0.36) / 0.12, 0, 1)

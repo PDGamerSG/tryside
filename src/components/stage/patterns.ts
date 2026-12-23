@@ -122,3 +122,31 @@ export function weaveTexture(fabricId: string): CanvasTexture {
   g.putImageData(img, 0, 0);
   return new CanvasTexture(canvas);
 }
+
+/**
+ * Uneven yarn, seen from a normal viewing distance. Linen has thick and thin threads both ways,
+ * denim has faint streaks down the leg, wool is lightly mottled, and satin is perfectly even.
+ */
+export function yarnTexture(fabricId: string): CanvasTexture {
+  const n = 512, canvas = document.createElement("canvas");
+  canvas.width = canvas.height = n;
+  const g = canvas.getContext("2d")!;
+  g.fillStyle = "#808080";
+  g.fillRect(0, 0, n, n);
+  // A small fixed sequence keeps every visit looking the same.
+  let seed = 11;
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const threads = (count: number, strength: number, down: boolean, long: number) => {
+    for (let i = 0; i < count; i++) {
+      const at = next() * n, from = next() * n, size = 40 + next() * long, tone = next() > 0.5 ? 255 : 0;
+      g.fillStyle = `rgba(${tone},${tone},${tone},${strength * (0.4 + next() * 0.6)})`;
+      const w = 0.7 + next() * 1.6;
+      for (const wrap of [0, -n]) if (down) g.fillRect(at, from + wrap, w, size); else g.fillRect(from + wrap, at, size, w);
+    }
+  };
+  if (fabricId === "linen") { threads(1500, 0.2, true, 220); threads(1500, 0.24, false, 220); }
+  else if (fabricId.endsWith("denim")) { threads(1700, 0.17, true, 330); threads(300, 0.07, false, 120); }
+  else if (fabricId === "wool-suiting") { threads(1300, 0.1, true, 90); threads(1300, 0.1, false, 90); }
+  else if (fabricId !== "silk-satin") { threads(600, 0.05, true, 140); threads(400, 0.04, false, 140); }
+  return new CanvasTexture(canvas);
+}

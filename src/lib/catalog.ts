@@ -27,7 +27,7 @@ export const GARMENTS: readonly Garment[] = [
     sizes: chart(["bust", "waist", "hip"], [["XS", 86, 70, 98], ["S", 90, 74, 102], ["M", 95, 79, 107], ["L", 101, 85, 113], ["XL", 108, 92, 120]]), imageUrl: "/products/satin-dress-f.jpg", priceCents: 14900, currency: "USD",
   },
   {
-    id: "poplin-shirt-f", title: "Fitted cotton poplin shirt", kind: "shirt", sex: "f", fabricId: "cotton-poplin", color: "#a9c6ea",
+    id: "poplin-shirt-f", title: "Band-collar poplin shirt", kind: "shirt", sex: "f", fabricId: "cotton-poplin", color: "#a9c6ea",
     sizes: chart(["bust", "waist", "hip", "upperarm"], [["XS", 88, 74, 96, 29], ["S", 92, 78, 100, 30.5], ["M", 97, 83, 105, 32.5], ["L", 103, 89, 111, 35], ["XL", 110, 96, 118, 38]]), imageUrl: "/products/poplin-shirt-f.jpg", priceCents: 6900, currency: "USD",
   },
   {
@@ -39,7 +39,7 @@ export const GARMENTS: readonly Garment[] = [
     sizes: chart(["waist", "hip", "thigh"], MENS_TROUSERS), imageUrl: "/products/wool-trouser-m.jpg", priceCents: 15900, currency: "USD",
   },
   {
-    id: "linen-shirt-m", title: "Slim linen shirt", kind: "shirt", sex: "m", fabricId: "linen", color: "#e8dcc4",
+    id: "linen-shirt-m", title: "Band-collar linen shirt", kind: "shirt", sex: "m", fabricId: "linen", color: "#e8dcc4",
     sizes: chart(["bust", "waist", "hip", "upperarm"], [["S", 98, 86, 96, 34], ["M", 104, 92, 102, 36], ["L", 110, 98, 108, 38.5], ["XL", 117, 106, 115, 41.5]]), imageUrl: "/products/linen-shirt-m.jpg", priceCents: 7900, currency: "USD",
   },
   {

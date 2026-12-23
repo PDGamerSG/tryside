@@ -7,7 +7,7 @@ import type { Garment, GarmentTemplate, Move } from "@/contracts";
 import { getFabric } from "@/fit/fabrics";
 import { templatePath } from "@/lib/catalog";
 import { key, useLab } from "@/lab/store";
-import type { LabResult } from "@/lab/protocol";
+import { SEAT, type LabResult } from "@/lab/protocol";
 import { Cloth } from "./cloth";
 import { Human } from "./human";
 
@@ -44,9 +44,9 @@ function Props3D({ move, y, scale }: { move: Move; y: number | null; scale: numb
   if (move === "sit") {
     const top = Math.max(0.1, y - 0.004);
     return (
-      <group position={[0, 0, -0.36 * scale]}>
+      <group position={[0, 0, -SEAT.back * scale]}>
         <mesh position={[0, top / 2, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[0.23, 0.25, top, 48]} />
+          <cylinderGeometry args={[SEAT.radius - 0.008, SEAT.radius, top, 48]} />
           <meshStandardMaterial color="#141414" roughness={0.55} />
         </mesh>
       </group>
@@ -96,8 +96,8 @@ export default function Stage({ controls = true, wide = false }: { controls?: bo
       {/* A lookbook rig: broad key from the front left, dim fill, and a strong rim to lift the figure off the backdrop. */}
       <directionalLight position={[2, 3.2, 3.8]} intensity={3.1} color="#fff6ea" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={5}
         shadow-camera-left={-1.6} shadow-camera-right={1.6} shadow-camera-top={2.4} shadow-camera-bottom={-0.6} />
-      <directionalLight position={[-2.6, 2.6, -2.8]} intensity={2.6} color="#fffaf0" />
-      <directionalLight position={[2.2, 1.8, -3]} intensity={1.1} color="#fffaf0" />
+      <directionalLight position={[-2.6, 2.6, -2.8]} intensity={1.7} color="#fffaf0" />
+      <directionalLight position={[2.2, 1.8, -3]} intensity={0.8} color="#fffaf0" />
       <Environment resolution={256} environmentIntensity={0.95}>
         <color attach="background" args={["#6b665c"]} />
         <Lightformer form="rect" intensity={3.2} position={[2.5, 3, 4]} target={[0, 1, 0]} scale={[3.5, 3.5, 1]} />
