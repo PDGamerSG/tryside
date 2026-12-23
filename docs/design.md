@@ -1,0 +1,46 @@
+# Tryside design
+
+## Problem
+
+Online apparel is returned far more often than in-store apparel, and size or fit is the most common reason. Try-on images answer "does it suit me?". Size charts answer "does it match my tape measure?". Neither answers "can I sit down in it?".
+
+## Users
+
+- **Shopper:** choosing between two sizes and wants to know which one still works when they move.
+- **Store:** wants fewer fit returns and a product-page widget that needs no 3D scans.
+
+## Experience
+
+1. Pick a garment, or upload a garment photo with its size chart.
+2. Enter height and body measurements. Optionally add a photo, with consent.
+3. A 3D human with those proportions wears the garment and performs five moves.
+4. Fabric strain is shown on the garment, with slow-motion replay of the worst moment.
+5. Every size gets a rating per move, a recommendation, or a plain "not sure".
+6. Meanwhile Clothsy generates the photorealistic image, which is checked against the product photo.
+
+## Architecture
+
+| Unit | Responsibility | Depends on |
+|---|---|---|
+| `tools/blender` | Generates the rigged human, body-shape targets, moves and garment templates as GLB | Blender, MPFB |
+| `src/sim` | Cloth solver and strain measurement. Pure TypeScript, no DOM, runs in a worker and in Node | nothing |
+| `src/fit` | Turns strain into ratings, a size recommendation and a confidence level | `src/sim` output |
+| `src/server/clothsy` | Upload, create, poll, idempotency, credit guard | Clothsy API |
+| `src/server/garment` | Reads garment type, fabric and size chart from a photo | Claude API |
+| `src/server/graph` | Links garments, sizes, fabrics, bodies and outcomes | Neo4j, with an in-memory fallback |
+| `src/server/voice` | Speech in and out for Indian languages | Sarvam |
+| `src/app` | Pages, API routes, embeddable widget | all of the above |
+
+## Rules
+
+- Ratings are simulation estimates. The interface says so, and shows "not sure" when inputs are missing or two sizes are too close to call.
+- One garment photo cannot give an exact 3D garment. The photo sets colour, print and category on a matching template. Photorealism comes from Clothsy.
+- API keys stay on the server. Photos are never stored by Tryside. Consent is required before upload.
+- Every generated image is labelled as AI-generated.
+- With no key, the app says that a feature is off. It never shows a fake result as a real one.
+
+## Testing
+
+- Solver: known-answer tests (a stretched strip reports the right strain, a loose garment reports almost none, a larger size never reports more strain than a smaller one).
+- Clothsy client: contract tests against a local stub built from the documented responses, then live runs with a real key.
+- App: browser run of the full path on desktop and phone sizes.
