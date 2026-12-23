@@ -74,7 +74,8 @@ def reach(f, n):
     k = envelope(f, n, 26, 26)
     return dict(
         l_arm=168 * k, r_arm=168 * k, l_elbow=16 - 6 * k, r_elbow=16 - 6 * k,
-        shrug=32 * k, spine=-9 * k, l_ankle=-14 * k, r_ankle=-14 * k, plant="lowest",
+        # Lifting the shoulders tips raised arms inward, so they open by as much and a little more.
+        shrug=26 * k, open=33 * k, spine=-9 * k, l_ankle=-14 * k, r_ankle=-14 * k, plant="lowest",
     )
 
 
@@ -188,7 +189,7 @@ class Poser:
             out[side + "UpLeg"] = rot("X", -g(s + "hip")) @ rot("Y", self.stance[side] + sign * g("adduct"))
             out[side + "Leg"] = rot("X", g(s + "knee"))
             out[side + "Foot"] = rot("X", -g(s + "ankle"))
-            low = rot("Y", self.lower[side])
+            low = rot("Y", self.lower[side] - sign * g("open"))
             flex = g(s + "arm")
             out[side + "Shoulder"] = rot("Y", -sign * g("shrug"))
             out[side + "Arm"] = rot("Z", -sign * g(s + "in")) @ rot("X", -flex) @ low

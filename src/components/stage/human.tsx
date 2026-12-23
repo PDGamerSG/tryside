@@ -111,9 +111,9 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
         continue;
       }
       const touching = near(pos, template.positions, 0.022);
-      const dressed = base ? near(pos, source(base).getAttribute("position").array, 0.028) : null;
+      const dressed = base ? near(pos, source(base).getAttribute("position").array, 0.034) : null;
       // Skin under both layers has to clear the base layer, which has itself moved in.
-      sink(m, (v) => (dressed?.[v] ? (under[v] ? 0.03 : 0.018) : touching[v] ? 0.011 : 0));
+      sink(m, (v) => (dressed?.[v] ? (under[v] ? 0.03 : 0.022) : touching[v] ? 0.011 : 0));
     }
   }, [meshes, kind, template, gltf]);
 
