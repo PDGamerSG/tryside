@@ -159,6 +159,8 @@ class Fit:
         self.body = h.co[:BODY_VERTS]
         faces = [f for f in h.faces if all(v < BODY_VERTS for v in f)]
         self.tree = BVHTree.FromPolygons(self.body.tolist(), faces)
+        tri = np.array([t for f in faces for t in ((f[0], f[1], f[2]), (f[0], f[2], f[-1]))])
+        self.facing = normals(self.body, tri)
         self.points = KDTree(BODY_VERTS)
         used = np.unique([v for f in faces for v in f])
         for i in used:
@@ -316,8 +318,15 @@ class Fit:
         """Weights and morphs. The trunk and limbs copy the measuring body, hands and head keep their own."""
         idx = np.empty((len(co), 4), int)
         w = np.empty((len(co), 4))
+        _, first, weld = np.unique(co.round(5), axis=0, return_index=True, return_inverse=True)
+        weld = weld.ravel()
+        tris = weld[a.tris]
+        facing = normals(co[first], tris)[weld]
         for i, c in enumerate(co):
-            near = self.points.find_n(c, 4)
+            near = self.points.find_n(c, 16)
+            # In the armpit the arm and the ribs almost touch. Only copy from skin that faces the same way.
+            same = [q for q in near if self.facing[q[1]] @ facing[i] > 0.35]
+            near = (same + [q for q in near if q not in same])[:4] if len(same) < 4 else same[:4]
             idx[i], w[i] = [q[1] for q in near], [1 / max(q[2], 1e-4) for q in near]
         w /= w.sum(1, keepdims=True)
         own = np.zeros((len(co), len(self.h.bones)))
@@ -325,6 +334,16 @@ class Fit:
             own[:, self.h.bones.index(P + name)] += a.weights[:, i]
         m = self.limits(co)[:, None]
         weights = (self.h.weights[idx] * w[..., None]).sum(1) * m + own * (1 - m)
+        # Neighbours that copied from different places would tear apart when a limb moves.
+        weights, m = weights[first], m[first]
+        e = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
+        e = np.unique(np.concatenate([e, e[:, ::-1]]), axis=0)
+        count = np.maximum(np.bincount(e[:, 0], minlength=len(first)), 1)[:, None]
+        for _ in range(4):
+            around = np.zeros_like(weights)
+            np.add.at(around, e[:, 0], weights[e[:, 1]])
+            weights += (around / count - weights) * 0.5 * m
+        weights = weights[weld]
         return weights, {k: (d[idx] * w[..., None]).sum(1) for k, d in self.h.morphs.items()}
 
 

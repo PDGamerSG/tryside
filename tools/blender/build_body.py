@@ -26,7 +26,7 @@ CAST = {
         skin=("Sports_Female_01", ((0.0, 0.75, 0.18, 1.0), (0.82, 0.75, 1.0, 1.0), (0.02, 0.44, 0.98, 0.92), (0.36, 0.29, 0.64, 0.55), (0.01, 0.01, 0.3, 0.46), (0.7, 0.01, 0.99, 0.46), *SHOES)),
         parts=dict(
             shoes=("Sports_Female_02", *SHOES),
-            base_top=("Sports_Female_02", (0.36, 0.21, 0.64, 0.545), (0.36, 0.63, 0.64, 1.0), (0.32, 0.21, 0.36, 0.41), (0.64, 0.21, 0.68, 0.41)),
+            base_top=("Sports_Female_02", (0.36, 0.21, 0.64, 0.536), (0.36, 0.63, 0.64, 1.0), (0.32, 0.21, 0.36, 0.41), (0.64, 0.21, 0.68, 0.41)),
             base_bottom=("Female_Adult_08", (0.0, 0.0, 0.31, 0.42), (0.69, 0.0, 1.0, 0.42)),
         ),
     ),
@@ -207,6 +207,16 @@ def crop_of(a, tris):
 
 
 skin, face = avatars[cast["skin"][0]], avatars[cast["head"]]
+if sex == "f":
+    # A ponytail hangs from the head but rests on the back, so its end follows the spine when she bends.
+    at = places[face.name]
+    tie = fit.eye_to + [0, 0.17, -0.09]
+    t = np.where((at[:, 1] > fit.eye_to[1] + 0.13) & (np.abs(at[:, 0]) < 0.09), smooth((tie[2] - at[:, 2]) / 0.16), 0)[:, None]
+    tail = np.isin(np.arange(len(at)), face.tris[(face.kind == "opacity") | face.patch("head", (0.4, 0.0, 1.0, 0.36))])[:, None]
+    back = np.zeros(len(h.bones))
+    back[h.bones.index("mixamorig:Neck")], back[h.bones.index("mixamorig:Spine2")] = 0.4, 0.6
+    weights, morphs = bones[face.name]
+    bones[face.name] = (np.where(tail, weights * (1 - t) + back * t, weights), morphs)
 eye_box = (0.2, 0.0, 0.33, 0.14)
 eyes = face.patch("head", eye_box)
 head = (face.kind == "head") & ~eyes
@@ -229,6 +239,14 @@ for name, (source, *boxes) in cast["parts"].items():
     if name == "shoes":
         # In the held poses the ankles stand 9 mm lower than in the bind pose. Thinner shoes keep the soles on the floor.
         co = places[source] * [1, 1, 0.91] + [0, 0, 0.009]
+    if name == "base_bottom" and sex == "f":
+        # Her jeans are cut low. Raise the waist, so no skin shows between them and a top that rides up.
+        t = smooth((co[:, 2] - 0.86) / 0.11)
+        co = co + np.stack([0 * t, 0 * t, 0.09 * t], 1)
+        for i in np.nonzero(t > 0)[0]:
+            hit, away, _, _ = fit.tree.find_nearest(Vector(co[i]))
+            snug = np.array(hit) + np.array(away) * 0.009
+            co[i] = co[i] * (1 - t[i]) + snug * t[i]
     parts[name] = (source, tris, co)
 
 smile = {k: d * fit.size for k, d in face.keys.items()}
@@ -282,6 +300,16 @@ def clean_neck(px):
     return px
 
 
+def even_tank(px):
+    """Removes the shadows painted into the tank's folds and under the ponytail. The page casts real ones."""
+    n = len(px)
+    box = np.s_[int(0.2 * n):, int(0.32 * n):int(0.68 * n)]
+    grey = np.median(px[int(0.3 * n):int(0.42 * n), int(0.42 * n):int(0.58 * n)].reshape(-1, 3), 0)
+    px = px.copy()
+    px[box] = np.maximum(px[box], grey * 0.78)
+    return px
+
+
 def undershirt(px):
     """The running vest becomes a plain white undershirt, which can show at an open collar."""
     blue = np.clip((px[..., 2] - px[..., 0] * 1.15) * 14, 0, 1)[..., None]
@@ -332,16 +360,22 @@ me.from_pydata(at.tolist(), [], small.reshape(-1, 3).tolist())
 me.uv_layers.new(name="UVMap")
 me.shade_smooth()
 me.normals_split_custom_set_from_vertices(n[used].tolist())
+# It moves exactly like the skin above it, or the two would cross when the trunk bends.
+near = KDTree(len(own))
+for i in np.unique(skin.tris[body]):
+    near.insert(own[i], int(i))
+near.balance()
+above = np.array([near.find(c)[1] for c in h.co[used]])
 if body_tint is not None:
-    near = KDTree(len(own))
-    for i in np.unique(skin.tris[body]):
-        near.insert(own[i], int(i))
-    near.balance()
-    me.attributes.new("_tint", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.array([body_tint[near.find(c)[1]] for c in h.co[used]], np.float32).ravel())
+    me.attributes.new("_tint", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", body_tint[above].astype(np.float32).ravel())
+for k in ("top", "bottom"):
+    source, cloth, co = parts[f"base_{k}"]
+    on = covered(h.co[used], n[used], small.reshape(-1, 3), co, avatars[source].tris[cloth])
+    me.attributes.new(f"_under_{k}", "FLOAT", "POINT").data.foreach_set("value", on.astype(np.float32))
 me.materials.append(material("plug", np.tile(plain, (4, 4, 1)), None, 0.6))
 o = bpy.data.objects.new("plug", me)
 bpy.context.scene.collection.objects.link(o)
-attach(o, h.weights[used])
+attach(o, bones[skin.name][0][above])
 add_morphs(o, at, {k: np.where(np.abs(d[used]) < 5e-5, 0, d[used]) for k, d in h.morphs.items()})
 print("PLUG", len(used), "v")
 
@@ -357,6 +391,8 @@ if (face.kind == "opacity").any():
     middle = {i: where[face.island == i] for i in np.unique(face.island[hair])}
     hair &= ~np.isin(face.island, [i for i, q in middle.items() if q[:, 1].min() > fit.eye_to[1] + 0.05 and q[:, 2].min() > fit.eye_to[2] - 0.05])
     sheet = look_of(face, "opacity", alpha=True, size=1024)
+    # Thin strands are half transparent. Cut out at a threshold they would leave see-through stripes.
+    sheet[0][..., 3] = np.clip(sheet[0][..., 3] * 2.2, 0, 1)
     hair_mat = material("hair", *sheet)
     # Loose strands lie just clear of the scalp and take its shading, so they read as one head of hair.
     at = places[face.name].copy()
@@ -364,7 +400,8 @@ if (face.kind == "opacity").any():
     own_normal = normals(at, face.tris[hair])
     for i in np.unique(face.tris[hair]):
         hit, n, _, dist = scalp.find_nearest(Vector(at[i]), 0.05)
-        if hit is None:
+        # The ponytail is already joined to its own core. Moving its strands would open a gap.
+        if hit is None or at[i][1] > fit.eye_to[1] + 0.12:
             continue
         rise = (Vector(at[i]) - hit).dot(n)
         at[i] += np.array(n) * max(0, 0.003 - rise)
@@ -376,7 +413,7 @@ if (face.kind == "opacity").any():
 
 for name, (source, tris, co) in parts.items():
     crop = crop_of(avatars[source], tris)
-    piece(name, source, tris, material(name, *look_of(avatars[source], "body", crop, 1024, shine=(0.8, 1.0) if name == "shoes" else (0.92, 0.7))), crop, co=co, fine=name != "shoes",
+    piece(name, source, tris, material(name, *look_of(avatars[source], "body", crop, 1024, fix=even_tank if (sex, name) == ("f", "base_top") else None, shine=(0.8, 1.0) if name == "shoes" else (0.92, 0.7))), crop, co=co, fine=name != "shoes",
           flat=co[:, 2] > fit.dst["Neck"][2] - 0.07)
 bpy.data.objects.remove(h.base, do_unlink=True)
 

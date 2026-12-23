@@ -155,8 +155,8 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
       if (m.name === base) {
         sink(m, (v) => (under[v] ? 0.018 : 0));
         // Reaching up can lift a hem by several centimetres, so leave that much below it.
-        if (base === "base_bottom") cut(m, (y) => y < hem + 0.1);
-        else cut(m, (y) => y > waist - 0.045);
+        if (base === "base_bottom") cut(m, (y) => y < hem + 0.19);
+        else cut(m, (y) => y > waist - 0.03);
         continue;
       }
       const touching = near(pos, template.positions, 0.022);
