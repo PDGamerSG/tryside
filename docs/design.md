@@ -34,7 +34,7 @@ Online apparel is returned far more often than in-store apparel, and size or fit
 
 ## Rules
 
-- Ratings are simulation estimates. The interface says so, and shows "not sure" when inputs are missing or two sizes are too close to call.
+- Ratings are estimates. They come from how much the moving body grows, compared with each size, and not from the cloth simulation. The interface says so, and shows "not sure" when inputs are missing or two sizes are too close to call.
 - One garment photo cannot give an exact 3D garment. The photo sets colour, print and category on a matching template. Photorealism comes from Clothsy.
 - API keys stay on the server. Photos are never stored by Tryside. Consent is required before upload.
 - Every generated image is labelled as AI-generated.

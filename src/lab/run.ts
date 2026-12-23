@@ -72,7 +72,7 @@ function iron(positions: Float32Array, template: GarmentTemplate, frames: number
           for (let c = 0; c < 3; c++) positions[o + v * 3 + c] += step * (sum[v * 3 + c] / count[v] - positions[o + v * 3 + c]);
         }
       }
-    for (let r = 0; r < 10; r++) {
+    for (let r = 0; r < 24; r++) {
       for (const v of rimVerts) sum[v * 3] = sum[v * 3 + 1] = sum[v * 3 + 2] = 0;
       for (let i = 0; i < rim.length; i += 2) for (let c = 0; c < 3; c++) sum[rim[i] * 3 + c] += positions[o + rim[i + 1] * 3 + c];
       for (const v of rimVerts) for (let c = 0; c < 3; c++) positions[o + v * 3 + c] += 0.5 * (sum[v * 3 + c] / count[v] - positions[o + v * 3 + c]);

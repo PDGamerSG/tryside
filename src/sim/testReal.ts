@@ -3,7 +3,7 @@ import { expect } from "vitest";
 import { readSkeleton, type Skeleton } from "../body/glb";
 import { buildMotion } from "../body/motion";
 import { shapeBody, type Collider } from "../body/shape";
-import type { BodyMeasurements, BodyMotion, GarmentTemplate, Move, SimResult } from "../contracts";
+import { ZONES, type BodyMeasurements, type BodyMotion, type GarmentTemplate, type Move, type SimResult } from "../contracts";
 import { getFabric } from "../fit/fabrics";
 import { getGarment } from "../lib/catalog";
 import { restShape } from "./rest";
@@ -42,8 +42,44 @@ export interface Look {
   strayCm: number;
   /** 99th percentile frame-to-frame shake that the body's own motion does not explain, mm. */
   shakeMm: number;
+  /** Share of trunk cloth beside a forearm or hand that lies outside it, so the arm is trapped. */
+  trapped: number;
   finite: boolean;
   ms: number;
+}
+
+/**
+ * Looks from above at each height: seen from the middle of the trunk, cloth that belongs to the
+ * trunk must end before the forearm or hand does. Cloth further out has wrapped around the arm.
+ * Only arms at the side count. A hem may lie on the lap underneath hands that rest there.
+ */
+function trappedShare(result: SimResult, template: GarmentTemplate, motion: BodyMotion): number {
+  const n = template.positions.length / 3, count = motion.bodyVertexCount;
+  const sleeve = new Uint8Array(n);
+  template.edgeZone.forEach((z, e) => { if (ZONES[z] === "upperarm") sleeve[template.edges[e * 2]] = sleeve[template.edges[e * 2 + 1]] = 1; });
+  const forearm = [...motion.arms!.keys()].filter((b) => motion.arms![b] === 2);
+  const trunk = [...motion.arms!.keys()].filter((b) => !motion.arms![b]);
+  let beside = 0, outside = 0;
+  for (let f = 0; f < result.frames; f += 6) {
+    const at = (b: number, k: number) => motion.bodyPositions[(f * count + b) * 3 + k];
+    let cx = 0, cz = 0;
+    for (const b of trunk) { cx += at(b, 0) / trunk.length; cz += at(b, 2) / trunk.length; }
+    const bin = (x: number, y: number, z: number) => `${Math.round(y / 0.03)},${Math.round(Math.atan2(z - cz, x - cx) / 0.2)}`;
+    const reach = new Map<string, number>();
+    for (const b of forearm) {
+      if (Math.abs(at(b, 0) - cx) < Math.abs(at(b, 2) - cz)) continue;
+      const id = bin(at(b, 0), at(b, 1), at(b, 2));
+      reach.set(id, Math.max(reach.get(id) ?? 0, Math.hypot(at(b, 0) - cx, at(b, 2) - cz)));
+    }
+    for (let v = 0; v < n; v++) {
+      if (sleeve[v]) continue;
+      const i = (f * n + v) * 3, far = reach.get(bin(result.positions[i], result.positions[i + 1], result.positions[i + 2]));
+      if (far === undefined) continue;
+      beside++;
+      if (Math.hypot(result.positions[i] - cx, result.positions[i + 2] - cz) > far + 0.005) outside++;
+    }
+  }
+  return beside ? outside / beside : 0;
 }
 
 const percentile = (values: Float64Array, q: number) => values.sort()[Math.floor((values.length - 1) * q)];
@@ -74,6 +110,7 @@ function look(result: SimResult, template: GarmentTemplate, motion: BodyMotion, 
   return {
     size: result.size, rideUpCm: result.rideUpCm, overstretched: over / counted,
     strayCm: percentile(stray, 0.99), shakeMm: percentile(shake, 0.99),
+    trapped: trappedShare(result, template, motion),
     finite: p.every(Number.isFinite) && result.strain.every(Number.isFinite), ms,
   };
 }
@@ -92,7 +129,7 @@ export function wear(garmentId: string, move: Move, sizes: string[]): Look[] {
     const seen = look(result, template, motion, restShape(template, size, motion.garmentTargets), fabric.maxStretch, ms);
     console.log(
       `${garmentId} ${move} ${size.label}: ride ${seen.rideUpCm.toFixed(1)} cm, stray ${seen.strayCm.toFixed(1)} cm, ` +
-      `shake ${seen.shakeMm.toFixed(1)} mm, over limit ${(seen.overstretched * 100).toFixed(2)}%, ${ms.toFixed(0)} ms`,
+      `shake ${seen.shakeMm.toFixed(1)} mm, over limit ${(seen.overstretched * 100).toFixed(2)}%, trapped ${(seen.trapped * 100).toFixed(1)}%, ${ms.toFixed(0)} ms`,
     );
     return seen;
   });
