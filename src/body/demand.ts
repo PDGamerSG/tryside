@@ -1,4 +1,6 @@
 import { ZONES, type BodyMotion, type GarmentKind, type GarmentSize, type GarmentTemplate, type Zone, type ZoneStrain } from "@/contracts";
+import type { Clip } from "./glb";
+import { skin } from "./motion";
 import type { BodyShape, Collider } from "./shape";
 
 /** Cloth thickness and the air under it add a little to the girth a garment has to cover. */
@@ -38,16 +40,32 @@ const median3 = (x: Float32Array, i: number) => {
 };
 
 /**
+ * The trunk as it moves without the arms pulling its skin along.
+ *
+ * A chest tape rests on the ribs and shoulder blades. Shoulder blades spread when someone reaches,
+ * so they count. Skin near the armpit also follows the upper arm in a simple skeleton, which made a
+ * man's chest "grow" by over 10%. We found no published figure to check against, so this is a judgement.
+ */
+function trunkOnly(collider: Collider, shape: BodyShape, clip: Clip, rest: Float32Array): Float32Array {
+  const chest = collider.bones.findIndex((b) => b.endsWith("Spine2"));
+  const index = collider.skinIndex.map((b) => (/Arm|Hand/.test(collider.bones[b]) ? chest : b));
+  const out = new Float32Array(clip.frames * rest.length), bones = clip.matrices.length / clip.frames / 16;
+  for (let f = 0; f < clip.frames; f++) skin(out, f * rest.length, rest, index, collider.skinWeight, clip.matrices, f * bones * 16, shape.scale);
+  return out;
+}
+
+/**
  * Girth of the moving body in each zone, centimetres per frame.
  *
  * A line drawn on the skin at the tape's position gets longer as the body bends. That growth is
  * applied to the shopper's own tape measurement, so standing still gives back exactly their number.
  */
-export function bodyGirths(collider: Collider, shape: BodyShape, motion: BodyMotion, rest: ArrayLike<number>): Record<Zone, Float32Array> {
+export function bodyGirths(collider: Collider, shape: BodyShape, motion: BodyMotion, rest: Float32Array, clip: Clip): Record<Zone, Float32Array> {
+  const trunk = trunkOnly(collider, shape, clip, rest);
   return Object.fromEntries(ZONES.map((z) => {
     const line = trace(collider, z), still = length(rest, 0, line) * shape.scale;
-    const raw = new Float32Array(motion.frames);
-    for (let f = 0; f < motion.frames; f++) raw[f] = (length(motion.bodyPositions, f * motion.bodyVertexCount * 3, line) / still) * shape.girths[z];
+    const raw = new Float32Array(motion.frames), from = z === "bust" ? trunk : motion.bodyPositions;
+    for (let f = 0; f < motion.frames; f++) raw[f] = (length(from, f * motion.bodyVertexCount * 3, line) / still) * shape.girths[z];
     return [z, raw.map((_, i) => median3(raw, i))];
   })) as Record<Zone, Float32Array>;
 }

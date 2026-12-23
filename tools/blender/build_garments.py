@@ -46,6 +46,8 @@ arm = {s: (h.bone_head(s + "Arm"), h.bone_head(s + "ForeArm"), h.bone_head(s + "
 
 def cut(bm, origin, normal, part=None, above=None):
     """Removes everything on the normal side, limited to one body part when given."""
+    # Blender measures the snap distance in units of this vector's length.
+    normal = Vector(normal).normalized()
     faces = list(bm.faces)
     if part is not None:
         faces = [f for f in faces if all(shell_region[tree.find(v.co)[1]] == part for v in f.verts)]
@@ -94,6 +96,14 @@ def sleeves(bm, t):
     for side, part in (("Left", 1), ("Right", 2)):
         p, d = along_arm(side, t)
         cut(bm, p, d, part)
+
+
+def bridge_bust(bm, lo, hi):
+    """Softens the bodice so satin spans the bust instead of copying it. Edges stay as cut."""
+    edge = [v.co.copy() for v in bm.verts if v.is_boundary and v.co.z > lo]
+    band = [v for v in bm.verts if lo < v.co.z < hi and not v.is_boundary and min((v.co - e).length for e in edge) > 0.02]
+    for _ in range(10):
+        bmesh.ops.smooth_vert(bm, verts=band, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
 
 
 def loops(bm):
@@ -172,12 +182,17 @@ def trousers():
 def dress():
     bm = shell()
     cut(bm, (0, 0, max(Z["hip"], crotch + 0.03)), (0, 0, -1))
-    # Straight sides at the shoulder give a tank-top armhole.
-    sleeves(bm, -0.05)
+    # One slanted plane per side, from the shoulder point to the side seam just below the armpit.
+    # It takes the whole arm off in a single pass, so the armhole edge comes out clean.
     shoulder = h.bone_head("LeftArm")
+    ribs = shell_co[(shell_region == 0) & (np.abs(shell_co[:, 2] - Z["bust"] + 0.05) < 0.02)]
+    top = np.array([abs(shoulder[0]) * 0.8, shoulder[2] + 0.02])
+    side = np.array([np.abs(ribs[:, 0]).max() + 0.006, Z["bust"] - 0.005])
+    along = side - top
     for sign in (1, -1):
-        cut(bm, (sign * abs(shoulder[0]) * 0.74, 0, shoulder[2]), (sign, 0, 0.0), above=Z["bust"] + 0.005)
+        cut(bm, (sign * top[0], 0, top[1]), (sign * -along[1], 0, along[0]))
     neckline(bm, 0.008, 0.5)
+    bridge_bust(bm, Z["waist"] + 0.04, Z["bust"] + 0.08)
     skirt(bm, 0.40, 0.42)
     return bm
 
@@ -194,7 +209,20 @@ def ease(kind, co, region):
     return e
 
 
+def neat_edges(bm):
+    """A cut that grazes the surface leaves corners. Real edges are sewn in a flowing line."""
+    for loop in loops(bm):
+        n = len(loop)
+        if n < 11:
+            continue
+        for _ in range(6):
+            co = [v.co.copy() for v in loop]
+            for i, v in enumerate(loop):
+                v.co = co[i] * 0.4 + (co[i - 1] + co[(i + 1) % n]) * 0.3
+
+
 def export(kind, bm):
+    neat_edges(bm)
     bmesh.ops.triangulate(bm, faces=list(bm.faces), quad_method="SHORT_EDGE")
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context="VERTS")
