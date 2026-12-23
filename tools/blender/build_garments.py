@@ -211,6 +211,10 @@ def ease(kind, co, region):
 
 def neat_edges(bm):
     """A cut that grazes the surface leaves corners. Real edges are sewn in a flowing line."""
+    bmesh.ops.triangulate(bm, faces=list(bm.faces), quad_method="SHORT_EDGE")
+    # A triangle with every corner on the edge line turns inside out when that line is smoothed.
+    while ears := [v for v in bm.verts if v.is_boundary and len(v.link_edges) == 2]:
+        bmesh.ops.delete(bm, geom=ears, context="VERTS")
     for loop in loops(bm):
         n = len(loop)
         if n < 11:
@@ -223,7 +227,6 @@ def neat_edges(bm):
 
 def export(kind, bm):
     neat_edges(bm)
-    bmesh.ops.triangulate(bm, faces=list(bm.faces), quad_method="SHORT_EDGE")
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context="VERTS")
     bm.verts.index_update()
