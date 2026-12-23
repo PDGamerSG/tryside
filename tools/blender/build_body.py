@@ -106,7 +106,7 @@ for i, c in enumerate(h.co[:BODY_VERTS]):
 tree.balance()
 
 
-def dress(name, folder, kind, rough, alpha=False, size=1024):
+def dress(name, folder, kind, rough, alpha=False, size=1024, mhmat=None):
     """Fits a MakeHuman asset, then rebuilds it as a plain mesh that follows body and morphs."""
     clo = first(f"{folder}/*.mhclo")
     asset = HumanService.add_mhclo_asset(clo, h.base, asset_type=kind, subdiv_levels=0, material_type="NONE", set_up_rigging=False)
@@ -119,7 +119,7 @@ def dress(name, folder, kind, rough, alpha=False, size=1024):
     me.uv_layers.active.data.foreach_get("uv", luv)
     o = grid_mesh(name, co, [tuple(p.vertices) for p in me.polygons], luv)
     mats = sorted(glob.glob(f"{folder}/*.mhmat"))
-    o.data.materials.append(material(name, mats[0], rough, alpha, size))
+    o.data.materials.append(material(name, mhmat or mats[0], rough, alpha, size))
     near = [tree.find_n(c, 4) for c in co]
     idx = np.array([[n[1] for n in r] for r in near])
     w = 1 / np.maximum(np.array([[n[2] for n in r] for r in near]), 1e-4)
@@ -136,7 +136,7 @@ def dress(name, folder, kind, rough, alpha=False, size=1024):
     return o
 
 
-dress("eyes", f"{SYS}/eyes/high-poly", "Eyes", 0.08, size=512) if glob.glob(f"{SYS}/eyes/high-poly/*.mhmat") else None
+dress("eyes", f"{SYS}/eyes/high-poly", "Eyes", 0.08, True, 512, mhmat=f"{SYS}/eyes/materials/brown.mhmat")
 dress("brows", f"{SYS}/eyebrows/{look['brows']}", "Eyebrows", 0.8, True, 512)
 dress("lashes", f"{SYS}/eyelashes/{look['lashes']}", "Eyelashes", 0.8, True, 512)
 dress("hair", f"{SYS}/{look['hair']}", "Hair", 0.55, True, 1024)

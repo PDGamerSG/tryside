@@ -64,3 +64,11 @@ describe("Sarvam", () => {
     await expect(speak("hello", "en-IN")).rejects.toMatchObject({ status: 503, code: "VOICE_OFF" });
   });
 });
+
+it("answers about the size that was asked for, not only the recommended one", async () => {
+  const report = fitReport("rigid-jean-f");
+  const other = report.sizes.find((s) => s.size !== report.recommended)!;
+  const reply = await stylist(`Can I sit down in size ${other.size}?`, report, "en-IN", null);
+  expect(reply.answer.startsWith(`Size ${other.size} `)).toBe(true);
+  expect((await stylist("Can I sit down? it's for work", report, "en-IN", null)).facts[0]).toContain("recommended");
+});

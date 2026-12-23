@@ -4,10 +4,10 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Garment } from "../contracts";
 import { resetSingletons } from "./limits";
-import { garmentPhoto } from "./products";
+import { addOwnGarment, findGarment, garmentPhoto } from "./products";
 import { productPhoto } from "./testing/pictures";
 
-const at = (imageUrl: string) => ({ imageUrl }) as Garment;
+const at = (imageUrl: string) => ({ id: "product", imageUrl }) as Garment;
 let root: string;
 
 beforeEach(async () => {
@@ -42,4 +42,18 @@ it("fetches from the public address when the file is not on disk, and retries af
   await garmentPhoto(at("/products/b.jpg"));
   expect(http).toHaveBeenCalledTimes(2);
   expect(String(http.mock.calls[0][0])).toBe("https://tryside.test/products/b.jpg");
+});
+
+it("keeps a shopper's own garment photo ready to try on, then forgets it", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const about = { title: "Striped top", kind: "tee", color: "#b03030", fabricId: "cotton-jersey" } as const;
+  const id = await addOwnGarment(await productPhoto("#b03030"), about);
+  expect(await addOwnGarment(await productPhoto("#b03030"), about)).toBe(id);
+  const garment = findGarment(id);
+  expect(garment.title).toBe("Striped top");
+  expect((await garmentPhoto(garment)).subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+  vi.setSystemTime(Date.now() + 31 * 60_000);
+  expect(() => findGarment(id)).toThrow("couldn't find");
+  await expect(garmentPhoto(garment)).rejects.toMatchObject({ code: "GARMENT_EXPIRED" });
+  vi.useRealTimers();
 });

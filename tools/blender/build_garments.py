@@ -44,11 +44,13 @@ def from_shell(points, field):
 arm = {s: (h.bone_head(s + "Arm"), h.bone_head(s + "ForeArm"), h.bone_head(s + "Hand")) for s in ("Left", "Right")}
 
 
-def cut(bm, origin, normal, part=None):
+def cut(bm, origin, normal, part=None, above=None):
     """Removes everything on the normal side, limited to one body part when given."""
     faces = list(bm.faces)
     if part is not None:
         faces = [f for f in faces if all(shell_region[tree.find(v.co)[1]] == part for v in f.verts)]
+    if above is not None:
+        faces = [f for f in faces if all(v.co.z > above for v in f.verts)]
     geom = set(faces)
     for f in faces:
         geom.update(f.verts)
@@ -56,6 +58,11 @@ def cut(bm, origin, normal, part=None):
     # Vertices this close to the plane are used as the edge itself. Cutting past them would
     # leave slivers that make the solver jitter.
     bmesh.ops.bisect_plane(bm, geom=list(geom), plane_co=origin, plane_no=normal, clear_outer=True, dist=0.0045)
+    # Snapped vertices still sit a few millimetres off the plane, which shows as a ragged hem.
+    o, n = Vector(origin), Vector(normal).normalized()
+    for v in bm.verts:
+        if v.is_boundary and abs((v.co - o).dot(n)) < 0.006:
+            v.co -= n * (v.co - o).dot(n)
 
 
 def along_arm(side, t):
@@ -158,8 +165,12 @@ def trousers():
 def dress():
     bm = shell()
     cut(bm, (0, 0, max(Z["hip"], crotch + 0.03)), (0, 0, -1))
-    sleeves(bm, -0.02)
-    neckline(bm, 0.012, 0.6)
+    # Straight sides at the shoulder give a tank-top armhole.
+    sleeves(bm, -0.05)
+    shoulder = h.bone_head("LeftArm")
+    for sign in (1, -1):
+        cut(bm, (sign * abs(shoulder[0]) * 0.84, 0, shoulder[2]), (sign, 0, 0), above=Z["bust"] + 0.03)
+    neckline(bm, 0.008, 0.5)
     skirt(bm, 0.40, 0.42)
     return bm
 

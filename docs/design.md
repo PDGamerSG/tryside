@@ -23,8 +23,9 @@ Online apparel is returned far more often than in-store apparel, and size or fit
 | Unit | Responsibility | Depends on |
 |---|---|---|
 | `tools/blender` | Generates the rigged human, body-shape targets, moves and garment templates as GLB | Blender, MPFB |
-| `src/sim` | Cloth solver and strain measurement. Pure TypeScript, no DOM, runs in a worker and in Node | nothing |
-| `src/fit` | Turns strain into ratings, a size recommendation and a confidence level | `src/sim` output |
+| `src/sim` | Cloth drape and hem ride-up. Pure TypeScript, no DOM, runs in a worker and in Node | nothing |
+| `src/body` | Shapes the body to tape measurements, plays the moves, measures how girth changes | the generated models |
+| `src/fit` | Turns strain into ratings, a size recommendation and a confidence level | `src/body` girths, `src/sim` ride-up |
 | `src/server/clothsy` | Upload, create, poll, idempotency, credit guard | Clothsy API |
 | `src/server/garment` | Reads garment type, fabric and size chart from a photo | Claude API |
 | `src/server/graph` | Links garments, sizes, fabrics, bodies and outcomes | Neo4j, with an in-memory fallback |
@@ -41,6 +42,7 @@ Online apparel is returned far more often than in-store apparel, and size or fit
 
 ## Testing
 
-- Solver: known-answer tests (a stretched strip reports the right strain, a loose garment reports almost none, a larger size never reports more strain than a smaller one).
+- Rating: a larger size is never rated tighter than a smaller one, for every catalogue garment and move.
+- Solver: known-answer tests on tubes, and drape checks on real garments.
 - Clothsy client: contract tests against a local stub built from the documented responses, then live runs with a real key.
 - App: browser run of the full path on desktop and phone sizes.

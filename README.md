@@ -2,10 +2,99 @@
 
 **The crash test for clothes.** Most virtual try-ons show one still photo. Clothes fail when you move: trousers pinch when you sit, shirts ride up when you reach.
 
-Tryside puts a garment on a realistic 3D human with the shopper's proportions, runs five everyday moves (walk, sit, reach, bend, climb) and gives each size a movement rating. The [Clothsy AI try-on API](https://clothsyai.fabricvton.com/docs/api) then shows the shopper wearing it in a photorealistic image.
+Tryside puts a garment on a realistic 3D person with your measurements, runs five everyday moves in every size, and tells you which one to buy. The [Clothsy AI try-on API](https://clothsyai.fabricvton.com/docs/api) then shows the garment on your own photo.
 
-Built for HackTheFashion Global'26. Status: in development. See [docs/design.md](docs/design.md).
+![Test report for a rigid denim jean](docs/screens/test.jpg)
+
+Built for HackTheFashion Global'26, Try-On Commerce track.
+
+## What you can do
+
+- **Test a garment in motion.** Walk, sit, reach, bend and climb, in every size, in about ten seconds in the browser. Tight areas are coloured on the cloth, and slow replay shows the worst moment.
+- **Use a photo of any garment.** The colour and print are cut out of your picture and put on the 3D cloth. Add the size chart and every size is tested.
+- **See it on yourself.** One consented photo, reused for every garment. Each result shows how long it took and how closely its colour matches the product photo.
+- **Ask about the fit,** by typing or speaking, in English and ten Indian languages.
+- **Add it to a store** with one button and one script tag, or save ratings through the API.
+
+## Run it
+
+Needs Node 20 or later and pnpm.
+
+```bash
+pnpm install
+cp .env.example .env.local
+pnpm dev
+```
+
+The movement test works with no keys at all. Add keys to `.env.local` to switch on the rest:
+
+| Key | Turns on |
+|---|---|
+| `CLOTHSY_API_KEY` | Photo try-on. Sign in at [app.clothsyai.fabricvton.com](https://app.clothsyai.fabricvton.com/login), open Developer API |
+| `ANTHROPIC_API_KEY` | Reading garment photos and size charts, detailed result check, natural answers |
+| `SARVAM_API_KEY` | Speech in and out |
+| `NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD` | Keeping test statistics after a restart |
+| `TRYSIDE_API_KEYS` | The store API |
+
+With a key missing, its feature is off. The app never shows a stand-in result as a real one.
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm lint
+```
+
+## How the rating works
+
+1. **Your body.** The 3D person is reshaped until a virtual tape measure reads your height, chest, waist and hip.
+2. **The body in motion.** A line drawn on the skin at each tape position gets longer as the body bends. On our test body, the hip line grows about 8% when sitting.
+3. **The garment.** Each size's real circumference is compared with that moving girth. The difference is how far the cloth has to stretch.
+4. **The fabric.** Rigid denim gives about 7% before it stops. Jersey gives far more. The same gap can be fine in one and impossible in the other.
+5. **The verdict.** Free, snug, pulls or no, for each move. If two sizes are too close, or measurements are missing, the answer is "Not sure".
+
+A cloth simulation draws the drape and measures how far hems ride up. It does not decide the verdict, so a bigger size can never come out tighter than a smaller one.
+
+## How Clothsy is used
+
+- **Upload once:** the photo's image id is cached and reused for every garment that visit.
+- **Early upload:** both pictures are sent as soon as the photo is chosen, before the click.
+- **No double charges:** one idempotency key per click.
+- **Outfits:** the next garment is worn over the finished picture.
+- **Limits respected:** starts are queued at 12 a minute, and some credits are always kept back.
+- **Checked results:** colour is compared with the product photo by CIEDE2000, and changes outside the garment are measured. When it can't be measured, it says so.
+
+The code is in [`src/server/clothsy.ts`](src/server/clothsy.ts), [`tryon.ts`](src/server/tryon.ts) and [`verify.ts`](src/server/verify.ts).
+
+## Store API
+
+```bash
+curl -X POST https://YOUR-HOST/api/v1/fit \
+  -H "Authorization: Bearer $TRYSIDE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d @report.json
+```
+
+`GET /api/v1/fit?garmentId=...` returns saved ratings.
+
+## Limits
+
+- Ratings are estimates. Fabric values are engineering estimates, not lab measurements, and results have not yet been compared with real people wearing real clothes.
+- There are four garment shapes: tee, shirt, trousers and dress. A garment photo sets colour and print, not the exact cut.
+- Skin and muscle are not simulated, so the change in girth comes from the skeleton's movement alone.
+- Photos, queues and limits are held in one server process.
+
+## Project layout
+
+| Path | What is there |
+|---|---|
+| `src/body` | Body shaping, moves, girth measurement |
+| `src/sim` | Cloth simulation |
+| `src/fit` | Fabrics, ratings, recommendation |
+| `src/lab` | Browser workers and state |
+| `src/components` | 3D stage and interface |
+| `src/server`, `src/app/api` | Clothsy, accuracy check, reading, graph, voice, store API |
+| `tools/blender` | Scripts that generate the person, garment patterns and product photos |
 
 ## Licence
 
-Code is MIT. The 3D human is generated with MPFB from CC0 MakeHuman assets.
+Code is MIT. Scripts in `tools/blender` that import MPFB are GPL-3.0-or-later. The 3D people are generated with [MPFB](https://extensions.blender.org/add-ons/mpfb/) from CC0 MakeHuman assets. Product photos are rendered from Tryside's own garments.

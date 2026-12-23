@@ -1,0 +1,111 @@
+import { readFileSync } from "node:fs";
+import { expect } from "vitest";
+import { readSkeleton, type Skeleton } from "../body/glb";
+import { buildMotion } from "../body/motion";
+import { shapeBody, type Collider } from "../body/shape";
+import type { BodyMeasurements, BodyMotion, GarmentTemplate, Move, SimResult } from "../contracts";
+import { getFabric } from "../fit/fabrics";
+import { getGarment } from "../lib/catalog";
+import { restShape } from "./rest";
+import { simulate } from "./solver";
+
+/** Runs catalogue garments on the real bodies and measures how the result would look. */
+
+const BODY: Record<"f" | "m", BodyMeasurements> = {
+  f: { sex: "f", heightCm: 165, girths: { bust: 92, waist: 74, hip: 100 } },
+  m: { sex: "m", heightCm: 176, girths: { bust: 100, waist: 86, hip: 100 } },
+};
+
+const file = (path: string) => readFileSync(`${process.cwd()}/public/${path}`);
+const json = <T>(path: string) => JSON.parse(file(path).toString("utf8")) as T;
+
+const bodies = new Map<string, { collider: Collider; skeleton: Skeleton }>();
+function bodyOf(sex: "f" | "m") {
+  let known = bodies.get(sex);
+  if (!known) {
+    const glb = file(`models/${sex}.glb`);
+    known = {
+      collider: json<Collider>(`models/${sex}.collider.json`),
+      skeleton: readSkeleton(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer),
+    };
+    bodies.set(sex, known);
+  }
+  return known;
+}
+
+export interface Look {
+  size: string;
+  rideUpCm: number;
+  /** Share of threadwise edges stretched past the cloth's limit by more than 3 mm. */
+  overstretched: number;
+  /** 99th percentile distance from where the skeleton would carry the cloth, centimetres. */
+  strayCm: number;
+  /** 99th percentile frame-to-frame shake that the body's own motion does not explain, mm. */
+  shakeMm: number;
+  finite: boolean;
+  ms: number;
+}
+
+const percentile = (values: Float64Array, q: number) => values.sort()[Math.floor((values.length - 1) * q)];
+
+function look(result: SimResult, template: GarmentTemplate, motion: BodyMotion, rest: ReturnType<typeof restShape>, limit: number, ms: number): Look {
+  const n = template.positions.length / 3;
+  const p = result.positions, t = motion.garmentTargets;
+  const stray = new Float64Array(n * result.frames);
+  for (let i = 0; i < stray.length; i++) stray[i] = Math.hypot(p[i * 3] - t[i * 3], p[i * 3 + 1] - t[i * 3 + 1], p[i * 3 + 2] - t[i * 3 + 2]) * 100;
+  const shake = new Float64Array(n * (result.frames - 2));
+  for (let i = 0; i < shake.length; i++) {
+    let sum = 0;
+    for (let k = 0; k < 3; k++) {
+      const a = i * 3 + k, b = a + n * 3, c = b + n * 3;
+      sum += (p[c] - t[c] - 2 * (p[b] - t[b]) + p[a] - t[a]) ** 2;
+    }
+    shake[i] = Math.sqrt(sum) * 1000;
+  }
+  let over = 0, counted = 0;
+  for (let f = 0; f < result.frames; f += 5) {
+    for (let e = 0; e < rest.length.length; e++) {
+      if (rest.girthShare[e] > 0.15 && rest.girthShare[e] < 0.85) continue;
+      const a = (f * n + template.edges[e * 2]) * 3, b = (f * n + template.edges[e * 2 + 1]) * 3;
+      counted++;
+      if (Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]) > rest.length[e] * (1 + limit) + 0.003) over++;
+    }
+  }
+  return {
+    size: result.size, rideUpCm: result.rideUpCm, overstretched: over / counted,
+    strayCm: percentile(stray, 0.99), shakeMm: percentile(shake, 0.99),
+    finite: p.every(Number.isFinite) && result.strain.every(Number.isFinite), ms,
+  };
+}
+
+export function wear(garmentId: string, move: Move, sizes: string[]): Look[] {
+  const garment = getGarment(garmentId)!;
+  const sex = garment.sex as "f" | "m";
+  const { collider, skeleton } = bodyOf(sex);
+  const template = json<GarmentTemplate>(`garments/${garment.kind}-${sex}.json`);
+  const motion = buildMotion(collider, shapeBody(collider, BODY[sex]), skeleton.clips[move], template);
+  const fabric = getFabric(garment.fabricId)!;
+  return garment.sizes.filter((s) => sizes.includes(s.label)).map((size) => {
+    const start = performance.now();
+    const result = simulate({ template, size, fabric, motion });
+    const ms = performance.now() - start;
+    const seen = look(result, template, motion, restShape(template, size, motion.garmentTargets), fabric.maxStretch, ms);
+    console.log(
+      `${garmentId} ${move} ${size.label}: ride ${seen.rideUpCm.toFixed(1)} cm, stray ${seen.strayCm.toFixed(1)} cm, ` +
+      `shake ${seen.shakeMm.toFixed(1)} mm, over limit ${(seen.overstretched * 100).toFixed(2)}%, ${ms.toFixed(0)} ms`,
+    );
+    return seen;
+  });
+}
+
+/** Loose limits: they catch cloth that is flung, dragged or torn, not small differences in drape. */
+export function expectWearable(looks: Look[], strayCm = 10): void {
+  for (const l of looks) {
+    expect(l.finite).toBe(true);
+    expect(l.strayCm).toBeLessThan(strayCm);
+    expect(l.shakeMm).toBeLessThan(12);
+    expect(l.overstretched).toBeLessThan(0.1);
+  }
+  // Ride-up should change gradually from one size to the next.
+  for (let i = 1; i < looks.length; i++) expect(Math.abs(looks[i].rideUpCm - looks[i - 1].rideUpCm)).toBeLessThan(3);
+}

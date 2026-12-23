@@ -1,0 +1,9 @@
+import type { Metadata } from "next";
+import { NewGarment } from "@/components/lab/new-garment";
+import { Header } from "@/components/site/chrome";
+
+export const metadata: Metadata = { title: "Test your own garment" };
+
+export default function NewPage() {
+  return <div className="min-h-svh bg-signal [--bar:4rem]"><Header /><main><NewGarment /></main></div>;
+}

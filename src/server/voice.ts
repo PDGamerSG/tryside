@@ -220,10 +220,15 @@ function pickFacts(question: string, facts: Fact[], report: FitReport): Fact[] {
     bend: /bend|squat|tie/i,
     climb: /climb|stairs?/i,
   };
-  const size = report.recommended ?? report.sizes[0].size;
+  const spoken: Record<string, RegExp> = { S: /\bsmall\b/i, M: /\bmedium\b/i, L: /(?<!extra[ -])\blarge\b/i, XL: /\bextra[ -]large\b/i };
+  // Labels must match in capitals, or the "s" in "it's" would count as a size.
+  const asked = report.sizes.find(({ size }) => new RegExp(`(?<![\\p{L}\\p{N}'’])${size.replace(/[^\p{L}\p{N} ]/gu, "\\$&")}(?![\\p{L}\\p{N}'’])`, "u").test(question) || spoken[size]?.test(question));
+  const size = asked?.size ?? report.recommended ?? report.sizes[0].size;
   const move = (Object.keys(words) as Move[]).find((m) => words[m].test(question));
   const about = move && facts.find((f) => f.text.startsWith(`Size ${size} `) && f.text.includes(MOVE_TEXT[move]));
-  return [facts[0], about || facts.find((f) => f.text.startsWith(`Size ${size} overall`)), facts[facts.length - 1]].filter(
+  const detail = about || facts.find((f) => f.text.startsWith(`Size ${size} overall`));
+  // Someone who asks about one size wants that answer first.
+  return [...(asked ? [detail, facts[0]] : [facts[0], detail]), facts[facts.length - 1]].filter(
     (f): f is Fact => Boolean(f),
   );
 }
