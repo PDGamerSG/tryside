@@ -34,7 +34,7 @@ Stores add all of this to a product page with one button.
 
 ## How we built it
 
-The 3D people are generated in Blender from CC0 MakeHuman assets and reshaped until a virtual tape measure matches yours. A line on the skin at each tape position gets longer as the body bends. We compare that with each size's real circumference and the fabric's stretch. A cloth simulation in web workers draws the drape. Next.js, three.js, the Clothsy SDK, Claude for reading garment photos and size charts, Neo4j for movement statistics, and Sarvam for speech in Indian languages.
+The 3D people are MIT-licensed Microsoft Rocketbox game characters, fitted in Blender to a measuring body and reshaped until a virtual tape measure matches yours. A line on the skin at each tape position gets longer as the body bends. We compare that with each size's real circumference and the fabric's stretch. A cloth simulation in web workers draws the drape. Next.js, three.js, the Clothsy SDK, Claude for reading garment photos and size charts, Neo4j for movement statistics, and Sarvam for speech in Indian languages.
 
 ## What went wrong
 

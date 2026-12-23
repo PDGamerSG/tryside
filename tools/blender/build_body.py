@@ -9,98 +9,89 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tryside_body import *  # noqa: E402,F403
-import bmesh  # noqa: E402
 import moves  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 from mathutils.kdtree import KDTree  # noqa: E402
+from characters import Avatar, Fit, covered, linear, normals, refine, seam_tint, smooth  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1:]
 sex, public = args[0], args[1]
 preview = args[2] if len(args) > 2 else None
 
+# Texture patches (u0, v0, u1, v1) say which part of a character is skin, shirt, trousers or shoe.
+SHOES = ((0.15, 0.73, 0.3, 1.0), (0.7, 0.73, 0.85, 1.0))
+CAST = {
+    "f": dict(
+        head="Sports_Female_02", ankle=0.085,
+        skin=("Sports_Female_01", ((0.0, 0.75, 0.18, 1.0), (0.82, 0.75, 1.0, 1.0), (0.02, 0.44, 0.98, 0.92), (0.36, 0.29, 0.64, 0.55), (0.01, 0.01, 0.3, 0.46), (0.7, 0.01, 0.99, 0.46), *SHOES)),
+        parts=dict(
+            shoes=("Sports_Female_02", *SHOES),
+            base_top=("Sports_Female_02", (0.36, 0.21, 0.64, 0.545), (0.36, 0.63, 0.64, 1.0), (0.32, 0.21, 0.36, 0.41), (0.64, 0.21, 0.68, 0.41)),
+            base_bottom=("Female_Adult_08", (0.0, 0.0, 0.31, 0.42), (0.69, 0.0, 1.0, 0.42)),
+        ),
+    ),
+    "m": dict(
+        head="Sports_Male_04", ankle=0.05,
+        skin=("Sports_Male_04", ((0.0, 0.0, 0.29, 0.82), (0.71, 0.0, 1.0, 0.82), (0.35, 0.18, 0.65, 0.93))),
+        parts=dict(
+            shoes=("Business_Male_06", (0.2, 0.0, 0.4, 0.28), (0.6, 0.0, 0.8, 0.28)),
+            base_top=("Business_Male_06", (0.35, 0.3, 0.65, 1.0), (0.01, 0.16, 0.29, 0.555), (0.71, 0.16, 0.99, 0.555), (0.35, 0.22, 0.65, 0.3)),
+            base_bottom=("Business_Male_06", (0.0, 0.555, 0.28, 1.0), (0.72, 0.555, 1.0, 1.0)),
+        ),
+    ),
+}
+
 h = Human(sex)
 rig, look = h.rig, h.look
 
 
-def material(name, mhmat, rough=0.6, alpha=False, size=1024):
-    folder, tex = os.path.dirname(mhmat), None
-    for line in open(mhmat, encoding="utf-8", errors="ignore"):
-        w = line.strip().split(None, 1)
-        if len(w) == 2 and w[0] == "diffuseTexture":
-            tex = os.path.normpath(os.path.join(folder, w[1].strip()))
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Roughness"].default_value = rough
-    bsdf.inputs["Metallic"].default_value = 0
-    if tex and os.path.exists(tex):
-        img = bpy.data.images.load(tex)
-        if img.size[0] > size:
-            img.scale(size, int(size * img.size[1] / img.size[0]))
-            img.pack()
-        t = m.node_tree.nodes.new("ShaderNodeTexImage")
-        t.image = img
-        m.node_tree.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
-        if alpha:
-            m.node_tree.links.new(t.outputs["Alpha"], bsdf.inputs["Alpha"])
-            m.surface_render_method = "DITHERED"
-    else:
-        print("NO TEXTURE", name, mhmat)
-    return m
-
-
-def blur(a, r):
-    """Box blur by cumulative sums, wrapping at the edges."""
-    for axis in (0, 1):
-        k = 2 * r + 1
-        c = np.cumsum(np.concatenate([np.take(a, range(-r - 1, 0), axis), a, np.take(a, range(0, r), axis)], axis), axis)
-        a = (np.take(c, range(k, c.shape[axis]), axis) - np.take(c, range(0, c.shape[axis] - k), axis)) / k
-    return a
-
-
-def new_image(name, rgb):
-    h_, w_ = rgb.shape[:2]
-    img = bpy.data.images.new(name, w_, h_)
-    img.colorspace_settings.name = "Non-Color"
-    img.pixels.foreach_set(np.concatenate([rgb, np.ones((h_, w_, 1))], 2).astype(np.float32).ravel())
+def new_image(name, px, colour=False):
+    h_, w_ = px.shape[:2]
+    img = bpy.data.images.new(name, w_, h_, alpha=px.shape[2] == 4)
+    img.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+    full = np.ones((h_, w_, 4), np.float32)
+    full[..., :px.shape[2]] = np.clip(px, 0, 1)
+    img.pixels.foreach_set(full.ravel())
     img.pack()
     return img
 
 
-def skin_detail(mat):
-    """Derives relief and shine from the skin photo, which is all the asset pack ships with.
+def shrink(px, size):
+    """Halves by averaging until the long side fits."""
+    while max(px.shape[:2]) > size:
+        h_, w_ = px.shape[0] // 2 * 2, px.shape[1] // 2 * 2
+        px = px[:h_, :w_].reshape(h_ // 2, 2, w_ // 2, 2, -1).mean((1, 3))
+    return px
 
-    Fine light-dark changes in the photo are pores, lips and creases. They become a normal map.
-    Reddish, raised areas such as lips and nose are a little shinier than the rest.
-    """
-    nodes, links = mat.node_tree.nodes, mat.node_tree.links
-    tex = next(n for n in nodes if n.type == "TEX_IMAGE")
+
+def material(name, colour, normal=None, rough=0.6):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nodes, links = m.node_tree.nodes, m.node_tree.links
     bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
-    w_, h_ = tex.image.size
-    px = np.empty(w_ * h_ * 4, np.float32)
-    tex.image.pixels.foreach_get(px)
-    px = px.reshape(h_, w_, 4)
-    luma = px[..., :3] @ [0.3, 0.59, 0.11]
-    fine, broad = luma - blur(luma, 3), blur(luma, 2) - blur(luma, 12)
-    rng = np.random.default_rng(7)
-    pores = blur(rng.standard_normal((h_, w_)), 1)
-    pores = -np.clip(pores / pores.std() - 0.9, 0, 2)
-    height = 1.6 * np.clip(fine, -0.06, 0.06) + 0.9 * np.clip(broad, -0.05, 0.05) + 0.006 * pores
-    gy, gx = np.gradient(height)
-    n = np.stack([-gx * 5.5, -gy * 5.5, np.ones_like(gx)], 2)
-    n /= np.linalg.norm(n, axis=2, keepdims=True)
-    red = np.clip(blur(px[..., 0] - px[..., 1], 4) - 0.2, 0, 0.25) / 0.25
-    rough = np.clip(0.56 - 0.14 * red + 0.03 * pores * -1 + 0.6 * np.clip(-fine, 0, 0.05), 0.34, 0.75)
-    step = 2
-    normal = nodes.new("ShaderNodeTexImage")
-    normal.image = new_image("skin_normal", (n * 0.5 + 0.5))
-    nm = nodes.new("ShaderNodeNormalMap")
-    links.new(normal.outputs["Color"], nm.inputs["Color"])
-    links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
-    r = nodes.new("ShaderNodeTexImage")
-    r.image = new_image("skin_rough", np.repeat(rough[::step, ::step, None], 3, 2))
-    sep = nodes.new("ShaderNodeSeparateColor")
-    links.new(r.outputs["Color"], sep.inputs["Color"])
-    links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+    bsdf.inputs["Metallic"].default_value = 0
+
+    def picture(px, srgb=False):
+        t = nodes.new("ShaderNodeTexImage")
+        t.image = new_image(f"{name}_{len(nodes)}", px, srgb)
+        return t
+
+    t = picture(colour, True)
+    links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+    if colour.shape[2] == 4:
+        links.new(t.outputs["Alpha"], bsdf.inputs["Alpha"])
+        m.surface_render_method = "DITHERED"
+    if normal is not None:
+        bump = nodes.new("ShaderNodeNormalMap")
+        links.new(picture(normal).outputs["Color"], bump.inputs["Color"])
+        links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    if np.isscalar(rough):
+        bsdf.inputs["Roughness"].default_value = rough
+    else:
+        split = nodes.new("ShaderNodeSeparateColor")
+        links.new(picture(np.repeat(rough[..., None], 3, 2)).outputs["Color"], split.inputs["Color"])
+        links.new(split.outputs["Green"], bsdf.inputs["Roughness"])
+    return m
 
 
 def add_morphs(obj, co, deltas):
@@ -134,107 +125,260 @@ rig.location = (0, 0, 0)
 bpy.context.view_layer.update()
 
 
-def grid_mesh(name, co, faces, uv_source=None):
+cast = CAST[sex]
+avatars = {name: Avatar(name) for name in {cast["skin"][0], cast["head"], *(v[0] for v in cast["parts"].values())}}
+fit = Fit(h, avatars[cast["skin"][0]])
+places = {name: fit.apply(a) for name, a in avatars.items()}
+bones = {name: fit.follow(a, places[name]) for name, a in avatars.items()}
+
+
+def piece(name, source, tris, mat, crop=None, co=None, extra=None, normal=None, marks=None, tint=None, fine=True, flat=None):
+    """One exported mesh, cut out of a character by its texture patches."""
+    a, at = avatars[source], places[source] if co is None else co
+    faces, uv = a.tris[tris], a.uv[tris].copy()
+    if crop is not None:
+        uv = (uv - crop[0]) / (crop[1] - crop[0])
+    # The source splits vertices at texture seams. Weld them, or seams shade as hard edges.
+    _, first, weld = np.unique(at.round(5), axis=0, return_index=True, return_inverse=True)
+    corners = weld.ravel()[faces]
+    ok = (corners[:, 0] != corners[:, 1]) & (corners[:, 1] != corners[:, 2]) & (corners[:, 0] != corners[:, 2])
+    corners, uv = corners[ok], uv[ok]
+    used, corners = np.unique(corners, return_inverse=True)
+    pick, corners = first[used], corners.reshape(-1, 3)
+    point = at[pick]
+    shade = normals(point, corners) if normal is None else normal[pick]
+    weights, morphs = bones[source]
+    morphs = {**morphs, **(extra or {})}
+    marks = marks or {}
+    layers = [weights[pick], *(d[pick] for d in morphs.values()), np.ones((len(pick), 3)) if tint is None else tint[pick]]
+    if fine:
+        corners, uv, point, shade, layers = refine(corners, uv, point, shade, layers, None if flat is None else flat[pick])
     me = bpy.data.meshes.new(name)
-    me.from_pydata(co.tolist(), [], faces)
-    if uv_source is not None:
-        layer = me.uv_layers.new(name="UVMap")
-        layer.data.foreach_set("uv", np.asarray(uv_source, np.float32).ravel())
+    me.from_pydata(point.tolist(), [], corners.tolist())
+    if len(me.polygons) != len(uv):
+        raise ValueError(name)
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", uv.astype(np.float32).ravel())
     me.shade_smooth()
+    me.normals_split_custom_set_from_vertices(shade.tolist())
+    n = 1 + len(morphs)
+    for key, cloth in marks.items():
+        on = covered(point, shade, corners, *cloth)
+        me.attributes.new(key, "FLOAT", "POINT").data.foreach_set("value", on.astype(np.float32))
+    if tint is not None:
+        me.attributes.new("_tint", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", layers[-1].astype(np.float32).ravel())
+    me.materials.append(mat)
     o = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(o)
+    attach(o, layers[0])
+    add_morphs(o, point, {k: np.where(np.abs(d) < 5e-5, 0, d) for k, d in zip(morphs, layers[1:n])})
+    print("PIECE", name, source, len(me.vertices), "v", len(me.polygons), "f")
     return o
 
 
-src = h.base.data
-uv = np.empty(len(src.loops) * 2, np.float32)
-src.uv_layers.active.data.foreach_get("uv", uv)
-uv = uv.reshape(-1, 2)
-keep = [p for p in src.polygons if all(v < BODY_VERTS for v in p.vertices)]
-body = grid_mesh("body", h.co[:BODY_VERTS], [tuple(p.vertices) for p in keep], np.concatenate([uv[list(p.loop_indices)] for p in keep]))
-body.data.materials.append(material("skin", first(f"{SYS}/skins/{look['skin']}/*.mhmat"), rough=0.52, size=2048))
-skin_detail(body.data.materials[0])
-attach(body, h.weights[:BODY_VERTS])
-add_morphs(body, h.co[:BODY_VERTS], {k: d[:BODY_VERTS] for k, d in h.morphs.items()})
-
-tree = KDTree(BODY_VERTS)
-for i, c in enumerate(h.co[:BODY_VERTS]):
-    tree.insert(c, i)
-tree.balance()
-
-
-def dress(name, folder, kind, rough, alpha=False, size=1024, mhmat=None):
-    """Fits a MakeHuman asset, then rebuilds it as a plain mesh that follows body and morphs."""
-    clo = first(f"{folder}/*.mhclo")
-    asset = HumanService.add_mhclo_asset(clo, h.base, asset_type=kind, subdiv_levels=0, material_type="NONE", set_up_rigging=False)
-    co = shaped_coords(asset)
-    m = np.array(asset.matrix_world)
-    co = co @ m[:3, :3].T + m[:3, 3]
-    co[:, 2] -= h.floor
-    me = asset.data
-    luv = np.empty(len(me.loops) * 2, np.float32)
-    me.uv_layers.active.data.foreach_get("uv", luv)
-    o = grid_mesh(name, co, [tuple(p.vertices) for p in me.polygons], luv)
-    mats = sorted(glob.glob(f"{folder}/*.mhmat"))
-    o.data.materials.append(material(name, mhmat or mats[0], rough, alpha, size))
-    near = [tree.find_n(c, 4) for c in co]
-    idx = np.array([[n[1] for n in r] for r in near])
-    w = 1 / np.maximum(np.array([[n[2] for n in r] for r in near]), 1e-4)
-    w /= w.sum(axis=1, keepdims=True)
-    weights = (h.weights[idx] * w[..., None]).sum(axis=1)
-    if kind in ("Eyes", "Hair", "Eyebrows", "Eyelashes"):
-        weights[:] = 0
-        weights[:, h.bones.index("mixamorig:Head")] = 1
-    attach(o, weights)
-    deltas = {k: (d[idx] * w[..., None]).sum(axis=1) for k, d in h.morphs.items()}
-    if kind == "Clothes":
-        add_morphs(o, co, deltas)
-    bpy.data.objects.remove(asset, do_unlink=True)
-    return o
+def look_of(a, kind, crop=None, size=2048, fix=None, shine=(0.78, 1.1), alpha=False):
+    """Colour, relief and roughness for one texture sheet, cropped to the part that is used."""
+    colour, relief = a.image(kind, "color"), None
+    if not alpha:
+        colour = colour[..., :3]
+    if fix:
+        colour = fix(colour)
+    cut = lambda px: px
+    if crop is not None:
+        h_, w_ = colour.shape[:2]
+        x0, y0, x1, y1 = (np.array([*crop[0], *crop[1]]) * [w_, h_, w_, h_]).round().astype(int)
+        cut = lambda px: px[y0:y1, x0:x1]
+    colour = shrink(cut(colour), size)
+    if alpha:
+        return colour, None, 0.5
+    relief = shrink(cut(a.image(kind, "normal")[..., :3]), size)
+    dark = shrink(colour, size // 2) @ [0.3, 0.6, 0.1]
+    gloss = shrink(cut(a.image(kind, "specular")[..., :3]), size // 2).mean(2)
+    rough = np.clip(shine[0] - shine[1] * gloss, 0.3, 0.95)
+    if kind == "head":
+        # Hair painted on the scalp must not shine like skin.
+        rough = np.where(dark < 0.3, np.maximum(rough, 0.62), rough)
+    return colour, relief, rough
 
 
-dress("eyes", f"{SYS}/eyes/high-poly", "Eyes", 0.08, True, 512, mhmat=f"{SYS}/eyes/materials/brown.mhmat")
-# The pack's brown iris leans red on screen. Real brown eyes are darker and more yellow.
-eye = next(n for n in bpy.data.materials["eyes"].node_tree.nodes if n.type == "TEX_IMAGE").image
-px = np.empty(eye.size[0] * eye.size[1] * 4, np.float32)
-eye.pixels.foreach_get(px)
-px = px.reshape(-1, 4)
-iris = np.clip((px[:, 0] - px[:, 2]) * 4, 0, 1) * np.clip((0.75 - px[:, 0]) * 4, 0, 1)
-px[:, 0] *= 1 - 0.3 * iris
-px[:, 2] *= 1 - 0.1 * iris
-eye.pixels.foreach_set(px.ravel())
-eye.pack()
-dress("brows", f"{SYS}/eyebrows/{look['brows']}", "Eyebrows", 0.8, True, 512)
-dress("lashes", f"{SYS}/eyelashes/{look['lashes']}", "Eyelashes", 0.8, True, 512)
-dress("hair", f"{SYS}/{look['hair']}", "Hair", 0.55, True, 1024)
-dress("shoes", f"{SYS}/{look['shoes']}", "Clothes", 0.6, False, 512)
-dress("base_bottom", f"{PACKS}/pants01/clothes/toigo_wool_pants", "Clothes", 0.85, False, 1024)
-dress("base_top", f"{PACKS}/shirts01/clothes/toigo_basic_tucked_t-shirt", "Clothes", 0.85, False, 1024)
+def crop_of(a, tris):
+    uv = a.uv[tris].reshape(-1, 2)
+    # Snap to 1/64 so the crop falls on whole pixels at every size.
+    return np.clip(np.floor(uv.min(0) * 64) / 64, 0, 1), np.clip(np.ceil(uv.max(0) * 64) / 64, 0, 1)
+
+
+skin, face = avatars[cast["skin"][0]], avatars[cast["head"]]
+eye_box = (0.2, 0.0, 0.33, 0.14)
+eyes = face.patch("head", eye_box)
+head = (face.kind == "head") & ~eyes
+body = skin.patch("body", *cast["skin"][1])
+
+own = places[skin.name]
+# Shoes replace the feet. The last ring of ankle reaches down into them, so no gap opens when a foot bends.
+body &= own[skin.tris][:, :, 2].min(1) > cast["ankle"]
+if sex == "m":
+    # The undershirt ends at the waist instead of bunching inside the trousers.
+    body &= ~(skin.patch("body", (0.35, 0.18, 0.65, 0.93)) & (own[skin.tris][:, :, 2].max(1) < 0.985))
+own[:, 2] -= np.clip(0.13 - own[:, 2], 0, 0.05) * 0.9
+
+# Clothes ride on the skin with a little air.
+parts = {}
+for name, (source, *boxes) in cast["parts"].items():
+    a = avatars[source]
+    tris = a.patch("body", *boxes)
+    co = fit.lift(places[source], 0.007)
+    if name == "shoes":
+        # In the held poses the ankles stand 9 mm lower than in the bind pose. Thinner shoes keep the soles on the floor.
+        co = places[source] * [1, 1, 0.91] + [0, 0, 0.009]
+    parts[name] = (source, tris, co)
+
+smile = {k: d * fit.size for k, d in face.keys.items()}
+places[face.name] = places[face.name] + 0.16 * (smile["AK_44_MouthSmileLeft"] + smile["AK_45_MouthSmileRight"])
+# The source faces hold their eyes wide open. Relaxed lids look less like a stare.
+places[face.name] += 0.12 * (smile["AK_19_EyeSquintLeft"] + smile["AK_20_EyeSquintRight"]) + 0.03 * smile["AU_45_Blink"]
+
+
+def no_print(px):
+    """Removes the swimsuit's print and shading from the skin sheet."""
+    # The sheet is painted darker where the swimsuit sat. Bring that back to plain skin.
+    n = len(px)
+    box = np.s_[int(0.29 * n):int(0.57 * n), int(0.36 * n):int(0.64 * n)]
+    plain = np.median(px[int(0.62 * n):int(0.68 * n), int(0.4 * n):int(0.6 * n)].reshape(-1, 3), 0)
+    px = px.copy()
+    px[box] = np.maximum(px[box], plain * 0.97)
+    pink = np.clip((px[..., 0] - px[..., 1] * 1.7) * 6, 0, 1)[..., None] * (px[..., 2:3] > px[..., 1:2] * 1.15)
+    return px * (1 - pink) + 0.13 * pink
+
+
+def colour_at(a, kind, tris):
+    """Average colour of the sheet around each triangle's middle, in linear light."""
+    px = a.image(kind, "color")[..., :3]
+    px = shrink(px, 256)
+    at = (np.clip(a.uv[tris].mean(1), 0, 0.999) * 256).astype(int)
+    colour = linear(px[at[:, 1], at[:, 0]])
+    # Hair and the sheet's empty background are not skin.
+    return colour, colour @ [0.3, 0.6, 0.1] > 0.16
+
+
+def match_skin():
+    """Tint for the body character so its skin runs into the face character's neck."""
+    near = lambda a, tris: places[a.name][a.tris[tris]].mean(1)
+    face_tris = np.nonzero(head)[0][near(face, head)[:, 2] < fit.dst["Neck"][2] + 0.01]
+    skin_tris = np.nonzero(skin.patch("body", (0.02, 0.44, 0.98, 0.92)))[0]
+    samples = []
+    for a, kind, tris in ((face, "head", face_tris), (skin, "body", skin_tris)):
+        colour, ok = colour_at(a, kind, tris)
+        samples += [near(a, tris)[ok], colour[ok]]
+    return seam_tint(*samples, own)
+
+
+def clean_neck(px):
+    """Lifts the shadows that a strap left painted on the woman's collarbones."""
+    n = len(px)
+    box = np.s_[int(0.12 * n):int(0.37 * n), int(0.1 * n):int(0.9 * n)]
+    plain = np.median(px[int(0.28 * n):int(0.36 * n), int(0.38 * n):int(0.62 * n)].reshape(-1, 3), 0)
+    skin_here = (px[box] @ [0.3, 0.6, 0.1] > 0.3)[..., None]
+    px = px.copy()
+    px[box] = np.where(skin_here, np.maximum(px[box], plain * 0.93), px[box])
+    return px
+
+
+def undershirt(px):
+    """The running vest becomes a plain white undershirt, which can show at an open collar."""
+    blue = np.clip((px[..., 2] - px[..., 0] * 1.15) * 14, 0, 1)[..., None]
+    fold = (px @ np.array([0.3, 0.4, 0.3]))[..., None]
+    fold = fold / max(float(np.median(fold[blue > 0.9])), 1e-3)
+    return px * (1 - blue) + np.clip(0.72 + 0.1 * (fold - 1), 0.4, 0.84) * blue
+
+
+# Neck normals come from the measuring body, so the face and body meshes shade as one surface.
+def blended_normals(a, tris, co):
+    _, first, weld = np.unique(co.round(5), axis=0, return_index=True, return_inverse=True)
+    n = normals(co[first], weld.ravel()[a.tris[tris]])[weld.ravel()]
+    for i in np.unique(a.tris[tris]):
+        t = float(smooth((co[i, 2] - fit.dst["LeftArm"][2] + 0.04) / 0.04)) * float(fit.limits(co[i:i + 1])[0])
+        if t > 0:
+            true = np.array(fit.tree.find_nearest(Vector(co[i]))[1])
+            n[i] = n[i] * (1 - t) + true * t
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+
+
+hair_near = np.zeros(len(face.co), bool)
+if (face.kind == "opacity").any():
+    cards = BVHTree.FromPolygons(places[face.name].tolist(), face.tris[face.kind == "opacity"].tolist())
+    hair_near = np.array([cards.find_nearest(Vector(c), 0.03)[0] is not None for c in places[face.name]])
+piece("head", face.name, head, material("head", *look_of(face, "head", fix=clean_neck if sex == "f" else None, shine=(0.7, 0.8))), flat=hair_near | (places[face.name][:, 2] < fit.dst["Neck"][2] + 0.03),
+      extra={"blink": smile["AU_45_Blink"]}, normal=blended_normals(face, head, places[face.name]))
+body_tint = None if skin is face else match_skin()
+piece("body", skin.name, body, material("body", *look_of(skin, "body", fix=undershirt if sex == "m" else no_print, shine=(0.7, 0.8))),
+      normal=blended_normals(skin, body, own), tint=body_tint,
+      marks={f"_under_{k}": (parts[f"base_{k}"][2], avatars[parts[f"base_{k}"][0]].tris[parts[f"base_{k}"][1]]) for k in ("top", "bottom")},
+      flat=(own[:, 2] > fit.dst["Neck"][2] - 0.1) & (np.abs(own[:, 0]) < 0.16))
+# Skin meshes end under the collar, and the woman's source has none under its swimsuit straps. The measuring
+# body's own chest and neck, a few millimetres down, make sure nothing ever shows through between them.
+top = fit.dst["Neck"][2] + 0.03
+quads = np.array([f for f in h.faces if len(f) == 4 and all(v < BODY_VERTS and 1.24 < h.co[v, 2] < top and abs(h.co[v, 0]) < 0.17 for v in f)])
+tris = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
+n = normals(h.co, tris)
+used, small = np.unique(tris, return_inverse=True)
+at = h.co[used] - n[used] * 0.01
+if body_tint is None:
+    sheet, (x0, y0, x1, y1) = face.image("head", "color")[..., :3], (0.38, 0.3, 0.62, 0.36)
+else:
+    sheet, (x0, y0, x1, y1) = skin.image("body", "color")[..., :3], (0.4, 0.62, 0.6, 0.68)
+size = len(sheet)
+plain = np.median(sheet[int(y0 * size):int(y1 * size), int(x0 * size):int(x1 * size)].reshape(-1, 3), 0)
+me = bpy.data.meshes.new("plug")
+me.from_pydata(at.tolist(), [], small.reshape(-1, 3).tolist())
+me.uv_layers.new(name="UVMap")
+me.shade_smooth()
+me.normals_split_custom_set_from_vertices(n[used].tolist())
+if body_tint is not None:
+    near = KDTree(len(own))
+    for i in np.unique(skin.tris[body]):
+        near.insert(own[i], int(i))
+    near.balance()
+    me.attributes.new("_tint", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.array([body_tint[near.find(c)[1]] for c in h.co[used]], np.float32).ravel())
+me.materials.append(material("plug", np.tile(plain, (4, 4, 1)), None, 0.6))
+o = bpy.data.objects.new("plug", me)
+bpy.context.scene.collection.objects.link(o)
+attach(o, h.weights[used])
+add_morphs(o, at, {k: np.where(np.abs(d[used]) < 5e-5, 0, d[used]) for k, d in h.morphs.items()})
+print("PLUG", len(used), "v")
+
+crop = crop_of(face, eyes)
+colour, relief, _ = look_of(face, "head", crop, 512)
+piece("eyes", face.name, eyes, material("eyes", colour, None, 0.08), crop, fine=False)
+
+if (face.kind == "opacity").any():
+    where = places[face.name][face.tris].mean(1)
+    lashes = np.isin(face.island, [i for i, (k, lo, hi) in face.boxes.items() if k == "opacity" and (hi - lo).prod() < 0.012])
+    hair = (face.kind == "opacity") & ~lashes
+    # Two cards lie flat on the crown and only fray its outline. The fringe and ponytail are the ones that add hair.
+    middle = {i: where[face.island == i] for i in np.unique(face.island[hair])}
+    hair &= ~np.isin(face.island, [i for i, q in middle.items() if q[:, 1].min() > fit.eye_to[1] + 0.05 and q[:, 2].min() > fit.eye_to[2] - 0.05])
+    sheet = look_of(face, "opacity", alpha=True, size=1024)
+    hair_mat = material("hair", *sheet)
+    # Loose strands lie just clear of the scalp and take its shading, so they read as one head of hair.
+    at = places[face.name].copy()
+    scalp = BVHTree.FromPolygons(at.tolist(), face.tris[head].tolist())
+    own_normal = normals(at, face.tris[hair])
+    for i in np.unique(face.tris[hair]):
+        hit, n, _, dist = scalp.find_nearest(Vector(at[i]), 0.05)
+        if hit is None:
+            continue
+        rise = (Vector(at[i]) - hit).dot(n)
+        at[i] += np.array(n) * max(0, 0.003 - rise)
+        t = float(smooth(1 - (dist - 0.01) / 0.04))
+        own_normal[i] = own_normal[i] * (1 - t) + np.array(n) * t
+    piece("hair", face.name, hair, hair_mat, co=at, normal=own_normal, fine=False)
+    crop = crop_of(face, lashes)
+    piece("lashes", face.name, lashes, material("lashes", *look_of(face, "opacity", crop, 512, alpha=True)), crop, extra={"blink": smile["AU_45_Blink"]}, fine=False)
+
+for name, (source, tris, co) in parts.items():
+    crop = crop_of(avatars[source], tris)
+    piece(name, source, tris, material(name, *look_of(avatars[source], "body", crop, 1024, shine=(0.8, 1.0) if name == "shoes" else (0.92, 0.7))), crop, co=co, fine=name != "shoes",
+          flat=co[:, 2] > fit.dst["Neck"][2] - 0.07)
 bpy.data.objects.remove(h.base, do_unlink=True)
-
-# Socks sit under trouser legs, so pull them closer to the calf than the pack models them.
-sock = bpy.data.objects["shoes"].data
-for v in sock.vertices:
-    pull = 0.012 * min(1, max(0, (v.co.z - 0.09) / 0.03))
-    if pull:
-        shift = v.normal * pull
-        v.co -= shift
-        for key in sock.shape_keys.key_blocks:
-            key.data[v.index].co -= shift
-
-# Feet are fully inside the shoes, so remove them instead of hoping the leather covers them.
-shoe = np.array([v.co for v in bpy.data.objects["shoes"].data.vertices])
-shoe_tree = KDTree(len(shoe))
-for i, c in enumerate(shoe):
-    shoe_tree.insert(c, i)
-shoe_tree.balance()
-cuff = shoe[:, 2].max() - 0.025
-bm = bmesh.new()
-bm.from_mesh(body.data)
-hidden = [f for f in bm.faces if all(v.co.z < cuff and (v.co.z < 0.05 or shoe_tree.find(v.co)[2] < 0.03) for v in f.verts)]
-bmesh.ops.delete(bm, geom=hidden, context="FACES")
-bm.to_mesh(body.data)
-bm.free()
 
 poser = moves.Poser(rig)
 for name, (fn, n) in moves.MOVES.items():
@@ -246,7 +390,7 @@ bpy.ops.export_scene.gltf(
     filepath=f"{public}/models/{sex}.glb", export_format="GLB", export_yup=True,
     export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=False,
     export_morph=True, export_morph_normal=False, export_morph_animation=False,
-    export_skins=True, export_image_format="WEBP", export_image_quality=86, export_tangents=False,
+    export_skins=True, export_attributes=True, export_image_format="WEBP", export_image_quality=86, export_tangents=False,
 )
 print("GLB", os.path.getsize(f"{public}/models/{sex}.glb") // 1024, "KB")
 

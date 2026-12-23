@@ -100,4 +100,4 @@ curl -X POST https://YOUR-HOST/api/v1/fit \
 
 Third-party assets and credits are listed in [docs/assets.md](docs/assets.md).
 
-Code is MIT. Scripts in `tools/blender` that import MPFB are GPL-3.0-or-later. The 3D people are generated with [MPFB](https://extensions.blender.org/add-ons/mpfb/) from CC0 MakeHuman assets. Product photos are rendered from Tryside's own garments.
+Code is MIT. Scripts in `tools/blender` that import MPFB are GPL-3.0-or-later. The 3D people are [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) characters (MIT), fitted to a measuring body made with [MPFB](https://extensions.blender.org/add-ons/mpfb/) from CC0 MakeHuman assets. Product photos are rendered from Tryside's own garments.

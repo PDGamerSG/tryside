@@ -13,7 +13,7 @@ interface Props { template: GarmentTemplate; result: LabResult; fabric: Fabric; 
 const HEM = [{ inward: 0.0028, back: 0 }, { inward: 0.0036, back: 0.012 }];
 
 /** Finds open edges and, for each vertex on one, the neighbour that points into the cloth. */
-function openEdges(triangles: number[]) {
+export function openEdges(triangles: number[]) {
   const seen = new Map<string, [number, number, number]>();
   for (let i = 0; i < triangles.length; i += 3)
     for (let k = 0; k < 3; k++) {
