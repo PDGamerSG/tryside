@@ -53,6 +53,12 @@ describe("buildReport", () => {
     expect(report.reasons).toContain("S pulls at the hip when you sit.");
   });
 
+  it("does not send someone into the smallest size a stretchy cloth can survive", () => {
+    const report = buildReport(jean, body, denim, runs({ S: 0.024, M: 0.004, L: 0, XL: 0 }, 0.024));
+    expect(report.recommended).toBe("M");
+    expect(report.reasons).toContain("S fits closer to the body and still moves with you.");
+  });
+
   it("settles for a snug size with less confidence", () => {
     expect(buildReport(jean, body, denim, runs({ S: 0.09, M: 0.055, L: 0.033 }))).toMatchObject({ recommended: "L", confidence: "medium" });
   });
