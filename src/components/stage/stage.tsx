@@ -8,8 +8,10 @@ import { getFabric } from "@/fit/fabrics";
 import { templatePath } from "@/lib/catalog";
 import { key, useLab } from "@/lab/store";
 import { SEAT, type LabResult } from "@/lab/protocol";
+import { Backdrop, BACKDROPS, useBackdrop } from "./backdrop";
 import { Cloth } from "./cloth";
 import { Human } from "./human";
+import { Seat } from "./seat";
 
 function useTemplate(garment: Garment, sex: "f" | "m") {
   const url = templatePath(garment, sex);
@@ -42,15 +44,7 @@ function Clock({ result, frame }: { result: LabResult; frame: RefObject<number> 
 function Props3D({ move, y, scale }: { move: Move; y: number | null; scale: number }) {
   if (y === null) return null;
   if (move === "sit") {
-    const top = Math.max(0.1, y - 0.004);
-    return (
-      <group position={[0, 0, -SEAT.back * scale]}>
-        <mesh position={[0, top / 2, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[SEAT.radius - 0.008, SEAT.radius, top, 48]} />
-          <meshStandardMaterial color="#141414" roughness={0.55} />
-        </mesh>
-      </group>
-    );
+    return <Seat top={Math.max(0.1, y - 0.004)} z={-SEAT.back * scale} />;
   }
   const top = Math.max(0.05, y - 0.03);
   return (
@@ -81,6 +75,7 @@ function Framing({ wide, tall }: { wide: boolean; tall: number }) {
 
 export default function Stage({ controls = true, wide = false }: { controls?: boolean; wide?: boolean }) {
   const { garment, body, size, move, results, heat } = useLab();
+  const chosen = useBackdrop((b) => b.id), backdrop = wide ? "plain" : chosen;
   const current = results[key(size, move)];
   // Keep showing the last run while a new one is being worked out, so the stage never goes blank.
   const [shown, setShown] = useState<{ result: LabResult; garment: Garment; sex: "f" | "m" } | null>(null);
@@ -98,12 +93,12 @@ export default function Stage({ controls = true, wide = false }: { controls?: bo
         shadow-camera-left={-1.6} shadow-camera-right={1.6} shadow-camera-top={2.4} shadow-camera-bottom={-0.6} />
       <directionalLight position={[-2.6, 2.6, -2.8]} intensity={1.7} color="#fffaf0" />
       <directionalLight position={[2.2, 1.8, -3]} intensity={0.8} color="#fffaf0" />
-      <Environment resolution={256} environmentIntensity={0.95}>
+      {BACKDROPS[backdrop].file ? <Suspense fallback={null}><Backdrop id={backdrop} /></Suspense> : <Environment resolution={256} environmentIntensity={0.95}>
         <color attach="background" args={["#6b665c"]} />
         <Lightformer form="rect" intensity={3.2} position={[2.5, 3, 4]} target={[0, 1, 0]} scale={[3.5, 3.5, 1]} />
         <Lightformer form="rect" intensity={0.9} position={[-4, 1.5, 2]} target={[0, 1, 0]} scale={[3, 4, 1]} color="#fff0c8" />
         <Lightformer form="rect" intensity={2.2} position={[-1.5, 3, -4]} target={[0, 1, 0]} scale={[4, 1.5, 1]} />
-      </Environment>
+      </Environment>}
       <ContactShadows position={[0, 0.002, 0]} opacity={0.5} scale={2.4} blur={1.6} far={0.35} resolution={512} />
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[12, 12]} />

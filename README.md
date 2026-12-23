@@ -98,4 +98,6 @@ curl -X POST https://YOUR-HOST/api/v1/fit \
 
 ## Licence
 
+Third-party assets and credits are listed in [docs/assets.md](docs/assets.md).
+
 Code is MIT. Scripts in `tools/blender` that import MPFB are GPL-3.0-or-later. The 3D people are generated with [MPFB](https://extensions.blender.org/add-ons/mpfb/) from CC0 MakeHuman assets. Product photos are rendered from Tryside's own garments.
