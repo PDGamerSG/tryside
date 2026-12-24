@@ -6,8 +6,8 @@ import { create } from "zustand";
 /** Studio environments from Poly Haven (CC0). They light the figure and, softly out of focus, stand behind it. */
 export const BACKDROPS = {
   plain: { label: "Plain", file: null, turn: 0, light: 0.62, back: 1, blur: 0 },
-  studio: { label: "Studio", file: "/backdrops/white-studio.hdr", turn: 0, light: 0.85, back: 1.85, blur: 0.25 },
-  softbox: { label: "Softbox", file: "/backdrops/softbox-studio.hdr", turn: 0, light: 0.7, back: 1.1, blur: 0.2 },
+  studio: { label: "Studio", file: "/backdrops/white-studio.hdr", turn: 0, light: 0.55, back: 1.85, blur: 0.25 },
+  softbox: { label: "Softbox", file: "/backdrops/softbox-studio.hdr", turn: 0, light: 0.4, back: 1.1, blur: 0.2 },
   loft: { label: "Loft", file: "/backdrops/sunny-loft.hdr", turn: 2.5, light: 0.75, back: 1.1, blur: 0.14 },
 } as const;
 export type BackdropId = keyof typeof BACKDROPS;

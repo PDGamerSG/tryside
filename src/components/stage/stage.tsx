@@ -98,8 +98,9 @@ export default function Stage({ controls = true, wide = false }: { controls?: bo
   return (
     <Canvas shadows="percentage" dpr={[1, 2]} camera={{ fov: FOV, near: 0.1, far: 30 }} gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping, toneMappingExposure: 1.02 }} aria-label="3D person testing the garment">
       <Framing wide={wide} tall={body.heightCm} />
-      {/* A lookbook rig: broad key from the front left, dim fill, and a strong rim to lift the figure off the backdrop. */}
-      <directionalLight position={[2, 3.2, 3.8]} intensity={3.1} color="#fff6ea" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={5}
+      {/* A lookbook rig: the key comes from well beside the camera, so folds cast shade. A strong rim lifts the figure off the backdrop.
+          On the home page that shadow would be cut off at the edge of the canvas, so there the key stays by the camera. */}
+      <directionalLight position={wide ? [2, 3.2, 3.8] : [-2, 3.5, 3]} intensity={3.2} color="#fff6ea" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={5}
         shadow-camera-left={-1.6} shadow-camera-right={1.6} shadow-camera-top={2.4} shadow-camera-bottom={-0.6} />
       <directionalLight position={[-2.6, 2.6, -2.8]} intensity={1.7} color="#fffaf0" />
       <directionalLight position={[2.2, 1.8, -3]} intensity={0.8} color="#fffaf0" />
