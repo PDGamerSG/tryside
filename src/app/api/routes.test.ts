@@ -64,7 +64,7 @@ beforeEach(() => {
   resetSingletons();
   for (const name of [
     "CLOTHSY_API_KEY", "CLOTHSY_BASE_URL", "ANTHROPIC_API_KEY", "NEO4J_URI", "NEO4J_PASSWORD", "SARVAM_API_KEY", "TRYSIDE_API_KEYS",
-    "TRUST_PROXY", "VERCEL", "TRYON_PER_IP_PER_HOUR", "CLOTHSY_CREDIT_RESERVE",
+    "TRUST_PROXY", "RENDER", "VERCEL", "TRYON_PER_IP_PER_HOUR", "CLOTHSY_CREDIT_RESERVE",
   ]) {
     vi.stubEnv(name, "");
   }
@@ -246,6 +246,18 @@ describe("try-on", () => {
     vi.stubEnv("TRUST_PROXY", "1");
     expect(await from("click-aaaa3", "9.9.9.9, 3.3.3.3")).toBe(202);
     expect(await from("click-aaaa4", "8.8.8.8, 3.3.3.3")).toBe(429);
+  });
+
+  it("limits each visitor separately on Render, whatever they put in X-Forwarded-For", async () => {
+    await withClothsy();
+    vi.stubEnv("TRYON_PER_IP_PER_HOUR", "1");
+    vi.stubEnv("RENDER", "true");
+    const { photoId } = (await sendPhoto()).body;
+    const from = async (requestId: string, visitor: string, forwarded: string) =>
+      (await tryonStart.POST(post("/api/tryon", { ...agreed, photoId, garmentId: "red-top", requestId }, { "cf-connecting-ip": visitor, "x-forwarded-for": forwarded }))).status;
+    expect(await from("click-bbbb1", "1.1.1.1", "1.1.1.1, 10.0.0.1")).toBe(202);
+    expect(await from("click-bbbb2", "2.2.2.2", "2.2.2.2, 10.0.0.1")).toBe(202);
+    expect(await from("click-bbbb3", "1.1.1.1", "7.7.7.7, 10.0.0.2")).toBe(429);
   });
 
   it("refuses unknown garments, forgotten photos and spent credits", async () => {

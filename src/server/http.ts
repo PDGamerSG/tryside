@@ -83,6 +83,8 @@ export function route<A extends unknown[]>(handler: (request: Request, ...args: 
 export function clientIp(request: Request): string {
   const e = env();
   const forwarded = request.headers.get("x-forwarded-for");
+  // Render adds hops of its own to X-Forwarded-For, so its last entry is not the visitor.
+  if (e.RENDER) return request.headers.get("cf-connecting-ip") ?? "unknown";
   if (e.VERCEL) return request.headers.get("x-real-ip") ?? "unknown";
   if (e.TRUST_PROXY) return forwarded?.split(",").at(-1)?.trim() || "unknown";
   return "unknown";

@@ -25,6 +25,8 @@ const EnvSchema = z.object({
   TRYSIDE_API_KEYS: optional,
   TRYSIDE_PUBLIC_URL: optional,
   TRUST_PROXY: flag,
+  RENDER: flag,
+  RENDER_EXTERNAL_URL: optional,
   VERCEL: flag,
   VERCEL_PROJECT_PRODUCTION_URL: optional,
 });
@@ -64,5 +66,6 @@ export function clothsyBaseUrl(e: Env = env()): string | undefined | null {
 /** Where this site's own product photos can be fetched from when the files are not on local disk. */
 export function publicOrigin(e: Env = env()): string | undefined {
   if (e.TRYSIDE_PUBLIC_URL) return e.TRYSIDE_PUBLIC_URL.replace(/\/+$/, "");
+  if (e.RENDER_EXTERNAL_URL) return e.RENDER_EXTERNAL_URL;
   return e.VERCEL_PROJECT_PRODUCTION_URL ? `https://${e.VERCEL_PROJECT_PRODUCTION_URL}` : undefined;
 }

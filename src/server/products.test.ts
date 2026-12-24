@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Garment } from "../contracts";
 import { resetSingletons } from "./limits";
+import { publicOrigin } from "./env";
 import { addOwnGarment, findGarment, garmentPhoto } from "./products";
 import { productPhoto } from "./testing/pictures";
 
@@ -17,7 +18,7 @@ beforeEach(async () => {
   await writeFile(path.join(root, "public/products/a.jpg"), await productPhoto("#b03030"));
   await writeFile(path.join(root, "outside.jpg"), await productPhoto("#b03030"));
   vi.spyOn(process, "cwd").mockReturnValue(root);
-  for (const name of ["TRYSIDE_PUBLIC_URL", "VERCEL_PROJECT_PRODUCTION_URL"]) vi.stubEnv(name, "");
+  for (const name of ["TRYSIDE_PUBLIC_URL", "RENDER_EXTERNAL_URL", "VERCEL_PROJECT_PRODUCTION_URL"]) vi.stubEnv(name, "");
 });
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -29,6 +30,13 @@ afterEach(async () => {
 it("reads this site's own product photos, and nothing outside public", async () => {
   expect((await garmentPhoto(at("/products/a.jpg"))).subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
   await expect(garmentPhoto(at("/../outside.jpg"))).rejects.toMatchObject({ code: "GARMENT_PHOTO_MISSING" });
+});
+
+it("finds its own address on Render, unless one is set by hand", () => {
+  vi.stubEnv("RENDER_EXTERNAL_URL", "https://tryside.onrender.com");
+  expect(publicOrigin()).toBe("https://tryside.onrender.com");
+  vi.stubEnv("TRYSIDE_PUBLIC_URL", "https://tryside.test/");
+  expect(publicOrigin()).toBe("https://tryside.test");
 });
 
 it("fetches from the public address when the file is not on disk, and retries after a failure", async () => {
