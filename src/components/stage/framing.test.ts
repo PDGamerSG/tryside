@@ -54,6 +54,7 @@ describe("framing", () => {
       for (const y of [-0.05, (cm / 100) * REACH]) for (const x of [-0.4, 0.4]) {
         const p = new Vector3(x, y, 0).project(camera);
         expect(Math.abs(p.y), `height ${cm}, y ${y}`).toBeLessThan(0.98);
+        expect(new Vector3(0.31, 0, 0.46).project(camera).y, "climbing step").toBeGreaterThan(-0.96);
         expect(Math.abs(p.x) + shift * 2, `height ${cm}, x ${x}`).toBeLessThan(1);
       }
     }

@@ -3,6 +3,8 @@ import { PerspectiveCamera, Vector3 } from "three";
 /** Fingertips in the reach move, as a share of body height, and the space around the feet and elbows in metres. */
 export const REACH = 1.21;
 const BELOW = 0.06;
+/** Front corner of the climbing step, the lowest thing on screen: right of centre and towards the camera. */
+const STEP = { x: 0.31, z: 0.46 };
 const HALF_WIDTH = 0.5;
 /** Share of the frame the figure may fill, so nothing touches the edge. */
 const FILL = 0.94;
@@ -30,7 +32,7 @@ export function frameFigure(aspect: number, heightCm: number, shift = 0): Framed
   for (let i = 0; i < 40; i++) {
     const d = (near + far) / 2;
     place(aim, d);
-    const up = at(0, top).y, down = -at(0, -BELOW).y, side = at(HALF_WIDTH, aim).x + Math.abs(shift) * 2;
+    const up = at(0, top).y, down = -Math.min(at(0, -BELOW).y, p.set(STEP.x, 0, STEP.z).project(camera).y), side = at(HALF_WIDTH, aim).x + Math.abs(shift) * 2;
     if (Math.max((up + down) / 2, side) > FILL) near = d;
     else far = d;
     // Even space above and below.
