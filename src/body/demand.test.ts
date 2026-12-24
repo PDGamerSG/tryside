@@ -30,6 +30,13 @@ describe.each(["f", "m"] as const)("girth demand on body %s", (sex) => {
     expect(peak("walk", "waist")).toBeLessThan(0.02);
   });
 
+  it.runIf(sex === "f")("grows at the hip like the women measured in published studies", () => {
+    // 3.0% by tape, 7.0% between marks on the skin. Sources in docs/measured.md.
+    const grown = Math.max(...runs.sit.hip) / shape.girths.hip - 1;
+    expect(grown).toBeGreaterThan(0.03);
+    expect(Math.abs(grown - 0.0704)).toBeLessThan(0.015);
+  });
+
   it("lets the chest widen a little when reaching, as shoulder blades do, and not by a tenth", () => {
     const grown = Math.max(...runs.reach.bust) / shape.girths.bust - 1;
     expect(grown).toBeGreaterThan(0.01);

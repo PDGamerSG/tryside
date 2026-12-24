@@ -57,7 +57,7 @@ Photos are held only in server memory. If a restart or a second server loses one
 ## How the rating works
 
 1. **Your body.** The 3D person is reshaped until a virtual tape measure reads your height, chest, waist and hip.
-2. **The body in motion.** A line drawn on the skin at each tape position gets longer as the body bends. On our test body, the hip line grows about 8% when sitting.
+2. **The body in motion.** A line drawn on the skin at each tape position gets longer as the body bends. On our test body, the hip line grows 7.9% when sitting. A study that scanned 25 women found 7.0%. [All comparisons](docs/measured.md), including where we are off.
 3. **The garment.** Each size's real circumference is compared with that moving girth. The difference is how far the cloth has to stretch.
 4. **The fabric.** Rigid denim gives about 7% before it stops. Jersey gives far more. The same gap can be fine in one and impossible in the other.
 5. **The verdict.** Free, snug, pulls or no, for each move. If two sizes are too close, or measurements are missing, the answer is "Not sure".
@@ -92,7 +92,7 @@ curl -X POST https://YOUR-HOST/api/v1/fit \
 - Ratings are estimates. Fabric values are engineering estimates, not lab measurements, and results have not yet been compared with real people wearing real clothes.
 - There are four garment shapes: tee, shirt, trousers and dress. A garment photo sets colour and print, not the exact cut.
 - The cloth drawing favours stability over exact physics. It uses reduced gravity, so ride-up is probably understated, and sleeves do not collide with the shirt body. Where the body squeezes cloth hard, as on a raised shoulder, the drawing shows it smoother than real cloth would bunch. Small changes in measurements can move a drawn hem by a couple of centimetres on larger bodies.
-- Skin and muscle are not simulated, so the change in girth comes from the skeleton's movement alone.
+- Skin and muscle are not simulated, so the change in girth comes from the skeleton's movement alone. The waist does not widen when sitting, though it does on real people, so a waistband can feel tighter than we say. [Measured figures](docs/measured.md).
 - Photos, queues and limits are held in one server process.
 
 ## Project layout

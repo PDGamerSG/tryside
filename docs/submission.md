@@ -53,6 +53,8 @@ Then shoppers had to wait 12 seconds for the advice, because it stood in line be
 
 Ratings are estimates and have not yet been compared with real people in real clothes. That is the next step, along with more garment shapes.
 
+We did compare the moving body with published measurements. When our 3D woman sits, her hips grow 7.9%. A study that scanned 25 women found 7.0%. The waist is where we fall short: ours stays still, and real ones widen by 1% to 8%. [The full comparison](https://github.com/PDGamerSG/tryside/blob/main/docs/measured.md) is in the repository.
+
 ---
 
 # Before submitting

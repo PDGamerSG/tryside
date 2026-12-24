@@ -46,7 +46,8 @@ const median3 = (x: Float32Array, i: number) => {
  * so they count. Skin near the armpit also follows the upper arm in a simple skeleton, which made a
  * man's chest "grow" by over 10%. That share is left out, and the skin follows its trunk bones in the
  * proportion it already has. Counting it as still would make the chest look steadier than it is.
- * We found no published figure to check against, so this is a judgement.
+ * Measured chests hardly change with raised arms while the back widens by 9%, so this sits between the
+ * two and is a judgement. See docs/measured.md.
  */
 function trunkOnly(collider: Collider, shape: BodyShape, clip: Clip, rest: Float32Array): Float32Array {
   const chest = collider.bones.findIndex((b) => b.endsWith("Spine2")), arm = collider.bones.map((b) => /Arm|Hand/.test(b));
