@@ -15,7 +15,8 @@ type Phase =
   | { at: "failed"; message: string };
 
 /** One photo serves every garment in the visit, so it is uploaded only once. */
-const usePhoto = create<{ photo: { id: string; file: Blob } | null; consent: boolean }>(() => ({ photo: null, consent: false }));
+interface Photo { id: string; file: Blob }
+const usePhoto = create<{ photo: Photo | null; consent: boolean }>(() => ({ photo: null, consent: false }));
 
 const clock = () => performance.now();
 
@@ -35,8 +36,10 @@ const lostGarment = (id: string) => {
   return id.startsWith("own_") ? { GARMENT_NOT_FOUND: again, GARMENT_EXPIRED: again } : undefined;
 };
 
-async function sendPhoto(file: Blob, garmentId: string): Promise<void> {
-  const { photoId } = await repairing(() => {
+/** `check` throws once the shopper has moved on, so an abandoned click neither sends a photo nor spends a credit. */
+async function sendPhoto(file: Blob, garmentId: string, check: () => void) {
+  const { photoId } = await repairing(async () => {
+    check();
     const form = new FormData();
     form.set("photo", file, "photo.jpg");
     form.set("consent", "true");
@@ -44,7 +47,10 @@ async function sendPhoto(file: Blob, garmentId: string): Promise<void> {
     form.set("garmentId", serverId(garmentId));
     return call<{ photoId: string }>("/api/photo", { method: "POST", body: form });
   }, { ...lostGarment(garmentId) });
-  usePhoto.setState({ photo: { id: photoId, file } });
+  check();
+  const photo = { id: photoId, file };
+  usePhoto.setState({ photo });
+  return photo;
 }
 
 const VERDICT = {
@@ -81,47 +87,63 @@ function TryOnFor({ garment }: { garment: Garment }) {
     return () => clearInterval(t);
   }, [since]);
 
-  const choose = async (file: File) => {
+  /** Starts a new action. Anything begun earlier is dropped at its next step. */
+  const begin = () => {
     const mine = ++live.current;
+    return () => { if (mine !== live.current) throw new Error("Dropped"); };
+  };
+  const failed = (check: () => void, e: unknown) => {
+    try { check(); } catch { return; }
+    setPhase({ at: "failed", message: (e as Error).message });
+  };
+
+  const choose = async (file: File) => {
+    const check = begin();
     setPhase({ at: "working", note: "Checking your photo", since: clock() });
     try {
-      await sendPhoto(await shrink(file), garment.id);
-      if (mine !== live.current) return;
-      setPhase({ at: "idle" });
-      await start();
+      const photo = await sendPhoto(await shrink(file), garment.id, check);
+      await start(photo);
     } catch (e) {
-      if (mine === live.current) setPhase({ at: "failed", message: (e as Error).message });
+      failed(check, e);
     }
   };
 
-  const start = () => follow("/api/tryon", () => ({ photoId: usePhoto.getState().photo!.id, garmentId: serverId(garment.id) }), "Putting it on you");
+  const start = (photo: Photo) => {
+    let now = photo;
+    return follow("/api/tryon", () => ({ photoId: now.id, garmentId: serverId(garment.id) }), "Putting it on you", undefined,
+      async (check) => { now = await sendPhoto(photo.file, garment.id, check); });
+  };
   // Clothsy wears one garment at a time, so an outfit is the next garment over the finished picture.
   const addPiece = (tryonId: string, piece: Garment) => follow("/api/outfit", () => ({ tryonId, garmentId: piece.id }), `Adding the ${piece.title.toLowerCase()}`, piece);
 
-  const follow = async (url: string, what: () => Record<string, string>, note: string, piece?: Garment) => {
-    const mine = ++live.current;
+  const follow = async (url: string, what: () => Record<string, string>, note: string, piece?: Garment, resend?: (check: () => void) => Promise<void>) => {
+    const check = begin();
     // One id for the whole click: asking again after a repair must not cost a second credit.
     const clicked = clock(), requestId = crypto.randomUUID();
     let tookMs = 0;
     setPhase({ at: "working", note, since: clicked });
     try {
-      let view = await repairing(() => call<TryOnView>(url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ consent: true, adult: true, ...what(), requestId }),
-      }), { PHOTO_EXPIRED: () => sendPhoto(usePhoto.getState().photo!.file, garment.id), ...lostGarment(garment.id) });
+      let view = await repairing(async () => {
+        check();
+        return call<TryOnView>(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ consent: true, adult: true, ...what(), requestId }),
+        });
+      }, { ...(resend && { PHOTO_EXPIRED: () => resend(check) }), ...lostGarment(garment.id) });
+      check();
       setWorn((w) => (piece ? [...w, piece] : [garment]));
       const id = view.id;
-      while (mine === live.current && (view.status === "pending" || view.verifyStatus === "running" || view.verifyStatus === "waiting")) {
+      while (view.status === "pending" || view.verifyStatus === "running" || view.verifyStatus === "waiting") {
         if (view.status === "failed") break;
         if (view.status === "success") setPhase({ at: "done", view, tookMs: (tookMs ||= clock() - clicked) });
         view = await call<TryOnView>(`/api/tryon/${id}?wait=20`);
+        check();
         if (view.status === "success" && view.verifyStatus !== "running" && view.verifyStatus !== "waiting") break;
       }
-      if (mine !== live.current) return;
       setPhase(view.status === "success" ? { at: "done", view, tookMs: tookMs || clock() - clicked } : { at: "failed", message: view.message ?? "The picture could not be made. No credit was used." });
     } catch (e) {
-      if (mine === live.current) setPhase({ at: "failed", message: (e as Error).message });
+      failed(check, e);
     }
   };
 
@@ -135,14 +157,14 @@ function TryOnFor({ garment }: { garment: Garment }) {
       {on === false && <p className="mt-3 rounded-xl bg-chalk p-4 text-quiet">Photo try-on is switched off on this server. The movement test above still works.</p>}
       {on !== false && phase.at !== "done" && (
         <div className="mt-3 space-y-4">
-          <p className="text-quiet">Add a full-length photo. Clothsy AI puts this garment on you, usually in under 30 seconds.</p>
+          <p className="text-quiet">Add a full-length photo. Clothsy AI puts this garment on you.</p>
           <label className="flex items-start gap-3">
-            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-black" />
+            <input type="checkbox" checked={consent} disabled={phase.at === "working"} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-black" />
             <span>I am 18 or over, this is a photo of me, and I agree to it being sent to Clothsy AI to make this picture. <a href="/privacy" className="underline underline-offset-4">How photos are used</a></span>
           </label>
           <input ref={input} type="file" accept="image/jpeg,image/png" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void choose(f); }} />
           <div className="flex flex-wrap gap-3">
-            {photo && <button className="btn btn-ink" disabled={!consent || phase.at === "working"} onClick={() => start()}>Try this one on me</button>}
+            {photo && <button className="btn btn-ink" disabled={!consent || phase.at === "working"} onClick={() => start(photo)}>Try this one on me</button>}
             <button className={photo ? "btn btn-line" : "btn btn-ink"} disabled={!consent || on === null || phase.at === "working"} onClick={() => input.current?.click()}>{photo ? "Use another photo" : "Choose a photo"}</button>
           </div>
           <div aria-live="polite">
@@ -168,7 +190,7 @@ function TryOnFor({ garment }: { garment: Garment }) {
               </div>
             </div>
           )}
-          <button className="btn btn-line mt-3" onClick={() => setPhase({ at: "idle" })}>Start over</button>
+          <button className="btn btn-line mt-3" onClick={() => { begin(); setPhase({ at: "idle" }); }}>Start over</button>
         </figure>
       )}
     </section>

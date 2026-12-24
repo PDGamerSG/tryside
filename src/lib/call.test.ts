@@ -37,9 +37,17 @@ it("does not repeat a refusal it cannot repair", async () => {
 it("keeps an own garment usable when the first upload failed", async () => {
   answers([503, {}], [201, { garmentId: "own_abc" }]);
   const id = await addOwn(new Blob(["x"]), about);
-  expect(id).toBe("own_local");
+  expect(id).toMatch(/^own_local/);
   await resendOwn(id);
   expect(serverId(id)).toBe("own_abc");
   expect(serverId("rigid-jean-f")).toBe("rigid-jean-f");
   await expect(resendOwn("own_other")).rejects.toThrow("add it again");
+});
+
+it("keeps two garments apart, whichever upload ends first", async () => {
+  answers([503, {}], [503, {}], [201, { garmentId: "own_first" }]);
+  const [first, second] = await Promise.all([addOwn(new Blob(["1"]), about), addOwn(new Blob(["2"]), about)]);
+  await resendOwn(first);
+  expect(serverId(first)).toBe("own_first");
+  expect(serverId(second)).toBe(second);
 });
