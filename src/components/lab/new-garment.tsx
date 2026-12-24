@@ -105,11 +105,11 @@ export function NewGarment() {
 
         <section className={clsx(step, "space-y-5")}>
           <h2 className="text-2xl">What is it?</h2>
-          <label className="block"><span className="text-quiet">Name</span>
+          <label className="block"><span className="block text-quiet">Name</span>
             <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className="mt-1 h-12 w-full max-w-md rounded-xl bg-chalk px-4 text-lg" /></label>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Kind">{KINDS.map((k) => <button key={k.id} aria-pressed={kind === k.id} className={pill(kind === k.id)} onClick={() => { setKind(k.id); if (k.id === "dress") setSex("f"); if (typical) setRows([]); }}>{k.label}</button>)}</div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Body">{(["f", "m"] as const).map((s) => <button key={s} aria-pressed={sex === s} disabled={s === "m" && kind === "dress"} className={clsx(pill(sex === s), "disabled:opacity-35")} onClick={() => setSex(s)}>{s === "f" ? "Women's body" : "Men's body"}</button>)}</div>
-          <label className="block"><span className="text-quiet">Fabric</span>
+          <label className="block"><span className="block text-quiet">Fabric</span>
             <select value={fabricId} onChange={(e) => setFabric(e.target.value)} className="mt-1 block h-12 w-full max-w-md rounded-xl bg-chalk px-3 text-lg">{FABRICS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label>
         </section>
 

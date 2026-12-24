@@ -12,7 +12,7 @@ Built for HackTheFashion Global'26, Try-On Commerce track.
 
 ## What you can do
 
-- **Test a garment in motion.** Walk, sit, reach, bend and climb, in every size, in about ten seconds in the browser. Tight areas are coloured on the cloth, and slow replay shows the worst moment.
+- **Test a garment in motion.** Walk, sit, reach, bend and climb, in every size, in the browser. The size advice comes in a few seconds, before the cloth is fully drawn. Tight areas are coloured on the cloth, and slow replay shows the worst moment.
 - **Use a photo of any garment.** The colour and print are cut out of your picture and put on the 3D cloth. Add the size chart and every size is tested.
 - **See it on yourself.** One consented photo, reused for every garment. Each result shows how long it took and how closely its colour matches the product photo.
 - **Ask about the fit,** by typing or speaking, in English and ten Indian languages.
