@@ -10,7 +10,7 @@ import { templatePath } from "@/lib/catalog";
 import { key, useLab } from "@/lab/store";
 import { SEAT, type LabResult } from "@/lab/protocol";
 import { Backdrop, BACKDROPS, useBackdrop } from "./backdrop";
-import { Cloth } from "./cloth";
+import { GarmentMesh } from "./garment";
 import { FOV, besideTitle, frameFigure } from "./framing";
 import { Human } from "./human";
 import { Seat } from "./seat";
@@ -147,7 +147,7 @@ export default function Stage({ controls = true, wide = false, onDrawn }: { cont
           <Clock result={shown.result} frame={frame} />
           {onDrawn && <Drawn tell={onDrawn} />}
           <Human sex={shown.sex} kind={shown.garment.kind} template={template} shape={shown.result.shape} turns={shown.result.turns} move={shown.result.move} fps={shown.result.fps} frame={frame} />
-          <Cloth template={template} result={shown.result} fabric={fabric} color={shown.garment.color} print={shown.garment.printUrl} heat={heat} frame={frame} />
+          <GarmentMesh garment={shown.garment} sex={shown.sex} template={template} result={shown.result} fabric={fabric} heat={heat} frame={frame} />
           <Props3D move={shown.result.move} y={shown.result.propY} scale={shown.result.shape.scale} />
         </Suspense>
       )}
