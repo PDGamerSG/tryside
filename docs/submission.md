@@ -6,7 +6,7 @@
 
 **Track:** Try-On Commerce
 
-**Live site:** https://tryside.vercel.app
+**Live site:** https://tryside.onrender.com
 
 **Code:** https://github.com/PDGamerSG/tryside
 
