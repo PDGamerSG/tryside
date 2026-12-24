@@ -8,7 +8,7 @@ import { wear } from "./testReal";
  */
 describe.each(GARMENTS.filter((g) => g.kind !== "trousers").map((g) => g.id))("%s", (id) => {
   it.each(["walk", "sit", "climb"] as const)("leaves the forearms free in %s", (move) => {
-    for (const look of wear(id, move, ["M", "XL"])) expect(look.trapped).toBeLessThan(0.015);
+    for (const look of wear(id, move, ["M", "L", "XL"])) expect(look.trapped).toBeLessThan(0.015);
   }, 60_000);
 });
 
