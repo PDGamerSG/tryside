@@ -258,6 +258,10 @@ for name, (source, *boxes) in cast["parts"].items():
             hit, away, _, _ = fit.tree.find_nearest(Vector(co[i]))
             snug = np.array(hit) + np.array(away) * 0.009
             co[i] = co[i] * (1 - t[i]) + snug * t[i]
+    if name == "base_top" and sex == "f":
+        # Raised arms swell the shoulders, so thin straps need more air than the rest.
+        high = co[:, 2] > 1.27
+        co[high] = fit.lift(places[source], 0.013)[high]
     if name == "base_top":
         # Tucked in: below the waistband line the shirt lies flat on the body, with no folds left to stick out.
         t = smooth((1.185 - co[:, 2]) / 0.06) * (np.abs(co[:, 0]) < 0.24)
@@ -541,6 +545,9 @@ if (face.kind == "opacity").any():
         at[i] += np.array(n) * max(0, 0.003 - rise)
         t = float(smooth(1 - (dist - 0.01) / 0.04))
         own_normal[i] = own_normal[i] * (1 - t) + np.array(n) * t
+    # Loose strands beside the ponytail would stick into the shoulders. Keep them close to it.
+    side = (at[:, 1] > fit.eye_to[1] + 0.1) & (np.abs(at[:, 0]) > 0.028)
+    at[side, 0] = np.sign(at[side, 0]) * (0.028 + (np.abs(at[side, 0]) - 0.028) * 0.35)
     crop = crop_of(face, core)
     piece("hair_core", face.name, core, material("hair_core", *look_of(face, "head", crop, 512)), crop)
     piece("hair", face.name, hair, hair_mat, co=at, normal=own_normal, fine=False)

@@ -8,8 +8,8 @@ import type { BodySex, GarmentKind, GarmentTemplate, Move } from "@/contracts";
 import type { BodyShape } from "@/body/shape";
 import { openEdges } from "./cloth";
 
-/** For each vertex, whether any of the points lies within reach. */
-function near(pos: BufferAttribute | InterleavedBufferAttribute, points: ArrayLike<number>, reach: number): Uint8Array {
+/** For each vertex, the distance to the nearest of the points, or infinity beyond reach. */
+function distances(pos: BufferAttribute | InterleavedBufferAttribute, points: ArrayLike<number>, reach: number): Float32Array {
   const grid = new Map<string, number[]>(), slot = (x: number) => Math.floor(x / reach);
   for (let i = 0; i < points.length; i += 3) {
     const k = `${slot(points[i])},${slot(points[i + 1])},${slot(points[i + 2])}`;
@@ -17,14 +17,19 @@ function near(pos: BufferAttribute | InterleavedBufferAttribute, points: ArrayLi
     if (g) g.push(i);
     else grid.set(k, [i]);
   }
-  return Uint8Array.from({ length: pos.count }, (_, v) => {
+  return Float32Array.from({ length: pos.count }, (_, v) => {
     const x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v);
+    let best = reach * reach;
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++)
       for (const i of grid.get(`${slot(x) + a},${slot(y) + b},${slot(z) + c}`) ?? [])
-        if ((points[i] - x) ** 2 + (points[i + 1] - y) ** 2 + (points[i + 2] - z) ** 2 < reach * reach) return 1;
-    return 0;
+        best = Math.min(best, (points[i] - x) ** 2 + (points[i + 1] - y) ** 2 + (points[i + 2] - z) ** 2);
+    return best < reach * reach ? Math.sqrt(best) : Infinity;
   });
 }
+
+/** For each vertex, whether any of the points lies within reach. */
+const near = (pos: BufferAttribute | InterleavedBufferAttribute, points: ArrayLike<number>, reach: number) =>
+  Uint8Array.from(distances(pos, points, reach), (d) => +(d < reach));
 
 /** Moves a mesh's surface inward by a per-vertex depth, so layers above it never get poked through. */
 function sink(mesh: SkinnedMesh, depth: (v: number) => number) {
@@ -166,12 +171,15 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
         else cut(m, (y) => y > waist - 0.05);
         continue;
       }
-      const touching = near(pos, template.positions, 0.022);
+      const cloth = distances(pos, template.positions, 0.022), touching = Uint8Array.from(cloth, (d) => +(d < 0.022));
       // Well inside the garment nobody sees the skin, so it can sit deep. At openings it has to stay close.
-      const opening = near(pos, rim, 0.055);
+      // It gets there gradually, or a wrist would show a step at the edge of a cuff.
+      const edge = distances(pos, rim, 0.055), opening = Uint8Array.from(edge, (d) => +(d < 0.055));
+      // Skin whose closest bit of cloth is the edge itself lies outside, and must ease back to full size.
+      const shallow = (v: number) => edge[v] - cloth[v] < 0.0005 ? 0.003 * (1 - edge[v] / 0.022) : 0.003 + 0.008 * Math.min(1, edge[v] / 0.03);
       const dressed = base ? near(pos, source(base).getAttribute("position").array, 0.028) : null;
       // Skin under both layers has to clear the base layer, which has itself moved in.
-      sink(m, (v) => (dressed?.[v] && under[v] ? 0.032 : under[v] && !opening[v] ? 0.024 : touching[v] ? 0.011 : dressed?.[v] ? 0.01 : 0));
+      sink(m, (v) => (dressed?.[v] && under[v] ? 0.032 : under[v] && !opening[v] ? 0.024 : touching[v] ? shallow(v) : dressed?.[v] ? 0.01 : 0));
       // The model marks the skin each base layer covers. Trousers never lift off, so what they cover can go too.
       const marks = base && m.geometry.getAttribute(base === "base_top" ? "_under_top" : "_under_bottom");
       dropHidden(m, Uint8Array.from({ length: pos.count }, (_, v) => +((!!marks && marks.getX(v) > 0.5) || (kind === "trousers" && !!under[v] && !opening[v]))));
