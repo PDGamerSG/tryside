@@ -19,7 +19,8 @@
     frame.contentWindow.postMessage(await garment, origin);
   });
   const open = (from) => {
-    const id = from.dataset.tryside;
+    // React writes a bare data-tryside as "true".
+    const id = from.dataset.tryside === "true" ? "" : from.dataset.tryside;
     garment = id ? null : read(from);
     if (!dialog) {
       dialog = document.createElement("dialog");
