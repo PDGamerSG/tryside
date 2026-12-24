@@ -42,3 +42,14 @@ describe("TtlStore", () => {
     expect(store.get("c")).toBeUndefined();
   });
 });
+
+describe("TtlStore on a quiet server", () => {
+  it("lets go of expired entries without being asked", async () => {
+    const store = new TtlStore<string>(90_000, 10);
+    store.set("photo", "x");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(store.size).toBe(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(store.size).toBe(0);
+  });
+});

@@ -13,6 +13,8 @@ const PHOTO_LIFE_MS = 30 * 60_000;
 const RECORD_LIFE_MS = 60 * 60_000;
 /** The API allows 30 checks a minute for each try-on. */
 const POLL_GAP_MS = 2100;
+/** Slower when another server started the try-on: each new request then begins with a check of its own. */
+const UNKNOWN_POLL_GAP_MS = 2500;
 
 export interface Timings {
   /** Sending the shopper's photo. It happens when the photo is chosen, not when they press the button. */
@@ -156,6 +158,8 @@ function begin(garment: Garment, person: Buffer, requestId: string, ip: string, 
       delivered: false,
     };
     records().set(id, record);
+    // The shopper may never come back for the result, and their photo must not outlive the promise on the privacy page.
+    setTimeout(() => { record.person = null; }, PHOTO_LIFE_MS).unref();
     return record;
   })();
   clicks().set(key, started);
@@ -219,8 +223,8 @@ async function check(record: Session): Promise<void> {
 export async function getTryOn(id: string, waitMs = 0, signal?: AbortSignal): Promise<TryOnView> {
   const deadline = performance.now() + waitMs;
   let state = await refresh(id);
-  while (state.record && state.last.status === "pending") {
-    const next = state.record.lastPollAt + POLL_GAP_MS;
+  while (state.last.status === "pending") {
+    const next = state.record ? state.record.lastPollAt + POLL_GAP_MS : performance.now() + UNKNOWN_POLL_GAP_MS;
     if (signal?.aborted || next > deadline) break;
     await sleep(Math.max(0, next - performance.now()), signal);
     state = await refresh(id);

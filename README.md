@@ -44,6 +44,12 @@ pnpm typecheck
 pnpm lint
 ```
 
+## Put it online
+
+Any host that runs Next.js works. On Vercel, import the repository, add the keys you have as environment variables and deploy. Keep the default region (Washington, D.C.): Clothsy's API runs next to it, and every try-on makes several calls there.
+
+Photos are held only in server memory. If a restart or a second server loses one, the browser sends it again under the same request id, so the shopper sees nothing and pays once.
+
 ## How the rating works
 
 1. **Your body.** The 3D person is reshaped until a virtual tape measure reads your height, chest, waist and hip.

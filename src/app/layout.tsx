@@ -1,11 +1,16 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import { Toaster } from "sonner";
+import { publicOrigin } from "@/server/env";
 import "./globals.css";
 
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
 
+const origin = publicOrigin();
+
 export const metadata: Metadata = {
+  // Shared links need a full address for their picture. Off Vercel, set TRYSIDE_PUBLIC_URL before building.
+  metadataBase: origin ? new URL(origin) : undefined,
   title: { default: "Tryside: the crash test for clothes", template: "%s | Tryside" },
   description: "See whether a garment still fits when you sit, reach, bend, climb and walk. Every size, on a body with your measurements.",
 };

@@ -8,9 +8,10 @@ export function resetSingletons(): void {
   delete (globalThis as Record<string, unknown>).__tryside;
 }
 
-/** In-memory map with expiry and a size cap. Oldest entries go first. */
+/** In-memory map with expiry and a size cap. Oldest entries go first. Expired ones go within a minute, even on a quiet server. */
 export class TtlStore<V> {
   private entries = new Map<string, { value: V; expires: number }>();
+  private sweeper: ReturnType<typeof setTimeout> | undefined;
   constructor(
     private readonly ttlMs: number,
     private readonly max: number,
@@ -29,11 +30,30 @@ export class TtlStore<V> {
   set(key: string, value: V, ttlMs = this.ttlMs): void {
     const now = Date.now();
     this.entries.delete(key);
-    for (const [k, e] of this.entries) if (e.expires <= now) this.entries.delete(k);
+    this.dropExpired(now);
     while (this.entries.size >= this.max) {
       this.entries.delete(this.entries.keys().next().value as string);
     }
     this.entries.set(key, { value, expires: now + ttlMs });
+    this.sweepLater();
+  }
+
+  get size(): number {
+    return this.entries.size;
+  }
+
+  private dropExpired(now: number): void {
+    for (const [k, e] of this.entries) if (e.expires <= now) this.entries.delete(k);
+  }
+
+  private sweepLater(): void {
+    if (this.sweeper || this.entries.size === 0) return;
+    this.sweeper = setTimeout(() => {
+      this.sweeper = undefined;
+      this.dropExpired(Date.now());
+      this.sweepLater();
+    }, 60_000);
+    this.sweeper.unref();
   }
 
   delete(key: string): void {
