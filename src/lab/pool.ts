@@ -21,6 +21,11 @@ class LabPool {
     });
   }
 
+  /** Gets the workers' script while the page is still setting itself up. */
+  warm() {
+    while (this.started < this.limit) this.idle.push(this.spawn());
+  }
+
   /** Moves waiting jobs to the front, keeping their order. */
   hurry(wanted: (job: LabJob | MeasureJob) => boolean) {
     const urgent = this.queue.filter((w) => wanted(w.job));
