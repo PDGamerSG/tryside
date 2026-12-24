@@ -32,16 +32,27 @@ interface LabState {
   person: boolean;
   /** Shows the clothes with nobody in them, for product pictures. */
   empty: boolean;
+  /** True once the 3D view has failed to start. */
+  unseen: boolean;
+  /** Steps of an eighth of a circle the view has been turned by hand. */
+  turned: number;
+  /** Whether the measurements are the shopper's own and not our sample's. */
+  mine: boolean;
   finish: Finish;
   frame: number;
   /** Starts testing every size. `first` is the size and move to show, and so to work out, before the rest. */
   open: (garment: Garment, body?: BodyMeasurements, first?: { size: string; move: Move; against?: string; frame?: number }) => void;
   setBody: (body: BodyMeasurements) => void;
   select: (size: string, move: Move) => void;
-  set: (part: Partial<Pick<LabState, "playing" | "slow" | "marks" | "frame" | "against" | "person" | "finish" | "empty">>) => void;
+  set: (part: Partial<Pick<LabState, "playing" | "slow" | "marks" | "frame" | "against" | "person" | "finish" | "empty" | "turned">>) => void;
 }
 
 export const key = (size: string, move: Move) => `${size}/${move}`;
+/** People who ask for less motion get the held middle of a move, and can press play. */
+const calm = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Frames per move, for a run that is not in yet. */
+const FRAMES: Record<Move, number> = { walk: 69, sit: 90, reach: 78, bend: 88, climb: 84 };
+const restFrame = (move: Move, run?: LabResult) => run?.summary.worstFrame ?? Math.floor(FRAMES[move] / 2);
 let run = 0;
 // Only pages with a test load this file, and the test starts as soon as they are ready.
 if (typeof Worker !== "undefined") labPool().warm();
@@ -102,23 +113,26 @@ export const useLab = create<LabState>((set, get) => {
     early: null,
     report: null,
     error: null,
-    playing: true,
+    playing: !calm(),
     slow: false,
     marks: "rings",
     against: null,
     person: false,
     empty: false,
+    unseen: false,
+    turned: 0,
+    mine: false,
     finish: "bone",
     frame: 0,
     open: (garment, body, first) => {
       const sex = garment.sex === "unisex" ? get().body.sex : garment.sex;
       const mid = garment.sizes[Math.floor((garment.sizes.length - 1) / 2)].label;
-      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? 0, against: first?.against ?? null });
+      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? (calm() ? restFrame(first?.move ?? (garment.kind === "trousers" ? "sit" : "reach")) : 0), against: first?.against ?? null });
       start();
     },
-    setBody: (body) => { set({ body }); start(); },
+    setBody: (body) => { set({ body, mine: true }); start(); },
     select: (size, move) => {
-      set({ size, move, frame: 0, playing: true });
+      set({ size, move, against: get().against === size ? null : get().against, frame: get().playing ? 0 : restFrame(move, get().results[key(size, move)]) });
       const { against, results } = get();
       const missing = [size, against].filter((x) => x && !results[key(x, move)]);
       if (missing.length) labPool().hurry((j) => "move" in j && j.move === move && missing.includes(j.size.label));

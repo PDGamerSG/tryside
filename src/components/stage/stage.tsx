@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import { type Group, NeutralToneMapping, PerspectiveCamera, Vector3 } from "three";
 import { key, useLab } from "@/lab/store";
+import type { Move } from "@/contracts";
 import type { LabResult } from "@/lab/protocol";
 import { Figure, type Shown } from "./figure";
 import { FOV, HOME_ANGLE, closeUp } from "./framing";
@@ -15,9 +16,11 @@ const APART = 0.92;
 
 /** Advances the shared frame. Slow motion plays the seconds around the worst moment. */
 function Clock({ result, frame }: { result: LabResult; frame: RefObject<number> }) {
+  const wrote = useRef(-1);
   useFrame((_, dt) => {
     const s = useLab.getState();
-    if (!s.playing) { frame.current = Math.min(s.frame, result.frames - 1); return; }
+    // Someone else moved it: a new move starts at its beginning, and a dragged trace goes where it was put.
+    if (!s.playing || s.frame !== wrote.current) { frame.current = Math.min(s.frame, result.frames - 1); wrote.current = s.frame; if (!s.playing) return; }
     const last = result.frames - 1;
     let f = frame.current + Math.min(dt, 0.1) * result.fps * (s.slow ? 0.22 : 1);
     if (s.slow) {
@@ -25,7 +28,7 @@ function Clock({ result, frame }: { result: LabResult; frame: RefObject<number> 
       if (f > to || f < from) f = from;
     } else if (f > last) f = 0;
     frame.current = f;
-    if (Math.abs(f - s.frame) > 0.45) s.set({ frame: f });
+    if (Math.abs(f - s.frame) > 0.45) { wrote.current = f; s.set({ frame: f }); }
   });
   return null;
 }
@@ -37,34 +40,56 @@ function Drawn({ tell }: { tell: () => void }) {
   return null;
 }
 
+type Controls = EventTarget & { target: Vector3; update: () => void; addEventListener: (n: string, f: () => void) => void; removeEventListener: (n: string, f: () => void) => void };
+/** How far above the aim the camera stands, radians. */
+const ABOVE = 0.07;
+
 /**
  * Keeps the figures as large as the panel allows. The camera follows a body that sits down or bends,
- * so the garment fills the view through the whole move. Turning or zooming by hand switches that off
- * until the next move.
+ * so the garment fills the view through the whole move. Turning or zooming by hand adds to that: the
+ * view keeps the visitor's angle and closeness, and still follows, until the next move.
  */
 function Follow({ result, bodies, tall, room, frame }: { result: LabResult; bodies: number; tall: number; room: Room; frame: RefObject<number> }) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera, { width, height } = useThree((s) => s.size);
-  const controls = useThree((s) => s.controls) as unknown as (EventTarget & { target: Vector3; update: () => void; addEventListener: (n: string, f: () => void) => void; removeEventListener: (n: string, f: () => void) => void }) | null;
-  const free = useRef(false), start = useRef(true), aim = useRef(new Vector3(0, 0.9, 0)), away = useRef(5);
-  useEffect(() => { free.current = false; }, [result.move, bodies]);
+  const controls = useThree((s) => s.controls) as unknown as Controls | null;
+  const start = useRef(true), aim = useRef(new Vector3(0, 0.9, 0)), away = useRef(5);
+  const turn = useRef(0), above = useRef(ABOVE), zoom = useRef(1), byHand = useRef(false);
+  const turned = useLab((l) => l.turned), angle = room.turn + (controls ? LOOK[result.move] : 0) + (turned * Math.PI) / 4;
+  useEffect(() => { byHand.current = false; zoom.current = 1; above.current = ABOVE; }, [result.move, bodies, turned]);
   useEffect(() => { start.current = true; }, [width, height, tall]);
   useEffect(() => {
     if (!controls) return;
-    const stop = () => { free.current = true; };
-    controls.addEventListener("start", stop);
-    return () => controls.removeEventListener("start", stop);
-  }, [controls]);
+    let held = false;
+    const from = new Vector3();
+    const begin = () => { held = true; }, end = () => { held = false; };
+    const change = () => {
+      if (!held) return;
+      from.copy(camera.position).sub(controls.target);
+      const far = from.length(), now = Math.atan2(from.x, from.z), high = Math.asin(from.y / far);
+      // A tap or the start of a page scroll moves nothing, and must not take the view over.
+      if (Math.abs(now - turn.current) + Math.abs(high - above.current) < 0.02 && Math.abs(far / (away.current * zoom.current) - 1) < 0.02) return;
+      byHand.current = true;
+      turn.current = now; above.current = high; zoom.current = far / away.current;
+    };
+    controls.addEventListener("start", begin);
+    controls.addEventListener("end", end);
+    controls.addEventListener("change", change);
+    return () => { controls.removeEventListener("start", begin); controls.removeEventListener("end", end); controls.removeEventListener("change", change); };
+  }, [controls, camera]);
   useFrame((_, dt) => {
-    if (free.current) return;
     const want = closeUp({ aspect: width / height, move: result.move, at: frame.current / (result.frames - 1), tall: tall / 100, wide: (bodies - 1) * APART, room });
     const ease = start.current ? 1 : 1 - Math.exp(-dt * (want.distance > away.current ? 9 : 3));
+    if (!byHand.current) {
+      // The short way round, from wherever the view is now.
+      const gap = Math.atan2(Math.sin(angle - turn.current), Math.cos(angle - turn.current));
+      turn.current += gap * (start.current ? 1 : 1 - Math.exp(-dt * 4));
+    }
     start.current = false;
     aim.current.x += (want.x - aim.current.x) * ease;
     aim.current.y += (want.y - aim.current.y) * ease;
     away.current += (want.distance - away.current) * ease;
-    const turn = controls ? Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z) || HOME_ANGLE : room.turn;
-    const lift = 0.07 * away.current;
-    camera.position.set(aim.current.x + Math.sin(turn) * away.current, aim.current.y + lift, Math.cos(turn) * away.current);
+    const far = away.current * zoom.current, flat = Math.cos(above.current) * far;
+    camera.position.set(aim.current.x + Math.sin(turn.current) * flat, aim.current.y + Math.sin(above.current) * far, Math.cos(turn.current) * flat);
     if (controls) { controls.target.copy(aim.current); controls.update(); }
     else camera.lookAt(aim.current);
   });
@@ -95,6 +120,21 @@ function Lights({ home }: { home: number }) {
   );
 }
 
+/** Extra turn that shows a move from its clearest side: a climb needs both feet and the step in view. */
+const LOOK: Record<Move, number> = { walk: 0, sit: 0.12, reach: 0, bend: 0.45, climb: 0.62 };
+
+/** Keeps a label under each body, wherever the camera puts it. */
+function Labels({ places, labels }: { places: [number, number][]; labels: RefObject<(HTMLElement | null)[]> }) {
+  const spot = useRef(new Vector3());
+  useFrame(({ camera, size }) => places.forEach(([x, z], i) => {
+    const el = labels.current[i];
+    if (!el) return;
+    spot.current.set(x, 0, z - 0.2).project(camera);
+    el.style.left = `${((spot.current.x + 1) / 2) * size.width}px`;
+  }));
+  return null;
+}
+
 /** Shares of the panel that words and controls cover, and the angle to start from. */
 export interface Room { left: number; right: number; top: number; bottom: number; turn: number }
 
@@ -117,22 +157,27 @@ function LetPageScroll() {
 
 const ALL: Room = { left: 0, right: 0, top: 0, bottom: 0, turn: HOME_ANGLE };
 
-interface Props { controls?: boolean; room?: Room; onDrawn?: () => void }
+interface Props {
+  /** The garment this view belongs to. Until its test has begun, the store may still hold another page's. */
+  of?: string;
+  controls?: boolean; room?: Room; labels?: RefObject<(HTMLElement | null)[]>; onDrawn?: () => void;
+}
 
-export default function Stage({ controls = true, room = ALL, onDrawn }: Props) {
+export default function Stage({ of, controls = true, room = ALL, labels, onDrawn }: Props) {
   const { garment, body, size, against, move, results, marks, person, finish, empty } = useLab();
   const sizes = against && against !== size ? [size, against] : [size];
   const current = sizes.map((s) => results[key(s, move)]);
   // Keep showing the last run while a new one is being worked out, so the stage never goes blank.
   const [shown, setShown] = useState<Shown[]>([]);
   const frame = useRef(useLab.getState().frame);
-  if (garment && current.every(Boolean) && (shown.length !== current.length || shown.some((s, i) => s.result !== current[i])))
+  if (garment && (!of || garment.id === of) && current.every(Boolean) && (shown.length !== current.length || shown.some((s, i) => s.result !== current[i])))
     setShown(current.map((result) => ({ result, garment, sex: body.sex })));
   // Fine shading needs a real graphics card. Phones keep their battery instead.
   const [fine] = useState(() => window.matchMedia("(pointer: fine) and (min-width: 900px)").matches);
 
+  const places = shown.map((_, i): [number, number] => { const x = (i - (shown.length - 1) / 2) * APART; return [x * Math.cos(room.turn), -x * Math.sin(room.turn)]; });
   return (
-    <Canvas shadows="variance" dpr={[1, 2]} camera={{ fov: FOV, near: 0.1, far: 30 }} gl={{ antialias: !fine, alpha: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping, toneMappingExposure: 1.04 }} aria-label="Test dummy wearing the garment">
+    <Canvas shadows="variance" dpr={[1, 2]} camera={{ fov: FOV, near: 0.1, far: 30 }} gl={{ antialias: !fine, alpha: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping, toneMappingExposure: 1.04 }} role="img" aria-label={garment ? `${garment.title}, size ${sizes.join(" and size ")}, on a test dummy` : "Test dummy"}>
       <Lights home={room.turn} />
       <Environment resolution={256} environmentIntensity={0.62}>
         <color attach="background" args={["#5f7f9c"]} />
@@ -147,9 +192,10 @@ export default function Stage({ controls = true, room = ALL, onDrawn }: Props) {
       </mesh>}
       {!empty && <ContactShadows position={[0, 0.002, 0]} opacity={0.62} scale={3.4} blur={1.5} far={0.3} resolution={512} color="#0d1a3a" />}
       {shown.map((s, i) => (
-        <Figure key={i} shown={s} frame={frame} marks={marks} person={person} empty={empty} finish={finish} at={[(i - (shown.length - 1) / 2) * APART * Math.cos(room.turn), -(i - (shown.length - 1) / 2) * APART * Math.sin(room.turn)]}>
+        <Figure key={i} shown={s} frame={frame} marks={marks} person={person} empty={empty} finish={finish} at={places[i]}>
           {i === 0 && <Clock result={s.result} frame={frame} />}
           {i === 0 && <Follow result={s.result} bodies={shown.length} tall={body.heightCm} room={room} frame={frame} />}
+          {i === 0 && labels && <Labels places={places} labels={labels} />}
           {i === 0 && onDrawn && <Drawn tell={onDrawn} />}
         </Figure>
       ))}

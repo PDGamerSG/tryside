@@ -89,6 +89,82 @@ export function calmNormals(edges: ArrayLike<number>, n: Float32Array, spare: Fl
   }
 }
 
+/**
+ * Straight trousers fall in a line from the knee, while the sheet they ride on was cut from a leg and keeps its calf.
+ * Returns a step that widens each leg, ring by ring, to the width it has at the calf. `bind` holds the corners' places before anyone moved.
+ */
+export function straightLegs(w: Wear, bind: Float32Array) {
+  const STEP = 0.02, n = w.on.length / 3, place = new Float32Array(n * 3);
+  for (let c = 0; c < w.at.length; c++) for (let k = 0; k < 3; k++) place[w.at[c] * 3 + k] = bind[c * 3 + k];
+  let low = Infinity, high = -Infinity;
+  for (let i = 1; i < n * 3; i += 3) { low = Math.min(low, place[i]); high = Math.max(high, place[i]); }
+  // From the hem to a hand above the knee, each leg on its own. A point belongs to the two rings it lies between.
+  const knee = low + (high - low) * 0.44, top = knee + 0.14, bins = Math.ceil((top - low) / STEP) + 2;
+  const at = new Float32Array(n).fill(-1), side = new Uint8Array(n), count = new Float32Array(bins * 2);
+  for (let i = 0; i < n; i++) {
+    if (place[i * 3 + 1] >= top) continue;
+    at[i] = (place[i * 3 + 1] - low) / STEP;
+    side[i] = +(place[i * 3] > 0);
+    const b = Math.floor(at[i]), t = at[i] - b;
+    count[b * 2 + side[i]] += 1 - t; count[(b + 1) * 2 + side[i]] += t;
+  }
+  /** Evens a row of numbers out along each leg, so that uneven meshing cannot make steps. */
+  const even = (row: Float32Array, size: number, rounds: number) => {
+    const old = new Float32Array(row.length), step = 2 * size;
+    for (let r = 0; r < rounds; r++) { old.set(row); for (let i = step; i < row.length - step; i++) row[i] = (old[i - step] + 2 * old[i] + old[i + step]) / 4; }
+  };
+  const middles = (p: Float32Array, out: Float32Array) => {
+    out.fill(0);
+    for (let i = 0; i < n; i++) {
+      if (at[i] < 0) continue;
+      const b = Math.floor(at[i]), t = at[i] - b, r = (b * 2 + side[i]) * 3;
+      for (let k = 0; k < 3; k++) { out[r + k] += p[i * 3 + k] * (1 - t); out[r + 6 + k] += p[i * 3 + k] * t; }
+    }
+    for (let r = 0; r < bins * 2; r++) for (let k = 0; k < 3; k++) out[r * 3 + k] = count[r] > 0.5 ? out[r * 3 + k] / count[r] : out[Math.max(0, r - 2) * 3 + k];
+    even(out, 3, 2);
+  };
+  const mid = new Float32Array(bins * 6), wide = new Float32Array(bins * 2);
+  const between = (row: Float32Array, i: number, size: number, k: number) => { const b = Math.floor(at[i]), t = at[i] - b, r = (b * 2 + side[i]) * size + k; return row[r] * (1 - t) + row[r + 2 * size] * t; };
+  middles(place, mid);
+  for (let i = 0; i < n; i++) {
+    if (at[i] < 0) continue;
+    const far = Math.hypot(place[i * 3] - between(mid, i, 3, 0), place[i * 3 + 2] - between(mid, i, 3, 2)), b = Math.floor(at[i]), t = at[i] - b;
+    wide[b * 2 + side[i]] += far * (1 - t); wide[(b + 1) * 2 + side[i]] += far * t;
+  }
+  for (let r = 0; r < bins * 2; r++) wide[r] = count[r] > 0.5 ? wide[r] / count[r] : wide[Math.max(0, r - 2)];
+  even(wide, 1, 4);
+  const grow = new Float32Array(bins * 2).fill(1);
+  for (const leg of [0, 1]) {
+    let calf = 0;
+    for (let b = 0; b < bins; b++) if (low + b * STEP < knee) calf = Math.max(calf, wide[b * 2 + leg]);
+    for (let b = 0; b < bins; b++) {
+      const t = Math.min(1, Math.max(0, (top - low - b * STEP) / (top - knee)));
+      grow[b * 2 + leg] = 1 + (Math.min(1.3, Math.max(1, (calf * 0.94) / wide[b * 2 + leg])) - 1) * t * t * (3 - 2 * t);
+    }
+  }
+  even(grow, 1, 2);
+  return (p: Float32Array) => {
+    middles(p, mid);
+    for (let i = 0; i < n; i++) {
+      if (at[i] < 0) continue;
+      const g = between(grow, i, 1, 0);
+      for (let k = 0; k < 3; k++) { const m = between(mid, i, 3, k); p[i * 3 + k] = m + (p[i * 3 + k] - m) * g; }
+    }
+  };
+}
+
+/** Folds stand off the sheet, and the sheet hangs right beside the seat. Keeps them out of it. */
+export function clearOfDrum(p: Float32Array, top: number, radius: number, z0: number) {
+  const edge = radius + 0.004;
+  for (let i = 0; i < p.length; i += 3) {
+    if (p[i + 1] > top) continue;
+    const x = p[i], z = p[i + 2] - z0, r = Math.hypot(x, z);
+    if (r >= edge || r < 1e-4) continue;
+    if (top - p[i + 1] < edge - r) p[i + 1] = top + 0.001;
+    else { p[i] = (x / r) * edge; p[i + 2] = z0 + (z / r) * edge; }
+  }
+}
+
 /** Smooth normals per point, so a cut in the picture never shows as a crease in the cloth. */
 export function smoothNormals(w: Wear, points: Float32Array, out: Float32Array) {
   const { index, at } = w;

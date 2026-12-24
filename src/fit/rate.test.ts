@@ -111,7 +111,7 @@ describe("buildReport", () => {
   it("loses confidence over guessed measurements, missing moves and sizes out of order", () => {
     const guessed = buildReport(jean, { ...body, girths: { waist: 74, hip: 100 } }, denim, runs({ S: 0.05, M: 0.01 }));
     expect(guessed.confidence).toBe("medium");
-    expect(guessed.reasons.join(" ")).toContain("did not give your thigh");
+    expect(guessed.reasons.join(" ")).toContain("estimated your thigh");
     expect(buildReport(jean, body, denim, [result("M", "sit", 0.01)]).confidence).toBe("medium");
     expect(buildReport(jean, body, denim, runs({ S: 0.01, M: 0.06, L: 0.01 })).confidence).toBe("low");
   });

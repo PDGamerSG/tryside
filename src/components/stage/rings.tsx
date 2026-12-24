@@ -1,10 +1,9 @@
 "use client";
-import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BufferAttribute, Color, InstancedBufferAttribute, InstancedBufferGeometry, ShaderMaterial } from "three";
 import type { Fabric, GarmentTemplate } from "@/contracts";
 import type { Wear } from "@/cloth/wear";
-import { EXAGGERATED, strainLevel } from "@/lib/strain";
+import { EXAGGERATED, PULLS, strainLevel } from "@/lib/strain";
 
 /** Metres between ring centres, and a ring's own radius. */
 const GAP = 0.046, RADIUS = 0.0125;
@@ -35,7 +34,9 @@ export function ringPlaces(wear: Wear, template: GarmentTemplate): number[] {
 }
 
 /** Where the garment is in the frame being drawn: its points, their normals and stretch, and the sheet beneath. */
-export interface Drape { points: Float32Array; normals: Float32Array; strain: Float32Array; sheet: Float32Array }
+export interface Drape { points: Float32Array; normals: Float32Array; strain: Float32Array; sheet: Float32Array;
+  /** Moves the rings to match. The garment calls it once its own points are in place, so both are always from the same moment. */
+  print?: (dt: number) => void }
 
 interface Props { wear: Wear; template: GarmentTemplate; drape: Drape; fabric: Fabric; color: string; show: boolean }
 
@@ -68,7 +69,7 @@ export function Rings({ wear, template, drape, fabric, color, show }: Props) {
     const c = new Color(color), light = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b > 0.25;
     return new ShaderMaterial({
       transparent: true, depthWrite: false, side: 2,
-      uniforms: { ink: { value: new Color(light ? "#101b3b" : "#ffffff") }, soft: { value: light ? 0.5 : 0.62 }, amount: { value: 0 }, radius: { value: RADIUS } },
+      uniforms: { ink: { value: new Color(light ? "#101b3b" : "#ffffff") }, soft: { value: light ? 0.8 : 0.66 }, thick: { value: light ? 0.17 : 0.11 }, amount: { value: 0 }, radius: { value: RADIUS } },
       vertexShader: /* glsl */ `
         attribute vec3 at; attribute vec3 up; attribute vec3 around; attribute vec2 pull;
         uniform float radius;
@@ -87,18 +88,20 @@ export function Rings({ wear, template, drape, fabric, color, show }: Props) {
           gl_Position = projectionMatrix * seen;
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 ink; uniform float soft; uniform float amount;
+        uniform vec3 ink; uniform float soft; uniform float thick; uniform float amount;
         varying vec2 vAt; varying vec2 vShape; varying float vLevel; varying float vFacing;
         void main() {
           // Distance to the oval's line, near enough for a thin stroke.
           vec2 q = vAt / vShape;
           float r = length(q), d = (r - 1.0) * r / max(length(q / vShape), 1e-3), aa = fwidth(d);
-          float hot = smoothstep(0.85, 1.05, vLevel), wide = mix(0.1, 0.26, hot);
+          float hot = smoothstep(${(PULLS - 0.06).toFixed(2)}, ${(PULLS + 0.02).toFixed(2)}, vLevel), wide = mix(thick, 0.27, hot);
+          // Past the fabric's own limit the ring breaks, as it does in the table.
+          float broken = smoothstep(1.97, 2.0, vLevel) * step(0.62, fract(atan(q.y, q.x) * 0.9549));
           float line = 1.0 - smoothstep(wide - aa, wide + aa, abs(d)), edge = 1.0 - smoothstep(wide + 0.17 - aa, wide + 0.17 + aa, abs(d));
-          vec3 red = mix(vec3(0.95, 0.2, 0.03), vec3(0.72, 0.012, 0.012), smoothstep(1.1, 1.9, vLevel));
-          vec3 c = mix(vec3(1.0), mix(ink, red, hot), line);
+          vec3 red = mix(vec3(0.95, 0.2, 0.03), vec3(0.72, 0.012, 0.012), smoothstep(1.4, 2.0, vLevel));
+          vec3 c = mix(mix(ink, vec3(1.0), hot), mix(ink, red, hot), line);
           float cover = mix(line * soft, edge, hot);
-          float a = cover * smoothstep(0.2, 0.5, vFacing) * amount;
+          float a = cover * (1.0 - broken) * smoothstep(0.2, 0.5, vFacing) * amount;
           if (a < 0.01) discard;
           gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
@@ -109,7 +112,8 @@ export function Rings({ wear, template, drape, fabric, color, show }: Props) {
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
 
-  useFrame((_, dt) => {
+  useEffect(() => {
+    drape.print = (dt) => {
     const amount = material.uniforms.amount;
     amount.value += ((show ? 1 : 0) - amount.value) * Math.min(1, dt * 8);
     if (amount.value < 0.01) return;
@@ -127,7 +131,9 @@ export function Rings({ wear, template, drape, fabric, color, show }: Props) {
       pull.array[k * 2 + 1] = strainLevel(s, fabric.comfortStretch, fabric.maxStretch);
     });
     at.needsUpdate = up.needsUpdate = around.needsUpdate = pull.needsUpdate = true;
-  });
+    };
+    return () => { drape.print = undefined; };
+  }, [drape, places, girth, geometry, material, fabric, show]);
 
   return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={2} />;
 }

@@ -24,10 +24,11 @@ export type Finish = keyof typeof FINISHES;
 const vec = (v: number[]) => new Vector3(v[0], v[1], v[2]);
 
 /** Matte vinyl with a groove at every joint and the tracking marks a test lab uses to follow a body on film. */
-function vinyl(sex: BodySex) {
+function vinyl(sex: BodySex, kind: GarmentKind) {
   const { joints, marks, layer } = MARKS[sex];
   const uniforms = {
-    layer: { value: new Vector3(layer.top, layer.low, layer.strap) },
+    // A dress is worn on its own: under one the layer would show at the armholes.
+    layer: { value: new Vector3(kind === "dress" ? layer.low + 0.24 : layer.top, layer.low, layer.strap) },
     jointAt: { value: joints.map((j) => vec(j.at)) }, jointAxis: { value: joints.map((j) => vec(j.axis)) }, jointReach: { value: joints.map((j) => j.reach) },
     markAt: { value: marks.map((m) => vec(m.at)) }, markAxis: { value: marks.map((m) => vec(m.axis)) }, markRadius: { value: marks.map((m) => m.radius) },
   };
@@ -102,10 +103,10 @@ export function Dummy({ sex, kind, template, shape, turns, move, fps, frame, fin
     root.traverse((o) => { if ((o as Mesh).isMesh) body = o as SkinnedMesh; });
     body.frustumCulled = false;
     body.castShadow = body.receiveShadow = true;
-    body.material = vinyl(sex);
+    body.material = vinyl(sex, kind);
     return { root, body, mixer: new AnimationMixer(root) };
-  }, [model, sex]);
-  useEffect(() => () => { (body.material as MeshPhysicalMaterial).dispose(); }, [body]);
+  }, [model, sex, kind]);
+  useEffect(() => () => { (body.material as MeshPhysicalMaterial).dispose(); body.skeleton.dispose(); }, [body]);
   useEffect(() => { (body.material as MeshPhysicalMaterial).color.set(FINISHES[finish]); }, [body, finish]);
 
   // Vinyl under cloth is drawn in or left out, so it can never cut through a fold.
@@ -127,7 +128,11 @@ export function Dummy({ sex, kind, template, shape, turns, move, fps, frame, fin
       const lip = kind === "dress" ? 0.015 : 0.006;
       return outside ? 0.005 * Math.max(0, 1 - edge[v] / 0.022) : lip + (depth - lip) * Math.min(1, edge[v] / 0.06) ** 0.75;
     });
-    if (kind === "trousers") dropHidden(body, Uint8Array.from({ length: pos.count }, (_, v) => +(!!under[v] && edge[v] === Infinity)));
+    // Near a loose hem the body can come into view as it lifts. Anywhere else, what is well inside is never seen.
+    dropHidden(body, Uint8Array.from({ length: pos.count }, (_, v) => +(!!under[v] && (edge[v] === Infinity || edge[v] > 0.028) && (kind === "trousers" ? edge[v] === Infinity : pos.getY(v) > hem + 0.24))));
+    // The shaped copy is this dummy's own. The file it came from stays in the loader's cache.
+    const mine = body.geometry;
+    return () => mine.dispose();
   }, [body, model, template, kind]);
 
   useLayoutEffect(() => {

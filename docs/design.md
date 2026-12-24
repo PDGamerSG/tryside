@@ -35,9 +35,9 @@ Online apparel is returned far more often than in-store apparel, and size or fit
 
 ## Rules
 
-- Ratings are estimates. They come from how much the moving body grows, compared with each size, and not from the cloth simulation. The interface says so, and shows "not sure" when inputs are missing or two sizes are too close to call.
+- Ratings are estimates. They come from how much the moving body grows, compared with each size, and not from the cloth simulation. The interface says so, and shows "not sure" when inputs are missing or no size moves well. When two good sizes are nearly equal it names one and says it is close.
 - One garment photo cannot give an exact 3D garment. The photo sets colour, print and category on a matching template. Photorealism comes from Clothsy.
-- API keys stay on the server. Photos are never stored by Tryside. Consent is required before upload.
+- API keys stay on the server. Photos are held in memory for a short time and never saved to disk. Consent is required before upload.
 - Every generated image is labelled as AI-generated.
 - With no key, the app says that a feature is off. It never shows a fake result as a real one.
 
@@ -51,7 +51,7 @@ Online apparel is returned far more often than in-store apparel, and size or fit
 ## Look
 
 - **The ring is the brand.** Anything round on the page is a ring, and a ring always means stretch. Everything else is square: buttons, fields, sliders.
-- **Colour:** chambray blue for the studio, navy ink, white panels. Red appears only where cloth is past its comfort limit or too small.
+- **Colour:** chambray blue for the studio, navy ink, white panels. Red appears only where a size pulls or is too small. On the blue it is a darker red, so it stays easy to see.
 - **Type:** Anybody for headings, because its width can stretch, and Instrument Sans for the rest. On the home page the words "sit down" widen with the measured stretch.
-- **The dummy** is a mannequin, not a lifelike person, so that eyes go to the garment and nobody has to look at a copy of themselves. The lifelike person is one click away.
+- **The dummy** is a mannequin, not a copy of the shopper, so that eyes go to the garment and nobody has to look at a copy of themselves. A 3D person is one click away.
 - We moved away from yellow, black and a quartered disc because Euro NCAP, the car safety programme, uses them.

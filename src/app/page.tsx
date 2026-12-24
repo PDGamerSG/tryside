@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Footer, Header } from "@/components/site/chrome";
+import { Comparison } from "@/components/site/comparison";
 import { HeroStage } from "@/components/site/hero-stage";
 import { PreloadTest } from "@/components/site/preload";
 import { Ring } from "@/components/site/ring";
@@ -11,32 +12,26 @@ const price = (cents = 0, currency = "USD") => new Intl.NumberFormat("en-US", { 
 
 /** Shots of the real test, taken by tools/pictures. */
 const SHOTS = [
-  { move: "walk", title: "Walk", text: "Thighs and knees" }, { move: "sit", title: "Sit", text: "Hips and thighs" }, { move: "reach", title: "Reach", text: "Chest, back and hem" },
-  { move: "bend", title: "Bend", text: "Hips and waistband" }, { move: "climb", title: "Climb", text: "One thigh at a time" },
-];
-
-/** From docs/measured.md: how much a woman's body really grows, against ours. */
-const CHECKS = [
-  { what: "Hip, sitting down", ours: "+8.9%", real: "+7.0%", note: "25 women, 3D body scans. We are slightly strict." },
-  { what: "Thigh, sitting down", ours: "+3.3%", real: "+2.0%", note: "The same 25 women." },
-  { what: "Waist, sitting down", ours: "0.0%", real: "+0.9 to +8.0%", note: "A gap. Waistbands can feel tighter than we say." },
+  { move: "walk", title: "Walk", text: "Hips and thighs" }, { move: "sit", title: "Sit", text: "Hips and thighs" }, { move: "reach", title: "Reach", text: "Chest and hem" },
+  { move: "bend", title: "Bend", text: "Hips and thighs" }, { move: "climb", title: "Climb", text: "One thigh at a time" },
 ];
 
 export default function Home() {
   return (
     <>
       <PreloadTest garment={getGarment("rigid-jean-f")!} />
+      <main>
       <div className="flex flex-col bg-ground lg:h-svh lg:min-h-[44rem]">
         <Header />
-        <main className="flex flex-1 flex-col"><HeroStage /></main>
+        <HeroStage />
       </div>
 
       <section className="mx-auto grid max-w-[100rem] gap-x-16 gap-y-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.15fr] lg:py-28">
         <h2 className="text-5xl sm:text-6xl lg:text-7xl">The rings tell you where it pulls</h2>
         <div className="space-y-8 text-lg">
-          <p className="max-w-[56ch]">Fabric labs print small rings on cloth before they pull it. We do the same to every garment, then sit, reach, bend, climb and walk in it.</p>
+          <p className="max-w-[56ch]">Engineers print small circles on sheet metal to see where it stretches. We print them on clothes, then sit, reach, bend, climb and walk in them.</p>
           <dl className="border-t-[1.5px] border-ink">
-            {([["good", "Round", "The cloth is at ease."], ["snug", "Slightly oval", "It touches you, and still gives."], ["tight", "Red oval", "Stretched past what feels comfortable."], ["fail", "Broken", "The cloth would have to stretch further than it can."]] as const).map(([v, name, text]) => (
+            {([["good", "Round", "The cloth is at ease."], ["snug", "Slightly oval", "Past easy, but it still gives."], ["tight", "Red oval", "Stretched past what feels comfortable."], ["fail", "Broken", "The cloth would have to stretch further than it can."]] as const).map(([v, name, text]) => (
               <div key={v} className="grid grid-cols-[4.5rem_9rem_1fr] items-center gap-3 border-b border-rule py-3.5 max-sm:grid-cols-[4rem_1fr]">
                 <dt className="contents"><Ring verdict={v} className="h-8 w-14" /><span className="font-semibold">{name}</span></dt>
                 <dd className="text-quiet max-sm:col-start-2">{text}</dd>
@@ -52,7 +47,7 @@ export default function Home() {
           <ul className="mt-6 flex gap-2 overflow-x-auto pb-10 max-lg:-mx-5 max-lg:snap-x max-lg:px-5 lg:grid lg:grid-cols-5 lg:gap-0 lg:overflow-visible">
             {SHOTS.map((s) => (
               <li key={s.move} className="w-[62vw] max-w-80 shrink-0 snap-center text-center lg:w-auto lg:max-w-none">
-                <div className="relative aspect-[7/10] lg:-mx-[7%]"><Image src={`/site/move-${s.move}.webp`} alt="" fill unoptimized loading="lazy" className="object-contain object-bottom" /></div>
+                <div className="relative aspect-[7/10] lg:-mx-[7%]"><Image src={`/site/move-${s.move}.webp`} alt="" fill unoptimized loading="lazy" className="object-contain object-bottom [mask-image:linear-gradient(to_right,#000_80%,transparent)]" /></div>
                 <h3 className="mt-3 text-3xl">{s.title}</h3>
                 <p className="mt-1 font-medium">{s.text}</p>
               </li>
@@ -97,16 +92,11 @@ export default function Home() {
       <section className="bg-ground">
         <div className="mx-auto grid max-w-[100rem] gap-x-16 gap-y-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.15fr] lg:py-28">
           <div>
-            <h2 className="text-5xl sm:text-6xl">Checked against real bodies</h2>
-            <p className="mt-6 max-w-[44ch] text-lg">Our ratings depend on how much a body grows as it moves. These are the published measurements next to ours, misses included.</p>
-            <a href="https://github.com/PDGamerSG/tryside/blob/main/docs/measured.md" className="link mt-6 inline-block text-lg">See the studies</a>
+            <h2 className="text-5xl sm:text-6xl">Next to published measurements</h2>
+            <p className="mt-6 max-w-[44ch] text-lg">Our ratings depend on how much a body grows as it moves. Here is ours beside bodies that researchers measured, where we are off included.</p>
+            <Link href="/accuracy" className="link mt-6 inline-flex min-h-11 items-center text-lg">See every number and study</Link>
           </div>
-          <table className="w-full border-collapse text-left text-lg">
-            <thead><tr className="border-b-[1.5px] border-ink"><th className="py-3 pr-4 font-semibold">Change from standing</th><th className="py-3 pr-4 font-semibold">Tryside</th><th className="py-3 font-semibold">Measured</th></tr></thead>
-            <tbody>{CHECKS.map((c) => (
-              <tr key={c.what} className="border-b border-ink/25 align-top"><th scope="row" className="py-4 pr-4 font-normal"><span className="font-semibold">{c.what}</span><span className="mt-1 block text-base">{c.note}</span></th><td className="display py-4 pr-4 text-2xl sm:text-3xl">{c.ours}</td><td className="display py-4 text-2xl sm:text-3xl">{c.real}</td></tr>
-            ))}</tbody>
-          </table>
+          <Comparison rows={4} />
         </div>
       </section>
 
@@ -117,6 +107,7 @@ export default function Home() {
         </div>
         <Link href="/stores" className="btn btn-ink">See it on a store page</Link>
       </section>
+      </main>
       <Footer />
     </>
   );

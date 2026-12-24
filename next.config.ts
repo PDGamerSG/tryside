@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import type { NextConfig } from "next";
 
 /** The movement test's files, whose addresses carry a fingerprint of all of them. See src/lib/asset.ts. */
-const FOLDERS = ["models", "garments", "wear", "props"];
+const FOLDERS = ["models", "garments", "wear"];
 const hash = createHash("sha256");
 for (const folder of FOLDERS) for (const name of readdirSync(`public/${folder}`).sort()) hash.update(name).update(readFileSync(`public/${folder}/${name}`));
 

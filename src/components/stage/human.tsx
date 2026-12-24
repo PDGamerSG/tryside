@@ -195,6 +195,8 @@ export function Human({ sex, kind, template, shape, turns, move, fps, frame }: P
       const marks = base && m.geometry.getAttribute(base === "base_top" ? "_under_top" : "_under_bottom");
       dropHidden(m, Uint8Array.from({ length: pos.count }, (_, v) => +((!!marks && marks.getX(v) > 0.5) || (kind === "trousers" && !!under[v] && !opening[v]))));
     }
+    const mine = meshes.filter((m) => m.geometry !== source(m.name)).map((m) => m.geometry);
+    return () => mine.forEach((g) => g.dispose());
   }, [meshes, kind, template, gltf]);
 
   useLayoutEffect(() => {
@@ -229,6 +231,7 @@ export function Human({ sex, kind, template, shape, turns, move, fps, frame }: P
     for (const m of lids) m.morphTargetInfluences![m.morphTargetDictionary!.blink] = shut;
   });
   useEffect(() => { active.current = null; }, [mixer, gltf]);
+  useEffect(() => () => meshes.forEach((m) => { (m.material as MeshStandardMaterial).dispose(); m.skeleton?.dispose(); }), [meshes]);
   const scale = useMemo(() => new Vector3().setScalar(shape.scale), [shape]);
   return <primitive object={root} scale={scale} />;
 }

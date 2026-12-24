@@ -1,6 +1,5 @@
 "use client";
 import clsx from "clsx";
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getFabric } from "@/fit/fabrics";
@@ -22,6 +21,9 @@ const OPENING = 45;
 export function HeroStage() {
   const { open, garment, body, measured } = useLab();
   useEffect(() => open(getGarment("rigid-jean-f")!, undefined, { size: SMALL, move: "sit", against: LARGE, frame: OPENING }), [open]);
+  // A visitor may come back from a test where they paused it or chose another view. This demo has its own settings.
+  useEffect(() => useLab.setState({ playing: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, slow: false, marks: "rings", person: false, empty: false, turned: 0 }), []);
+  const { playing, set } = useLab(), names = useRef<(HTMLElement | null)[]>([]);
   const wide = useSyncExternalStore(listen, () => window.matchMedia(WIDE).matches, () => true);
   const [live, setLive] = useState(false);
   const onDrawn = useCallback(() => setLive(true), []);
@@ -42,24 +44,30 @@ export function HeroStage() {
   };
   return (
     <div className="relative flex min-h-[calc(100svh-4rem)] flex-col lg:min-h-0 lg:flex-1">
-      <div className="relative order-2 h-[62svh] min-h-96 lg:absolute lg:inset-0 lg:h-auto">
+      <div className="relative order-2 h-[62svh] [--color-strain:#a51d00] min-h-96 lg:absolute lg:inset-0 lg:h-auto">
         {/* The seated moment as a picture, so the page never opens empty. The live test takes over where it leaves off. */}
-        <div className={clsx("absolute inset-0 transition-opacity delay-150 duration-300", live && "opacity-0")}>
-          <Image src="/site/hero-wide.webp" alt="" fill preload unoptimized className="object-cover object-right max-lg:hidden" />
-          <Image src="/site/hero-phone.webp" alt="" fill preload unoptimized className="object-contain lg:hidden" />
+        <div className={clsx("absolute inset-0 transition-opacity duration-150", live && "opacity-0")}>
+          <picture>
+            <source media={WIDE} srcSet="/site/hero-wide.webp" />
+            {/* eslint-disable-next-line @next/next/no-img-element -- already the right size, and only one of the two may load */}
+            <img src="/site/hero-phone.webp" alt="" fetchPriority="high" className="absolute inset-0 size-full object-contain lg:object-cover lg:object-right" />
+          </picture>
         </div>
-        <div className={clsx("absolute inset-0 transition-opacity duration-300", live ? "opacity-100" : "opacity-0")}><Stage controls={false} room={wide ? ROOM.wide : ROOM.phone} onDrawn={onDrawn} /></div>
-        <div className="absolute inset-x-0 bottom-3 grid grid-cols-2 gap-4 px-5 lg:bottom-7 lg:left-[43%] lg:right-0 lg:gap-0 lg:px-0" aria-live="polite">
-          {[SMALL, LARGE].map((label) => {
+        <div className={clsx("absolute inset-0 transition-opacity duration-300", live ? "opacity-100" : "opacity-0")}><Stage of="rigid-jean-f" labels={names} controls={false} room={wide ? ROOM.wide : ROOM.phone} onDrawn={onDrawn} /></div>
+        <div className="absolute inset-x-0 bottom-3 h-20 lg:bottom-7">
+          {[SMALL, LARGE].map((label, i) => {
             const v = says(label), easy = v?.verdict === "good";
             return (
-              <p key={label} className="text-center">
+              <p key={label} ref={(el) => { names.current[i] = el; }} className={clsx("absolute bottom-0 -translate-x-1/2 text-center", i ? "left-[76%] lg:left-[86%]" : "left-[26%] lg:left-[58%]")}>
                 <span className="display block text-4xl lg:text-5xl">{label}</span>
-                <span className="mt-1 inline-flex min-h-7 items-center gap-2 text-base font-semibold lg:text-lg">{v && <><Ring verdict={v.verdict} />{easy ? "sits freely" : `pulls at the ${v.tightestZone ? ZONE_LABEL[v.tightestZone] : "seam"}`}</>}</span>
+                <span className="mt-1 inline-flex min-h-7 items-center gap-2 whitespace-nowrap text-base font-semibold lg:text-lg">{v && <><Ring verdict={v.verdict} />{easy ? "sits freely" : `pulls at the ${v.tightestZone ? ZONE_LABEL[v.tightestZone] : "seam"}`}</>}</span>
               </p>
             );
           })}
         </div>
+        <button onClick={() => set({ playing: !playing })} aria-label={playing ? "Pause the demo" : "Play the demo"} className="absolute bottom-0 right-0 grid size-12 place-items-center hover:bg-ink/10 lg:bottom-auto lg:right-4 lg:top-0">
+          <svg viewBox="0 0 16 16" className="size-4" fill="currentColor" aria-hidden>{playing ? <path d="M3 2h4v12H3zM9 2h4v12H9z" /> : <path d="M4 1.5v13l10-6.5z" />}</svg>
+        </button>
       </div>
       <div className="pointer-events-none relative order-1 mx-auto flex w-full max-w-[100rem] flex-1 flex-col justify-center px-5 pb-2 pt-4 sm:px-8 lg:pb-24">
         <h1 className="text-[clamp(3.1rem,14vw,5.6rem)] leading-[0.88] lg:text-[clamp(4rem,7.1vw,7.6rem)]">
@@ -70,7 +78,7 @@ export function HeroStage() {
         <p className="mt-5 max-w-[34ch] text-lg font-medium lg:mt-7 lg:text-xl">Photos show clothes standing still. Tryside tests every size while your body moves.</p>
         <div className="pointer-events-auto mt-6 flex flex-wrap items-center gap-x-7 gap-y-3 lg:mt-8">
           <Link href="/test/rigid-jean-f" className="btn btn-ink">Test my size</Link>
-          <Link href="/test/new" className="link">Use a photo of my own garment</Link>
+          <Link href="/test/new" className="link flex min-h-11 items-center">Use a photo of my own garment</Link>
         </div>
       </div>
     </div>

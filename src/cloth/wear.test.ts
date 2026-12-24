@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry } from "three";
 import { describe, expect, it } from "vitest";
 import type { GarmentTemplate } from "@/contracts";
 import { GARMENTS, templatePath } from "@/lib/catalog";
-import { calmNormals, follow, readWear, wearId } from "./wear";
+import { calmNormals, clearOfDrum, follow, readWear, straightLegs, wearId } from "./wear";
 
 const load = (id: string) => {
   const b = readFileSync(`public/wear/${id}.bin`), buffer = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
@@ -59,4 +59,29 @@ it("dresses every garment in the catalogue", () => {
     expect(files, g.id).toContain(id);
     expect(`/garments/${load(id).name}.json`, g.id).toBe(templatePath(g, sex));
   }
+});
+
+it("lets straight trousers fall from the knee without touching the thigh", () => {
+  const { template, wear } = load("jean-f"), corners = wear.at.length, bind = new Float32Array(corners * 3);
+  for (let c = 0; c < corners; c++) for (let k = 0; k < 3; k++) {
+    const i = wear.at[c], s = wear.share[i * 2], r = wear.share[i * 2 + 1];
+    bind[c * 3 + k] = template.positions[wear.on[i * 3] * 3 + k] * (1 - s - r) + template.positions[wear.on[i * 3 + 1] * 3 + k] * s + template.positions[wear.on[i * 3 + 2] * 3 + k] * r;
+  }
+  const before = new Float32Array(wear.on.length);
+  for (let c = 0; c < corners; c++) for (let k = 0; k < 3; k++) before[wear.at[c] * 3 + k] = bind[c * 3 + k];
+  const after = before.slice();
+  straightLegs(wear, bind)(after);
+  const width = (p: Float32Array, y: number) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < p.length; i += 3) if (Math.abs(before[i + 1] - y) < 0.012 && before[i] > 0) { lo = Math.min(lo, p[i]); hi = Math.max(hi, p[i]); } return hi - lo; };
+  expect(width(after, 0.1)).toBeGreaterThan(width(before, 0.1) * 1.1);
+  expect(width(after, 0.85)).toBeCloseTo(width(before, 0.85), 5);
+  let jump = 0;
+  for (let i = 0; i < before.length; i++) jump = Math.max(jump, Math.abs(after[i] - before[i]));
+  expect(jump).toBeLessThan(0.05);
+});
+
+it("keeps folds out of the seat", () => {
+  const p = new Float32Array([0, 0.3, -0.36, 0.1, 0.449, -0.36, 0.5, 0.3, 0]);
+  clearOfDrum(p, 0.45, 0.24, -0.36);
+  expect(Math.hypot(p[3], p[5] + 0.36) >= 0.239 || p[4] > 0.45).toBe(true);
+  expect(p.slice(6)).toEqual(new Float32Array([0.5, 0.3, 0]));
 });

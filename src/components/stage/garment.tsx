@@ -3,8 +3,8 @@ import { useFrame, useLoader } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, FileLoader, MeshPhysicalMaterial, SRGBColorSpace, TextureLoader, type Texture } from "three";
 import type { BodySex, Fabric, Garment, GarmentTemplate } from "@/contracts";
-import { calmNormals, follow, HAS_COLOR, HAS_RELIEF, readWear, smoothNormals, wearFile, wearId, wearPicture } from "@/cloth/wear";
-import { POSITION_UNIT, STRAIN_UNIT, type LabResult } from "@/lab/protocol";
+import { calmNormals, clearOfDrum, follow, HAS_COLOR, HAS_RELIEF, readWear, smoothNormals, straightLegs, wearFile, wearId, wearPicture } from "@/cloth/wear";
+import { POSITION_UNIT, SEAT, STRAIN_UNIT, type LabResult } from "@/lab/protocol";
 import { strainLevel } from "@/lib/strain";
 import { openEdges } from "./edges";
 import { distances } from "./human";
@@ -42,7 +42,7 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
   const color = painted ? pictures[0] : null, relief = HAS_RELIEF.has(id) ? pictures[painted ? 1 : 0] : null;
   const amount = useRef(marks === "heat" ? 1 : 0);
 
-  const { geometry, sheet, wear, drape, spare } = useMemo(() => {
+  const { geometry, sheet, wear, drape, spare, legs } = useMemo(() => {
     const wear = readWear(file, template.triangles), corners = wear.at.length;
     const sheet = new BufferGeometry();
     sheet.setIndex(template.triangles);
@@ -76,8 +76,8 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
     geometry.setAttribute("flat2", new BufferAttribute(flat, 2));
     geometry.setAttribute("facing", new BufferAttribute(facing, 1));
     geometry.setAttribute("level", new BufferAttribute(new Float32Array(corners), 1));
-    return { geometry, sheet, wear, drape: { points: new Float32Array(wear.on.length), normals: new Float32Array(wear.on.length), strain: new Float32Array(wear.on.length / 3), sheet: sheet.getAttribute("position").array as Float32Array } satisfies Drape as Drape, spare: new Float32Array(template.positions.length) };
-  }, [file, template]);
+    return { geometry, sheet, wear, legs: garment.kind === "trousers" && !garment.cut ? straightLegs(wear, bind) : null, drape: { points: new Float32Array(wear.on.length), normals: new Float32Array(wear.on.length), strain: new Float32Array(wear.on.length / 3), sheet: sheet.getAttribute("position").array as Float32Array } satisfies Drape as Drape, spare: new Float32Array(template.positions.length) };
+  }, [file, template, garment.kind, garment.cut]);
 
   const { material, uniforms } = useMemo(() => {
     const f = FINISH[fabric.id] ?? PLAIN, print = garment.printUrl ? printTexture(garment.printUrl) : null;
@@ -90,7 +90,9 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
       map: color, color: color || print ? "#fff" : tint, normalMap: relief, side: DoubleSide,
       roughness: f.roughness, specularIntensity: f.specular, sheen: f.sheen, sheenRoughness: f.sheenRoughness, sheenColor: tint.clone().lerp(new Color("#fff"), 0.35),
     });
-    material.normalScale.set(f.relief, f.relief);
+    // The women's tee was sculpted tightly to a bust. At full strength its picture reads as a body cast.
+    const depth = f.relief * (id === "tee-f" ? 0.4 : 1);
+    material.normalScale.set(depth, depth);
     material.defines = { ...material.defines, ...(print ? { PRINTED: "" } : {}), SEWN: sewn };
     material.customProgramCacheKey = () => `garment${!!print}${sewn}`;
     const cloth = tint.clone();
@@ -152,6 +154,8 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
     calmNormals(template.edges, out, spare);
     const { points, normals, strain: pulled } = drape;
     follow(wear, p, out, points);
+    legs?.(points);
+    if (result.move === "sit" && result.propY !== null) clearOfDrum(points, result.propY, SEAT.radius, -SEAT.back * result.shape.scale);
     smoothNormals(wear, points, normals);
     const at = geometry.getAttribute("position"), up = geometry.getAttribute("normal"), level = geometry.getAttribute("level");
     const x = at.array, u = up.array, l = level.array, { on, share } = wear;
@@ -167,6 +171,7 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
       l[c] = strainLevel(pulled[i], fabric.comfortStretch, fabric.maxStretch);
     }
     at.needsUpdate = up.needsUpdate = level.needsUpdate = true;
+    drape.print?.(dt);
   });
 
   return (

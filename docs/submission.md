@@ -14,11 +14,11 @@
 
 A pair of jeans can match your tape measure and still be impossible to sit down in. Try-on pictures show how clothes look while you stand still. Size charts say whether the numbers match. Nobody shows what happens when you move, and size or fit is the top reason clothes bought online come back: 53% of 100 US clothing companies named it, ahead of colour at 16% ([Coresight Research, 2023](https://coresight.com/research/the-true-cost-of-apparel-returns/)). Tryside checks both.
 
-Cars get crash tests. We gave one to clothes. Fabric labs print small rings on cloth before they pull it, so ours has rings too.
+Cars get crash tests. We gave one to clothes. Engineers print small circles on sheet metal to see where it stretches, so our clothes have rings too.
 
 ## What it does
 
-Pick a garment, or add a photo of any garment with its size chart. Set your height, chest, waist and hip. A test dummy takes on your measurements, wears every size, and walks, sits, reaches, bends and climbs. Rings printed on the cloth stay round where it is easy, stretch into ovals where it pulls, and turn red past the fabric's comfort limit. You can stand two sizes side by side and watch one fail where the other does not.
+Pick a garment, or add a photo of any garment with its size chart. Set your height, chest, waist and hip. A test dummy takes on your measurements, wears every size, and walks, sits, reaches, bends and climbs. Rings printed on the cloth stay round where it is easy, stretch into ovals where it pulls, and turn red where the size pulls. You can stand two sizes side by side and watch one fail where the other does not.
 
 Then you get a plain answer: "Get size L. M pulls at the hip when you climb stairs. XL would look loose on you." If no size moves well on you, it says "Not sure". If two are nearly as good, it names one and tells you it is close.
 
@@ -41,7 +41,7 @@ Stores add all of this to a product page with one button and one script tag. The
 
 ## How we built it
 
-The dummy is reshaped until a virtual tape measure matches yours. We tried game characters first, and they looked like game characters. A shop mannequin keeps your eye on the garment, and [one study](https://arxiv.org/abs/2608.23345) found people trusted it no less than a lifelike avatar. A line on the skin at each tape position gets longer as the body bends. We compare that with each size's real circumference and the fabric's stretch. A cloth simulation in web workers moves a plain sheet, and a modelled garment with collar, pockets and folds is pinned to it by up to 21,000 points. Next.js, three.js, the Clothsy SDK, Claude for reading garment photos and size charts, Neo4j for movement statistics, and Sarvam for speech in Indian languages.
+The dummy is reshaped until a virtual tape measure matches yours. We tried game characters first, and they looked like game characters. A shop mannequin keeps your eye on the garment, and nobody has to look at a copy of themselves. A line on the skin at each tape position gets longer as the body bends. We compare that with each size's real circumference and the fabric's stretch. A cloth simulation in web workers moves a plain sheet, and a modelled garment with collar, pockets and folds is pinned to it by up to 21,000 points. Next.js, three.js, the Clothsy SDK, Claude for reading garment photos and size charts, Neo4j for movement statistics, and Sarvam for speech in Indian languages.
 
 ## What went wrong
 
@@ -53,7 +53,7 @@ Then shoppers had to wait 12 seconds for the advice, because it stood in line be
 
 Ratings are estimates and have not yet been compared with real people in real clothes. That is the next step, along with more garment shapes.
 
-We did compare the moving body with published measurements. When our female dummy sits down, her hips grow 8.9%. A study that scanned 25 women found 7.0%. The waist is where we fall short: ours stays still, and real ones widen by 1% to 8%. [The full comparison](https://github.com/PDGamerSG/tryside/blob/main/docs/measured.md) is in the repository.
+We did compare the moving body with published measurements. When our female dummy sits down, her hips grow 8.9%. A study that scanned 25 women found 7.0%. The waist is where we fall short: ours stays still, and real ones widen by 1% to 8%. [The full comparison](https://tryside.onrender.com/accuracy) is in the repository.
 
 ---
 

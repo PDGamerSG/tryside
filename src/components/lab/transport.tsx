@@ -16,25 +16,25 @@ export function Transport() {
   const fabric = garment && getFabric(garment.fabricId);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div role="tablist" aria-label="Move" className="-ml-2 flex">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <div role="group" aria-label="Move" className="-ml-2 flex max-sm:w-[calc(100%+1rem)] max-sm:justify-between">
           {MOVES.map((x) => (
-            <button key={x} role="tab" aria-selected={x === move} onClick={() => select(size, x)}
-              className={clsx("display min-h-11 px-2 text-[1.35rem] underline-offset-[0.35em] sm:px-3 sm:text-2xl", x === move ? "underline decoration-[3px]" : "opacity-55 hover:opacity-100")}>
+            <button key={x} aria-pressed={x === move} onClick={() => select(size, x)}
+              className={clsx("display min-h-11 px-1.5 text-[1.15rem] underline-offset-[0.35em] xs:text-[1.3rem] sm:px-2.5 xl:text-2xl", x === move ? "underline decoration-[3px]" : "opacity-75 hover:opacity-100")}>
               {MOVE_LABEL[x]}
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-5 text-[0.95rem] font-semibold">
+        <div className="flex items-center gap-4 text-[0.95rem] font-semibold">
           <div role="group" aria-label="Show stretch as" className="flex items-center gap-1">
-            <span className="mr-1 font-medium">Stretch</span>
+            <span className="mr-1 font-medium lg:max-xl:sr-only">Stretch</span>
             {(Object.keys(MARKS) as (keyof typeof MARKS)[]).map((k) => (
-              <button key={k} aria-pressed={k === marks} onClick={() => set({ marks: k })} className={clsx("min-h-9 rounded-sm px-2.5", k === marks ? "bg-ink text-paper" : "hover:bg-ink/10")}>{MARKS[k]}</button>
+              <button key={k} aria-pressed={k === marks} onClick={() => set({ marks: k })} className={clsx("min-h-11 rounded-sm px-2.5 lg:min-h-9", k === marks ? "bg-ink text-paper" : "hover:bg-ink/10")}>{MARKS[k]}</button>
             ))}
           </div>
           <div role="group" aria-label="Wearer" className="hidden items-center gap-1 sm:flex">
             {([["Dummy", false], ["Person", true]] as const).map(([label, on]) => (
-              <button key={label} aria-pressed={on === person} onClick={() => set({ person: on })} className={clsx("min-h-9 rounded-sm px-2.5", on === person ? "bg-ink text-paper" : "hover:bg-ink/10")}>{label}</button>
+              <button key={label} aria-pressed={on === person} onClick={() => set({ person: on })} className={clsx("min-h-11 rounded-sm px-2.5 lg:min-h-9", on === person ? "bg-ink text-paper" : "hover:bg-ink/10")}>{label}</button>
             ))}
           </div>
         </div>

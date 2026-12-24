@@ -56,7 +56,7 @@ function listWords(words: string[]): string {
 }
 
 /** Strain where snug turns into tight: a third of the way from comfortable to the cloth's limit. */
-const snugLimit = (fabric: Fabric) => fabric.comfortStretch + (fabric.maxStretch - fabric.comfortStretch) / 3;
+export const snugLimit = (fabric: Fabric) => fabric.comfortStretch + (fabric.maxStretch - fabric.comfortStretch) / 3;
 
 function strainVerdict(strain: number, fabric: Fabric): Verdict {
   if (!(strain < fabric.maxStretch)) return "fail";
@@ -222,7 +222,7 @@ export function buildReport(
   ) as Zone[];
   if (unmeasured.length) {
     doubts++;
-    reasons.push(`You did not give your ${words(unmeasured)}, so we estimated it.`);
+    reasons.push(`We estimated your ${words(unmeasured)} from your other measurements.`);
   }
   // A larger size that strains more means the simulation, not the garment, is the limit here.
   const peaks = tested.map((s) => Math.max(...s.moves.map((m) => m.peakStrain)));

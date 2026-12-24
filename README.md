@@ -13,9 +13,9 @@ Built for HackTheFashion Global'26, Try-On Commerce track.
 ## What you can do
 
 - **Test a garment in motion.** Walk, sit, reach, bend and climb, in every size, in the browser. The size advice comes in a few seconds, before the cloth is fully drawn. Slow replay shows the worst moment.
-- **Read the rings.** Fabric labs print small rings on cloth before they pull it, and so do we. A round ring is easy cloth, an oval one is stretched, a red one is past comfort. Stretch is drawn 8 times larger than it is, and the page says so.
+- **Read the rings.** Engineers print small circles on sheet metal to see where it stretches ([circle grid analysis](https://en.wikipedia.org/wiki/Circle_grid_analysis)). We print them on clothes. A round ring is easy cloth, an oval one is stretched, a red one pulls. Stretch is drawn up to 8 times larger than it is, and the page says so.
 - **Compare two sizes** side by side in the same move, and drag along the stretch trace to any moment.
-- **Swap the dummy for a lifelike person** if you prefer.
+- **Swap the dummy for a 3D person** if you prefer.
 - **Use a photo of any garment.** The colour and print are cut out of your picture and put on the 3D cloth. Add the size chart and every size is tested.
 - **See it on yourself.** One consented photo, reused for every garment. Each result shows how long it took and how closely its colour matches the product photo.
 - **Ask about the fit,** by typing or speaking, in English and ten Indian languages.
@@ -116,4 +116,4 @@ curl -X POST https://YOUR-HOST/api/v1/fit \
 
 Third-party assets and credits are listed in [docs/assets.md](docs/assets.md).
 
-Code is MIT. Scripts in `tools/blender` that import MPFB are GPL-3.0-or-later. The dummy is a measuring body made with [MPFB](https://extensions.blender.org/add-ons/mpfb/) from CC0 MakeHuman assets, and most garments are CC0 MakeHuman clothes, refitted and recoloured. The lifelike people are [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) characters (MIT). Product photos are taken from the running test.
+Code is MIT. Scripts in `tools/blender` that import MPFB are GPL-3.0-or-later. The dummy is a measuring body made with [MPFB](https://extensions.blender.org/add-ons/mpfb/) from CC0 MakeHuman assets, and most garments are CC0 MakeHuman clothes, refitted and recoloured. The 3D people are [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) characters (MIT). Product photos are taken from the running test.
