@@ -198,9 +198,10 @@ def dress():
 
 
 # Straight-leg trousers are cut wider than the calf they cover.
-def ease(kind, co, region):
+def ease(kind, co, region, slim=False):
     e = np.ones(len(co))
-    if kind == "trousers":
+    # A straight leg widens below the knee. A slim one keeps to the calf.
+    if kind == "trousers" and not slim:
         below = np.clip((crotch - 0.28 - co[:, 2]) / 0.26, 0, 1)
         e *= 1 + 0.26 * below
     if kind == "shirt":
@@ -225,7 +226,7 @@ def neat_edges(bm):
                 v.co = co[i] * 0.4 + (co[i - 1] + co[(i + 1) % n]) * 0.3
 
 
-def export(kind, bm):
+def export(kind, bm, slim=False):
     neat_edges(bm)
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context="VERTS")
@@ -279,7 +280,7 @@ def export(kind, bm):
     ax /= np.linalg.norm(ax, axis=1, keepdims=True)
     dv = np.abs((vec * ax).sum(axis=1))
     du = np.sqrt(np.maximum((vec ** 2).sum(axis=1) - dv ** 2, 0))
-    room = ease(kind, co, region)
+    room = ease(kind, co, region, slim)
     du *= (room[edges[:, 0]] + room[edges[:, 1]]) / 2
 
     mid = (co[edges[:, 0]] + co[edges[:, 1]]) / 2
@@ -316,18 +317,29 @@ def export(kind, bm):
     if kind == "trousers":
         girths.pop("bust", None)
 
+    # Girth of the pattern itself between the tapes. The body narrows and widens in a curve, but a
+    # top is sewn with straight side seams, so the solver needs both to cut a size from it.
+    seam = None
+    if kind != "trousers":
+        zs = np.concatenate([np.linspace(Z["hip"], Z["waist"], 12, endpoint=False), np.linspace(Z["waist"], Z["bust"], 9)])
+        cms = []
+        for z in zs:
+            keep = trunk if z <= Z["waist"] else region == 0
+            cms.append(girth(co, slice_edges(co, edges, np.array([0, 0, z]), (0.0, 0.0, 1.0), keep), (0.0, 0.0, 1.0)) * 100)
+        seam = dict(tapes={k: round(Z[k], 4) for k in ("hip", "waist", "bust")}, y=rounded(zs, 4), cm=rounded(cms, 2))
+
     span = float(co[:, 2].max() - co[:, 2].min())
     lo, hi = co.min(axis=0), co.max(axis=0)
     uvs = np.stack([(co[:, 0] - lo[0]) / (hi[0] - lo[0]), (co[:, 2] - lo[2]) / (hi[2] - lo[2])], axis=1)
     si, sw = top4(weights)
-    ident = f"{kind}-{sex}"
+    ident = f"{kind}-slim-{sex}" if slim else f"{kind}-{sex}"
     print("GARMENT", ident, "verts", len(co), "tris", len(tris), "edges", len(edges), "loops", [len(l) for l in ls], "girths", girths, "len", round(span * 100, 1),
           "min edge mm", round(float(np.linalg.norm(vec, axis=1).min()) * 1000, 1), "edge cm", round(float(np.median(np.linalg.norm(vec, axis=1))) * 100, 2))
     write_json(f"{public}/garments/{ident}.json", dict(
         id=ident, kind=kind, sex=sex, positions=rounded(to_gltf(co)), uvs=rounded(uvs, 4),
         triangles=[int(i) for t in tris for i in t], edges=edges.ravel().tolist(),
         edgeDu=rounded(du), edgeDv=rounded(dv), edgeZone=zone.tolist(), hold=rounded(hold, 3), hem=hem,
-        templateGirths=girths, templateLengthCm=round(span * 100, 2),
+        templateGirths=girths, templateLengthCm=round(span * 100, 2), **({"seam": seam} if seam else {}),
         skinIndex=si.ravel().tolist(), skinWeight=rounded(sw, 4), bones=h.bones,
     ))
     return co, tris
@@ -338,6 +350,8 @@ for kind, make in (("tee", tee), ("shirt", shirt), ("trousers", trousers), ("dre
     if kind == "dress" and sex == "m":
         continue
     built[kind] = export(kind, make())
+if sex == "f":
+    export("trousers", trousers(), slim=True)
 
 if preview:
     clear_scene()

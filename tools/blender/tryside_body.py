@@ -136,7 +136,10 @@ class Human:
         self.bones = [b.name for b in self.rig.data.bones]
         # Read once: callers later move the rig's rest pose.
         self.heads = {b.name: np.array(b.head_local) - [0, 0, self.floor] for b in self.rig.data.bones}
-        self.weights = self._weights(self.base)
+        raw = self._weights(self.base)
+        # Which part a vertex belongs to is read before softening, so tapes and seams stay put.
+        self.strongest = raw.argmax(axis=1)
+        self.weights = self._soften_shoulders(raw)
         self.faces = [tuple(p.vertices) for p in self.base.data.polygons]
 
     def joint(self, group):
@@ -154,6 +157,22 @@ class Human:
         s = w.sum(axis=1, keepdims=True)
         return w / np.where(s > 0, s, 1)
 
+    def _soften_shoulders(self, w, near=0.20, fade=0.06, blur=0.02):
+        """Evens out the jump between arm and trunk weights, which creases the skin when arms move.
+
+        Skin and collision mesh are averaged together, so both follow the bones in the same way.
+        """
+        out = w.copy()
+        used = np.r_[0:BODY_VERTS, TIGHTS[0]:TIGHTS[1]]
+        for side in ("Left", "Right"):
+            d = np.linalg.norm(self.co[used] - self.bone_head(side + "Arm"), axis=1)
+            source, target = used[d < near + 3 * blur], used[d < near]
+            gap = np.linalg.norm(self.co[target][:, None] - self.co[source][None], axis=2)
+            share = np.exp(-gap ** 2 / (2 * blur ** 2))
+            mix = np.clip((near - d[d < near]) / fade, 0, 1)[:, None]
+            out[target] = w[target] * (1 - mix) + (share / share.sum(axis=1, keepdims=True)) @ w[source] * mix
+        return out
+
     def bone_head(self, name):
         return self.heads["mixamorig:" + name]
 
@@ -170,7 +189,7 @@ class Human:
                 part.append(5)
             else:
                 part.append(0)
-        return np.array(part)[self.weights[idx].argmax(axis=1)]
+        return np.array(part)[self.strongest[idx]]
 
 
 def to_gltf(a):

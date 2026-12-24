@@ -19,7 +19,7 @@ export const GARMENTS: readonly Garment[] = [
     sizes: chart(["waist", "hip", "thigh"], WOMENS_TROUSERS), imageUrl: "/products/rigid-jean-f.jpg", priceCents: 8900, currency: "USD",
   },
   {
-    id: "stretch-jean-f", title: "Stretch denim skinny jean", kind: "trousers", sex: "f", fabricId: "stretch-denim", color: "#23262d",
+    id: "stretch-jean-f", title: "Stretch denim skinny jean", kind: "trousers", cut: "slim", sex: "f", fabricId: "stretch-denim", color: "#23262d",
     sizes: chart(["waist", "hip", "thigh"], WOMENS_TROUSERS.map(([l, w, h, t]) => [l, w - 3, h - 5, t - 4])), imageUrl: "/products/stretch-jean-f.jpg", priceCents: 7900, currency: "USD",
   },
   {
@@ -53,4 +53,4 @@ export function getGarment(id: string): Garment | undefined {
 }
 
 /** Which 3D pattern a garment is cut from. */
-export const templatePath = (g: Pick<Garment, "kind">, sex: GarmentTemplate["sex"]) => `/garments/${g.kind}-${sex}.json`;
+export const templatePath = (g: Pick<Garment, "kind" | "cut">, sex: GarmentTemplate["sex"]) => `/garments/${g.kind}${g.cut ? `-${g.cut}` : ""}-${sex}.json`;

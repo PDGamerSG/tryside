@@ -1,9 +1,10 @@
-import type { BodyMeasurements, GarmentKind, GarmentSize, Move, SimResult } from "@/contracts";
+import type { BodyMeasurements, Garment, GarmentKind, GarmentSize, Move, SimResult } from "@/contracts";
 import type { BodyShape } from "@/body/shape";
 
 export interface LabJob {
   body: BodyMeasurements;
   kind: GarmentKind;
+  cut?: Garment["cut"];
   fabricId: string;
   size: GarmentSize;
   move: Move;

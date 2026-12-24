@@ -18,6 +18,8 @@ const REACH = 0.5;
 const REACH_UPPER = 0.1;
 /** Where two parts meet, both count, so there is no gap in the body at the shoulder or crotch. */
 const OVERLAP = 0.09;
+/** Trunk cloth meets the arm only at the armhole seam. Any further down, a swinging arm drags the side of a shirt along. */
+const ARMHOLE = 0.02;
 /** Points on one patch of skin stay this close to their starting distance through the move. */
 const STRETCHY = 0.02;
 
@@ -151,7 +153,8 @@ export function labelBody(
     PARTS.forEach((part, i) => {
       // Only a sleeve may touch the forearm and hand. A hem or waist has to pass inside them.
       if (arms?.[b] === 2 && part !== LEFT_ARM && part !== RIGHT_ARM) return;
-      if (distances[i][b] <= nearest + OVERLAP) parts[b] |= part;
+      const overlap = arms?.[b] && part === TRUNK ? ARMHOLE : OVERLAP;
+      if (distances[i][b] <= nearest + overlap) parts[b] |= part;
     });
     any = true;
   }
