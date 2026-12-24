@@ -16,7 +16,7 @@ import { TryOn } from "./tryon";
 const DESK = "(min-width: 1024px)";
 const listen = (f: () => void) => { const m = window.matchMedia(DESK); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
 /** What lies over the stage, so the body is framed in the free part. On a phone the controls sit below it. */
-const ROOM = { desk: { left: 0.02, right: 0.1, top: 0.02, bottom: 0.25, turn: 0.42 }, phone: { left: 0, right: 0.16, top: 0.08, bottom: 0.01, turn: 0.42 } };
+const ROOM = { desk: { left: 0.02, right: 0.1, top: 0.09, bottom: 0.25, turn: 0.42 }, phone: { left: 0, right: 0.16, top: 0.1, bottom: 0.01, turn: 0.42 } };
 
 export function Lab({ garment, note }: { garment: Garment; note?: string }) {
   const { open, results, size, against, move, marks } = useLab();
@@ -32,11 +32,11 @@ export function Lab({ garment, note }: { garment: Garment; note?: string }) {
         <div className="relative min-h-0 flex-1 lg:absolute lg:inset-0">
           <Stage onDrawn={onDrawn} room={desk ? ROOM.desk : ROOM.phone} />
           <div className="pointer-events-none absolute left-5 top-3 sm:left-8 lg:top-5">
-            <h1 className="max-w-[13ch] text-[1.7rem] sm:text-3xl">{garment.title.replace(/-/g, "\u2011")}</h1>
-            <p className="mt-2 font-semibold">{getFabric(garment.fabricId)?.label}</p>
+            <h1 className="max-w-[72vw] text-[1.45rem] sm:text-3xl">{garment.title.replace(/-/g, "\u2011")}</h1>
+            <p className="mt-1 font-semibold">{getFabric(garment.fabricId)?.label}</p>
           </div>
           <div className="absolute right-0 top-3 lg:top-5"><Sizes /></div>
-          {!ready && <p className="absolute inset-x-0 bottom-4 text-center font-semibold lg:bottom-52" role="status">Dressing the dummy…</p>}
+          {!ready && <p className="absolute inset-x-0 top-[38%] text-center text-lg font-semibold" role="status">Dressing the dummy…</p>}
         </div>
         <div className="relative px-5 pb-4 pt-2 sm:px-8 lg:absolute lg:inset-x-0 lg:bottom-0 lg:pb-6">
           <Transport />

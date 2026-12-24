@@ -30,13 +30,15 @@ interface LabState {
   against: string | null;
   /** A lifelike person instead of the test dummy. */
   person: boolean;
+  /** Shows the clothes with nobody in them, for product pictures. */
+  empty: boolean;
   finish: Finish;
   frame: number;
   /** Starts testing every size. `first` is the size and move to show, and so to work out, before the rest. */
-  open: (garment: Garment, body?: BodyMeasurements, first?: { size: string; move: Move; against?: string }) => void;
+  open: (garment: Garment, body?: BodyMeasurements, first?: { size: string; move: Move; against?: string; frame?: number }) => void;
   setBody: (body: BodyMeasurements) => void;
   select: (size: string, move: Move) => void;
-  set: (part: Partial<Pick<LabState, "playing" | "slow" | "marks" | "frame" | "against" | "person" | "finish">>) => void;
+  set: (part: Partial<Pick<LabState, "playing" | "slow" | "marks" | "frame" | "against" | "person" | "finish" | "empty">>) => void;
 }
 
 export const key = (size: string, move: Move) => `${size}/${move}`;
@@ -105,12 +107,13 @@ export const useLab = create<LabState>((set, get) => {
     marks: "rings",
     against: null,
     person: false,
+    empty: false,
     finish: "bone",
     frame: 0,
     open: (garment, body, first) => {
       const sex = garment.sex === "unisex" ? get().body.sex : garment.sex;
       const mid = garment.sizes[Math.floor((garment.sizes.length - 1) / 2)].label;
-      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: 0, against: first?.against ?? null });
+      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? 0, against: first?.against ?? null });
       start();
     },
     setBody: (body) => { set({ body }); start(); },

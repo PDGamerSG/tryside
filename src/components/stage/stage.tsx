@@ -2,7 +2,7 @@
 import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from "react";
-import { NeutralToneMapping, PerspectiveCamera, Vector3 } from "three";
+import { type Group, NeutralToneMapping, PerspectiveCamera, Vector3 } from "three";
 import { key, useLab } from "@/lab/store";
 import type { LabResult } from "@/lab/protocol";
 import { Figure, type Shown } from "./figure";
@@ -57,7 +57,7 @@ function Follow({ result, bodies, tall, room, frame }: { result: LabResult; bodi
   useFrame((_, dt) => {
     if (free.current) return;
     const want = closeUp({ aspect: width / height, move: result.move, at: frame.current / (result.frames - 1), tall: tall / 100, wide: (bodies - 1) * APART, room });
-    const ease = start.current ? 1 : 1 - Math.exp(-dt * 3.2);
+    const ease = start.current ? 1 : 1 - Math.exp(-dt * (want.distance > away.current ? 9 : 3));
     start.current = false;
     aim.current.x += (want.x - aim.current.x) * ease;
     aim.current.y += (want.y - aim.current.y) * ease;
@@ -74,6 +74,25 @@ function Follow({ result, bodies, tall, room, frame }: { result: LabResult; bodi
     camera.updateProjectionMatrix();
   }, [camera, width, height, room]);
   return null;
+}
+
+/**
+ * One big soft key from the side, so folds cast shade, and a cool rim that lifts the figure off the wall.
+ * The lamps go round with the camera, as if the figure stood on a turntable, so its back is lit as well as its front.
+ */
+function Lights({ home }: { home: number }) {
+  const rig = useRef<Group>(null);
+  useFrame(({ camera, controls }) => {
+    const at = (controls as unknown as { target: Vector3 } | null)?.target;
+    if (rig.current) rig.current.rotation.y = Math.atan2(camera.position.x - (at?.x ?? 0), camera.position.z - (at?.z ?? 0)) - home;
+  });
+  return (
+    <group ref={rig}>
+      <directionalLight position={[-2.6, 3.4, 2.6]} intensity={3.5} color="#fff4e2" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-radius={7} shadow-blurSamples={16}
+        shadow-camera-left={-2.2} shadow-camera-right={2.2} shadow-camera-top={2.4} shadow-camera-bottom={-1} />
+      <directionalLight position={[2.8, 2.4, -2.6]} intensity={2.2} color="#dcecff" />
+    </group>
+  );
 }
 
 /** Shares of the panel that words and controls cover, and the angle to start from. */
@@ -101,12 +120,12 @@ const ALL: Room = { left: 0, right: 0, top: 0, bottom: 0, turn: HOME_ANGLE };
 interface Props { controls?: boolean; room?: Room; onDrawn?: () => void }
 
 export default function Stage({ controls = true, room = ALL, onDrawn }: Props) {
-  const { garment, body, size, against, move, results, marks, person, finish } = useLab();
+  const { garment, body, size, against, move, results, marks, person, finish, empty } = useLab();
   const sizes = against && against !== size ? [size, against] : [size];
   const current = sizes.map((s) => results[key(s, move)]);
   // Keep showing the last run while a new one is being worked out, so the stage never goes blank.
   const [shown, setShown] = useState<Shown[]>([]);
-  const frame = useRef(0);
+  const frame = useRef(useLab.getState().frame);
   if (garment && current.every(Boolean) && (shown.length !== current.length || shown.some((s, i) => s.result !== current[i])))
     setShown(current.map((result) => ({ result, garment, sex: body.sex })));
   // Fine shading needs a real graphics card. Phones keep their battery instead.
@@ -114,10 +133,7 @@ export default function Stage({ controls = true, room = ALL, onDrawn }: Props) {
 
   return (
     <Canvas shadows="variance" dpr={[1, 2]} camera={{ fov: FOV, near: 0.1, far: 30 }} gl={{ antialias: !fine, alpha: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping, toneMappingExposure: 1.04 }} aria-label="Test dummy wearing the garment">
-      {/* One big soft key from the side, so folds cast shade, and a cool rim that lifts the figure off the wall. */}
-      <directionalLight position={[-2.6, 3.4, 2.6]} intensity={3.5} color="#fff4e2" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-radius={7} shadow-blurSamples={16}
-        shadow-camera-left={-2.2} shadow-camera-right={2.2} shadow-camera-top={2.4} shadow-camera-bottom={-1} />
-      <directionalLight position={[2.8, 2.4, -2.6]} intensity={2.2} color="#dcecff" />
+      <Lights home={room.turn} />
       <Environment resolution={256} environmentIntensity={0.62}>
         <color attach="background" args={["#5f7f9c"]} />
         <Lightformer form="rect" intensity={3.4} position={[-3, 3, 3.5]} target={[0, 1, 0]} scale={[3.5, 3.5, 1]} color="#fff6ea" />
@@ -125,13 +141,13 @@ export default function Stage({ controls = true, room = ALL, onDrawn }: Props) {
         <Lightformer form="rect" intensity={2.4} position={[1.5, 3, -4]} target={[0, 1, 0]} scale={[4, 1.2, 1]} />
         <Lightformer form="rect" intensity={0.9} position={[0, -2, 0]} target={[0, 1, 0]} scale={[6, 6, 1]} color="#bcd4e6" />
       </Environment>
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
+      {!empty && <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[14, 14]} />
         <shadowMaterial color="#0d1a3a" opacity={0.34} />
-      </mesh>
-      <ContactShadows position={[0, 0.002, 0]} opacity={0.62} scale={3.4} blur={1.5} far={0.3} resolution={512} color="#0d1a3a" />
+      </mesh>}
+      {!empty && <ContactShadows position={[0, 0.002, 0]} opacity={0.62} scale={3.4} blur={1.5} far={0.3} resolution={512} color="#0d1a3a" />}
       {shown.map((s, i) => (
-        <Figure key={i} shown={s} frame={frame} marks={marks} person={person} finish={finish} at={[(i - (shown.length - 1) / 2) * APART * Math.cos(room.turn), -(i - (shown.length - 1) / 2) * APART * Math.sin(room.turn)]}>
+        <Figure key={i} shown={s} frame={frame} marks={marks} person={person} empty={empty} finish={finish} at={[(i - (shown.length - 1) / 2) * APART * Math.cos(room.turn), -(i - (shown.length - 1) / 2) * APART * Math.sin(room.turn)]}>
           {i === 0 && <Clock result={s.result} frame={frame} />}
           {i === 0 && <Follow result={s.result} bodies={shown.length} tall={body.heightCm} room={room} frame={frame} />}
           {i === 0 && onDrawn && <Drawn tell={onDrawn} />}

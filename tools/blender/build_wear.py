@@ -474,6 +474,12 @@ for ident, (template, pack, want, rounds) in WEAR.items():
     lo_uv, hi_uv = uvs.min(axis=0), uvs.max(axis=0)
     uvs = (uvs - lo_uv) / (hi_uv - lo_uv)
     assert len(at) < 65536, (ident, len(at))
+    # The tucked-in corners of a shirt front reach far round the side. Nothing real is that long.
+    place = np.array([on_sheet(i) for i in range(len(p))]) + tn[tt[tri_id][:, 0]] * off[:, 2:]
+    tri3 = index.reshape(-1, 3)
+    longest = np.max([np.linalg.norm(place[at[tri3[:, k]]] - place[at[tri3[:, (k + 1) % 3]]], axis=1) for k in range(3)], axis=0)
+    print("DROPPED", ident, int((longest > 0.085).sum()))
+    index = tri3[longest <= 0.085].ravel()
     write(ident, template, tri_id, bary, off, at, uvs, index)
     mat = {}
     for line in open(first(f"{folder}/*.mhmat")):

@@ -1,14 +1,15 @@
 "use client";
-import { useLoader } from "@react-three/fiber";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useLoader } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, FileLoader, MeshPhysicalMaterial, SRGBColorSpace, TextureLoader, type Texture } from "three";
 import type { BodySex, Fabric, Garment, GarmentTemplate } from "@/contracts";
 import { calmNormals, follow, HAS_COLOR, HAS_RELIEF, readWear, smoothNormals, wearFile, wearId, wearPicture } from "@/cloth/wear";
 import { POSITION_UNIT, STRAIN_UNIT, type LabResult } from "@/lab/protocol";
 import { strainLevel } from "@/lib/strain";
-import { printTexture } from "./patterns";
+import { openEdges } from "./edges";
+import { distances } from "./human";
 import { Rings, type Drape } from "./rings";
+import { SEWN, sewing } from "./sewing";
 
 /** How stretch is shown: rings on the cloth, colour over it, or nothing. */
 export type Marks = "rings" | "heat" | "none";
@@ -19,11 +20,19 @@ interface Props { garment: Garment; sex: BodySex; template: GarmentTemplate; res
 const FINISH: Record<string, { roughness: number; sheen: number; sheenRoughness: number; specular: number; relief: number }> = {
   "rigid-denim": { roughness: 0.86, sheen: 0.25, sheenRoughness: 0.7, specular: 0.3, relief: 1.25 },
   "stretch-denim": { roughness: 0.78, sheen: 0.3, sheenRoughness: 0.6, specular: 0.35, relief: 1.2 },
-  "silk-satin": { roughness: 0.42, sheen: 0.8, sheenRoughness: 0.35, specular: 0.7, relief: 1 },
+  "silk-satin": { roughness: 0.5, sheen: 1, sheenRoughness: 0.3, specular: 0.55, relief: 1 },
   "wool-suiting": { roughness: 0.92, sheen: 0.55, sheenRoughness: 0.55, specular: 0.2, relief: 1 },
   linen: { roughness: 0.93, sheen: 0.3, sheenRoughness: 0.8, specular: 0.2, relief: 1.1 },
 };
 const PLAIN = { roughness: 0.9, sheen: 0.35, sheenRoughness: 0.75, specular: 0.25, relief: 1.1 };
+
+/** A shopper's own garment photo as the front of the cloth. */
+function printTexture(url: string): Texture {
+  const t = new TextureLoader().load(url);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
 
 /** A real garment riding on the sheet of cloth that the test simulates. */
 export function GarmentMesh({ garment, sex, template, result, fabric, marks, frame }: Props) {
@@ -45,8 +54,21 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
       facing[c] = turned.getZ(a) * q + turned.getZ(b) * s + turned.getZ(d) * r;
       for (let k = 0; k < 2; k++) flat[c * 2 + k] = template.uvs[a * 2 + k] * q + template.uvs[b * 2 + k] * s + template.uvs[d * 2 + k] * r;
     }
+    // How far each corner lies from the top opening and from the other edges, and where it was before anyone moved. Seams are drawn from these.
+    const bind = new Float32Array(corners * 3), at0 = template.positions;
+    for (let c = 0; c < corners; c++) for (let k = 0; k < 3; k++) {
+      const i = wear.at[c], s = wear.share[i * 2], r = wear.share[i * 2 + 1];
+      bind[c * 3 + k] = at0[wear.on[i * 3] * 3 + k] * (1 - s - r) + at0[wear.on[i * 3 + 1] * 3 + k] * s + at0[wear.on[i * 3 + 2] * 3 + k] * r;
+    }
+    const loops = openEdges(template.triangles).loops.map((l) => ({ l, y: l.reduce((sum, v) => sum + at0[v * 3 + 1], 0) / l.length })).sort((a, b) => b.y - a.y);
+    // Points along the edge, close enough together that the distance to the nearest is the distance to the line.
+    const dense = (loop: number[]) => loop.flatMap((v, j) => { const w = loop[(j + 1) % loop.length]; return Array.from({ length: 12 }, (_, q) => [0, 1, 2].map((k) => at0[v * 3 + k] + (at0[w * 3 + k] - at0[v * 3 + k]) * (q / 12))).flat(); });
+    const place = new BufferAttribute(bind, 3), far = (x: number) => Math.min(x, 0.08);
+    const top = distances(place, dense(loops[0].l), 0.08).map(far), rest = distances(place, loops.slice(1).flatMap((x) => dense(x.l)), 0.08).map(far);
     const geometry = new BufferGeometry();
     geometry.setIndex(new BufferAttribute(wear.index, 1));
+    geometry.setAttribute("bind", place);
+    geometry.setAttribute("cut", new BufferAttribute(Float32Array.from({ length: corners * 2 }, (_, i) => (i % 2 ? rest : top)[i >> 1]), 2));
     geometry.setAttribute("position", new BufferAttribute(new Float32Array(corners * 3), 3));
     geometry.setAttribute("normal", new BufferAttribute(new Float32Array(corners * 3), 3));
     geometry.setAttribute("uv", new BufferAttribute(wear.uv, 2));
@@ -63,19 +85,20 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
     if (relief) relief.anisotropy = 8;
     const uniforms = { heatAmount: { value: 1 }, printMap: { value: print } };
     const tint = new Color(garment.color);
+    const sewn = SEWN[id] ?? 0;
     const material = new MeshPhysicalMaterial({
       map: color, color: color || print ? "#fff" : tint, normalMap: relief, side: DoubleSide,
       roughness: f.roughness, specularIntensity: f.specular, sheen: f.sheen, sheenRoughness: f.sheenRoughness, sheenColor: tint.clone().lerp(new Color("#fff"), 0.35),
     });
     material.normalScale.set(f.relief, f.relief);
-    material.defines = { ...material.defines, ...(print ? { PRINTED: "" } : {}) };
-    material.customProgramCacheKey = () => `garment${!!print}`;
+    material.defines = { ...material.defines, ...(print ? { PRINTED: "" } : {}), SEWN: sewn };
+    material.customProgramCacheKey = () => `garment${!!print}${sewn}`;
     const cloth = tint.clone();
     material.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, uniforms, { clothColor: { value: cloth } });
+      Object.assign(s.uniforms, uniforms, { clothColor: { value: cloth }, topEdge: { value: Math.max(...template.positions.filter((_, i) => i % 3 === 1)) } });
       s.vertexShader = s.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float level;\nattribute float facing;\nattribute vec2 flat2;\nvarying float vLevel;\nvarying float vFacing;\nvarying vec2 vFlat;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLevel = level;\nvFacing = facing;\nvFlat = flat2;");
+        .replace("#include <common>", "#include <common>\nattribute float level;\nattribute float facing;\nattribute vec2 flat2;\nattribute vec3 bind;\nattribute vec2 cut;\nvarying vec3 vBind;\nvarying vec2 vCut;\nvarying float vLevel;\nvarying float vFacing;\nvarying vec2 vFlat;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLevel = level;\nvBind = bind;\nvCut = cut;\nvFacing = facing;\nvFlat = flat2;");
       s.fragmentShader = s.fragmentShader
         .replace("#include <common>", `#include <common>
           uniform float heatAmount;
@@ -84,6 +107,10 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
           varying float vLevel;
           varying float vFacing;
           varying vec2 vFlat;
+          varying vec3 vBind;
+          varying vec2 vCut;
+          uniform float topEdge;
+          ${sewing}
           // Green would say "fine", so easy cloth keeps its own colour and the scale starts at yellow.
           vec3 scale(float l) {
             vec3 c = mix(vec3(1.0, 0.72, 0.03), vec3(1.0, 0.21, 0.0), smoothstep(0.45, 1.05, l));
@@ -93,6 +120,7 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
           #ifdef PRINTED
           diffuseColor.rgb = vFacing > 0.0 ? texture2D(printMap, vFlat).rgb : clothColor;
           #endif
+          diffuseColor.rgb *= sewn(vBind, vCut, vFacing);
           {
             float grain = clamp(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / max(0.02, dot(clothColor, vec3(0.3, 0.59, 0.11))), 0.45, 1.5);
             float cover = smoothstep(0.3, 0.75, vLevel) * heatAmount;
@@ -107,7 +135,7 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
         .replace("#include <opaque_fragment>", "if (!gl_FrontFacing) outgoingLight *= 0.45;\n#include <opaque_fragment>");
     };
     return { material, uniforms };
-  }, [color, relief, fabric, garment.color, garment.printUrl]);
+  }, [id, template, color, relief, fabric, garment.color, garment.printUrl]);
 
   useEffect(() => () => { uniforms.printMap.value?.dispose(); material.dispose(); }, [material, uniforms]);
   useEffect(() => () => { geometry.dispose(); sheet.dispose(); }, [geometry, sheet]);

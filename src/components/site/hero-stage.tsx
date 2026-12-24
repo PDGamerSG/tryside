@@ -1,5 +1,6 @@
 "use client";
 import clsx from "clsx";
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getFabric } from "@/fit/fabrics";
@@ -14,11 +15,13 @@ const WIDE = "(min-width: 1024px)";
 const listen = (f: () => void) => { const m = window.matchMedia(WIDE); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
 const ROOM = { wide: { left: 0.4, right: 0.02, top: 0.07, bottom: 0.16, turn: 0.5 }, phone: { left: 0.02, right: 0.02, top: 0.02, bottom: 0.2, turn: 0.5 } };
 const SMALL = "M", LARGE = "L";
+/** Middle frame of the sitting move. */
+const OPENING = 45;
 
 /** The home page demo is the real test, not a recording: the same solver, live in the browser, in two sizes at once. */
 export function HeroStage() {
   const { open, garment, body, measured } = useLab();
-  useEffect(() => open(getGarment("rigid-jean-f")!, undefined, { size: SMALL, move: "sit", against: LARGE }), [open]);
+  useEffect(() => open(getGarment("rigid-jean-f")!, undefined, { size: SMALL, move: "sit", against: LARGE, frame: OPENING }), [open]);
   const wide = useSyncExternalStore(listen, () => window.matchMedia(WIDE).matches, () => true);
   const [live, setLive] = useState(false);
   const onDrawn = useCallback(() => setLive(true), []);
@@ -40,7 +43,12 @@ export function HeroStage() {
   return (
     <div className="relative flex min-h-[calc(100svh-4rem)] flex-col lg:min-h-0 lg:flex-1">
       <div className="relative order-2 h-[62svh] min-h-96 lg:absolute lg:inset-0 lg:h-auto">
-        <div className={clsx("absolute inset-0 transition-opacity duration-500", live ? "opacity-100" : "opacity-0")}><Stage controls={false} room={wide ? ROOM.wide : ROOM.phone} onDrawn={onDrawn} /></div>
+        {/* The seated moment as a picture, so the page never opens empty. The live test takes over where it leaves off. */}
+        <div className={clsx("absolute inset-0 transition-opacity delay-150 duration-300", live && "opacity-0")}>
+          <Image src="/site/hero-wide.webp" alt="" fill preload unoptimized className="object-cover object-right max-lg:hidden" />
+          <Image src="/site/hero-phone.webp" alt="" fill preload unoptimized className="object-contain lg:hidden" />
+        </div>
+        <div className={clsx("absolute inset-0 transition-opacity duration-300", live ? "opacity-100" : "opacity-0")}><Stage controls={false} room={wide ? ROOM.wide : ROOM.phone} onDrawn={onDrawn} /></div>
         <div className="absolute inset-x-0 bottom-3 grid grid-cols-2 gap-4 px-5 lg:bottom-7 lg:left-[43%] lg:right-0 lg:gap-0 lg:px-0" aria-live="polite">
           {[SMALL, LARGE].map((label) => {
             const v = says(label), easy = v?.verdict === "good";

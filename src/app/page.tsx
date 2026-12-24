@@ -9,6 +9,12 @@ import { GARMENTS, getGarment } from "@/lib/catalog";
 
 const price = (cents = 0, currency = "USD") => new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 
+/** Shots of the real test, taken by tools/pictures. */
+const SHOTS = [
+  { move: "walk", title: "Walk", text: "Thighs and knees" }, { move: "sit", title: "Sit", text: "Hips and thighs" }, { move: "reach", title: "Reach", text: "Chest, back and hem" },
+  { move: "bend", title: "Bend", text: "Hips and waistband" }, { move: "climb", title: "Climb", text: "One thigh at a time" },
+];
+
 /** From docs/measured.md: how much a woman's body really grows, against ours. */
 const CHECKS = [
   { what: "Hip, sitting down", ours: "+8.9%", real: "+7.0%", note: "25 women, 3D body scans. We are slightly strict." },
@@ -37,6 +43,21 @@ export default function Home() {
               </div>
             ))}
           </dl>
+        </div>
+      </section>
+
+      <section className="overflow-hidden bg-ground pt-20 lg:pt-24" aria-labelledby="moves-h">
+        <div className="mx-auto max-w-[100rem] px-5 sm:px-8">
+          <h2 id="moves-h" className="text-5xl sm:text-6xl">Every size, five moves</h2>
+          <ul className="mt-6 flex gap-2 overflow-x-auto pb-10 max-lg:-mx-5 max-lg:snap-x max-lg:px-5 lg:grid lg:grid-cols-5 lg:gap-0 lg:overflow-visible">
+            {SHOTS.map((s) => (
+              <li key={s.move} className="w-[62vw] max-w-80 shrink-0 snap-center text-center lg:w-auto lg:max-w-none">
+                <div className="relative aspect-[7/10] lg:-mx-[7%]"><Image src={`/site/move-${s.move}.webp`} alt="" fill unoptimized loading="lazy" className="object-contain object-bottom" /></div>
+                <h3 className="mt-3 text-3xl">{s.title}</h3>
+                <p className="mt-1 font-medium">{s.text}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 

@@ -124,7 +124,8 @@ export function Dummy({ sex, kind, template, shape, turns, move, fps, frame, fin
       if (edge[v] === Infinity) return depth;
       // Close to an opening the skin is seen. It eases inward from there, so no step shows.
       const outside = edge[v] - cloth[v] < 0.0005;
-      return outside ? 0.005 * Math.max(0, 1 - edge[v] / 0.022) : 0.006 + (depth - 0.006) * Math.min(1, edge[v] / 0.06) ** 0.75;
+      const lip = kind === "dress" ? 0.015 : 0.006;
+      return outside ? 0.005 * Math.max(0, 1 - edge[v] / 0.022) : lip + (depth - lip) * Math.min(1, edge[v] / 0.06) ** 0.75;
     });
     if (kind === "trousers") dropHidden(body, Uint8Array.from({ length: pos.count }, (_, v) => +(!!under[v] && edge[v] === Infinity)));
   }, [body, model, template, kind]);

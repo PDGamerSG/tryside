@@ -14,5 +14,13 @@ export function openEdges(triangles: number[]) {
       if (!slot.has(v)) { slot.set(v, verts.length); verts.push(v); into.push([]); }
       into[slot.get(v)!].push(c);
     }
-  return { edges, slot, verts, into };
+  // Walks each opening round, so that lines can be sewn along it.
+  const next = new Map(edges.map(([a, b]) => [a, b])), loops: number[][] = [], done = new Set<number>();
+  for (const [from] of edges) {
+    if (done.has(from)) continue;
+    const loop: number[] = [];
+    for (let v: number | undefined = from; v !== undefined && !done.has(v); v = next.get(v)) { done.add(v); loop.push(v); }
+    if (loop.length > 5) loops.push(loop);
+  }
+  return { edges, slot, verts, into, loops };
 }

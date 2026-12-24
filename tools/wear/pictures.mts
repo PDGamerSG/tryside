@@ -13,8 +13,8 @@ const luma = ([r, g, b]: Rgb) => 0.3 * r + 0.59 * g + 0.11 * b;
 const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const plain = (h: string, depth = 1): Dye => (_, g) => hex(h).map((c) => c * (1 + (g - 1) * depth)) as Rgb;
 
-/** These packs print a logo or a pattern on the cloth. Only their shading is used. */
-const BLANK = new Set(["tee-f", "tee-m"]);
+/** These packs print a logo or a pattern on the cloth. Only their shading is used. The suit's trousers carry the shadow of its jacket. */
+const BLANK = new Set(["tee-f", "tee-m", "trouser-m"]);
 
 /** The packs' own shadows include those under a shirt that is not there, so only part of them is kept. */
 const LIGHTEST = 0.72;

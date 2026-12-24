@@ -43,20 +43,21 @@ function Prop({ result }: { result: LabResult }) {
 }
 
 export interface Shown { result: LabResult; garment: Garment; sex: BodySex }
-interface Props { shown: Shown; frame: RefObject<number>; marks: Marks; person?: boolean; finish?: Finish; /** Where it stands: sideways and forwards, metres. */
+interface Props { shown: Shown; frame: RefObject<number>; marks: Marks; person?: boolean; empty?: boolean; finish?: Finish; /** Where it stands: sideways and forwards, metres. */
   at?: [number, number]; children?: React.ReactNode }
 
 /** One body in one size, doing one move. */
-export function Figure({ shown: { result, garment, sex }, frame, marks, person = false, finish, at = [0, 0], children }: Props) {
+export function Figure({ shown: { result, garment, sex }, frame, marks, person = false, empty = false, finish, at = [0, 0], children }: Props) {
   const template = useTemplate(garment, sex), fabric = getFabric(garment.fabricId);
   if (!template || !fabric || result.vertices !== template.positions.length / 3) return null;
   const wearer = { sex, kind: garment.kind, template, shape: result.shape, turns: result.turns, move: result.move, fps: result.fps, frame };
   return (
     <Suspense fallback={null}>
       <group position={[at[0], 0, at[1]]}>
-        {person ? <Human {...wearer} /> : <Dummy {...wearer} finish={finish} />}
+        {/* The person is a much larger download, so the dummy stands in until they arrive. */}
+        {empty ? null : person ? <Suspense fallback={<Dummy {...wearer} finish={finish} />}><Human {...wearer} /></Suspense> : <Dummy {...wearer} finish={finish} />}
         <GarmentMesh garment={garment} sex={sex} template={template} result={result} fabric={fabric} marks={marks} frame={frame} />
-        <Prop result={result} />
+        {!empty && <Prop result={result} />}
       </group>
       {children}
     </Suspense>
