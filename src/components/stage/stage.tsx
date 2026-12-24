@@ -42,6 +42,13 @@ function Clock({ result, frame }: { result: LabResult; frame: RefObject<number> 
   return null;
 }
 
+/** Reports once the person and the clothes have really been drawn, not just loaded. */
+function Drawn({ tell }: { tell: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => { if (++frames.current === 2) tell(); });
+  return null;
+}
+
 function Props3D({ move, y, scale }: { move: Move; y: number | null; scale: number }) {
   if (y === null) return null;
   if (move === "sit") {
@@ -83,7 +90,7 @@ function Framing({ wide, tall }: { wide: boolean; tall: number }) {
   return null;
 }
 
-export default function Stage({ controls = true, wide = false }: { controls?: boolean; wide?: boolean }) {
+export default function Stage({ controls = true, wide = false, onDrawn }: { controls?: boolean; wide?: boolean; onDrawn?: () => void }) {
   const { garment, body, size, move, results, heat } = useLab();
   const chosen = useBackdrop((b) => b.id), backdrop = wide ? "plain" : chosen;
   const current = results[key(size, move)];
@@ -118,6 +125,7 @@ export default function Stage({ controls = true, wide = false }: { controls?: bo
       {ready && fabric && (
         <Suspense fallback={null}>
           <Clock result={shown.result} frame={frame} />
+          {onDrawn && <Drawn tell={onDrawn} />}
           <Human sex={shown.sex} kind={shown.garment.kind} template={template} shape={shown.result.shape} turns={shown.result.turns} move={shown.result.move} fps={shown.result.fps} frame={frame} />
           <Cloth template={template} result={shown.result} fabric={fabric} color={shown.garment.color} print={shown.garment.printUrl} heat={heat} frame={frame} />
           <Props3D move={shown.result.move} y={shown.result.propY} scale={shown.result.shape.scale} />
