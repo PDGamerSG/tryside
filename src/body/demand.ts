@@ -70,7 +70,7 @@ function trunkOnly(collider: Collider, shape: BodyShape, clip: Clip, rest: Float
  * A line drawn on the skin at the tape's position gets longer as the body bends. That growth is
  * applied to the shopper's own tape measurement, so standing still gives back exactly their number.
  */
-export function bodyGirths(collider: Collider, shape: BodyShape, motion: BodyMotion, rest: Float32Array, clip: Clip): Record<Zone, Float32Array> {
+export function bodyGirths(collider: Collider, shape: BodyShape, motion: Pick<BodyMotion, "frames" | "bodyPositions" | "bodyVertexCount">, rest: Float32Array, clip: Clip): Record<Zone, Float32Array> {
   const trunk = trunkOnly(collider, shape, clip, rest);
   return Object.fromEntries(ZONES.map((z) => {
     const line = trace(collider, z), still = length(rest, 0, line) * shape.scale;

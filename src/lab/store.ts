@@ -2,10 +2,11 @@
 import { create } from "zustand";
 import { MOVES, type BodyMeasurements, type FitReport, type Garment, type Move } from "@/contracts";
 import { getFabric } from "@/fit/fabrics";
+import { decidingSize, earlyAnswer, type EarlyAnswer } from "@/fit/early";
 import { buildReport } from "@/fit/rate";
 import { DEFAULT_BODY } from "./defaults";
 import { labPool } from "./pool";
-import type { LabResult } from "./protocol";
+import type { LabResult, Measured } from "./protocol";
 
 interface LabState {
   garment: Garment | null;
@@ -13,6 +14,10 @@ interface LabState {
   size: string;
   move: Move;
   results: Record<string, LabResult>;
+  /** Tightness of every run, known long before the cloth is. */
+  measured: Record<string, Measured>;
+  /** The advice, once the runs still going can no longer change it. */
+  early: EarlyAnswer | null;
   report: FitReport | null;
   error: string | null;
   playing: boolean;
@@ -35,24 +40,42 @@ export const useLab = create<LabState>((set, get) => {
     if (!garment) return;
     const group = String(++run);
     labPool().drop(String(run - 1));
-    set({ results: {}, report: null, error: null });
+    set({ results: {}, measured: {}, early: null, report: null, error: null });
     const jobs = garment.sizes.flatMap((s) => MOVES.map((m) => ({ s, m })));
     // What the shopper is looking at comes first, then the rest of that size.
     const rank = (j: (typeof jobs)[number]) => (j.s.label === size ? 0 : 2) + (j.m === move ? 0 : 1);
     jobs.sort((a, b) => rank(a) - rank(b));
+    const fabric = getFabric(garment.fabricId)!;
+    const known = () => {
+      const { measured, results } = get();
+      return Object.entries(measured).map(([k, r]) => ({ ...r, rideUpCm: results[k]?.summary.rideUpCm }));
+    };
+    const early = () => earlyAnswer(garment, body, fabric, known());
+    // The answer comes first: it needs no cloth, so it does not wait for any.
+    labPool()
+      .run({ body, kind: garment.kind, sizes: garment.sizes }, group)
+      .then((all) => {
+        if (group !== String(run)) return;
+        set({ measured: Object.fromEntries(all.map((r) => [key(r.size, r.move), r])) });
+        const answer = early();
+        set({ early: answer });
+        const wait = answer ? null : decidingSize(garment, body, fabric, known());
+        if (wait) labPool().hurry((j) => "move" in j && j.size.label === wait);
+      })
+      .catch((e: Error) => group === String(run) && set({ error: e.message }));
     for (const { s, m } of jobs) {
       labPool()
         .run({ body, kind: garment.kind, cut: garment.cut, fabricId: garment.fabricId, size: s, move: m }, group)
         .then((r) => {
           if (group !== String(run)) return;
           const results = { ...get().results, [key(s.label, m)]: r };
-          const fabric = getFabric(garment.fabricId)!;
           const all = Object.keys(results).length === jobs.length;
           const wide = Object.values(results);
           set({
             results,
             report: all ? buildReport(garment, body, fabric, wide.map((x) => ({ ...x.summary, positions: EMPTY, strain: EMPTY }))) : null,
           });
+          if (!all && !get().early) set({ early: early() });
         })
         .catch((e: Error) => group === String(run) && set({ error: e.message }));
     }
@@ -63,6 +86,8 @@ export const useLab = create<LabState>((set, get) => {
     size: "M",
     move: "sit",
     results: {},
+    measured: {},
+    early: null,
     report: null,
     error: null,
     playing: true,
@@ -76,7 +101,10 @@ export const useLab = create<LabState>((set, get) => {
       start();
     },
     setBody: (body) => { set({ body }); start(); },
-    select: (size, move) => set({ size, move, frame: 0, playing: true }),
+    select: (size, move) => {
+      set({ size, move, frame: 0, playing: true });
+      if (!get().results[key(size, move)]) labPool().hurry((j) => "move" in j && j.move === move && j.size.label === size);
+    },
     set: (part) => set(part),
   };
 });

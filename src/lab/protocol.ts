@@ -10,6 +10,16 @@ export interface LabJob {
   move: Move;
 }
 
+/** Asks only how tight each size gets in every move. Quick, because it needs no cloth. */
+export interface MeasureJob {
+  body: BodyMeasurements;
+  kind: GarmentKind;
+  sizes: GarmentSize[];
+}
+
+/** What is known about a run before the cloth has been worked out: everything but the hem. */
+export type Measured = Omit<SimResult, "positions" | "strain" | "rideUpCm">;
+
 /** Positions are tenths of a millimetre and strain is 1/500, so a full size run stays small in memory. */
 export interface LabResult {
   move: Move;
@@ -31,8 +41,8 @@ export interface LabResult {
 export const POSITION_UNIT = 1 / 10_000;
 export const STRAIN_UNIT = 1 / 500;
 
-export type ToWorker = { id: number; job: LabJob };
-export type FromWorker = { id: number; result: LabResult } | { id: number; error: string };
+export type ToWorker = { id: number; job: LabJob | MeasureJob };
+export type FromWorker = { id: number; result: LabResult | Measured[] } | { id: number; error: string };
 
 /** The stool in the sit move, metres. Its centre is this far behind the standing point at scale 1. */
 export const SEAT = { radius: 0.24, back: 0.36 };

@@ -1,13 +1,13 @@
 /// <reference lib="webworker" />
 import type { GarmentTemplate } from "@/contracts";
 import type { Collider } from "@/body/shape";
-import { labFiles } from "./files";
+import { personFiles, labFiles } from "./files";
 import type { FromWorker, ToWorker } from "./protocol";
-import { readSkeleton, runJob, type Assets, type Memo } from "./run";
+import { emptyMemo, measure, readSkeleton, runJob } from "./run";
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const files = new Map<string, Promise<unknown>>();
-const memo: Memo = new Map();
+const memo = emptyMemo();
 
 function load<T>(url: string, read: (r: Response) => Promise<T>): Promise<T> {
   let hit = files.get(url) as Promise<T> | undefined;
@@ -24,13 +24,19 @@ function load<T>(url: string, read: (r: Response) => Promise<T>): Promise<T> {
 
 scope.onmessage = async ({ data: { id, job } }: MessageEvent<ToWorker>) => {
   try {
-    const url = labFiles(job, job.body.sex);
-    const [collider, skeleton, template] = await Promise.all([
+    const url = personFiles(job.body.sex);
+    const person = Promise.all([
       load(url.collider, (r) => r.json() as Promise<Collider>),
       load(url.rig, async (r) => readSkeleton(await r.arrayBuffer())),
-      load(url.template, (r) => r.json() as Promise<GarmentTemplate>),
     ]);
-    const result = runJob(job, { collider, skeleton, template } satisfies Assets, memo);
+    if ("sizes" in job) {
+      const [collider, skeleton] = await person;
+      scope.postMessage({ id, result: measure(job, { collider, skeleton }, memo) } satisfies FromWorker);
+      return;
+    }
+    const cloth = load(labFiles(job, job.body.sex).template, (r) => r.json() as Promise<GarmentTemplate>);
+    const [[collider, skeleton], template] = await Promise.all([person, cloth]);
+    const result = runJob(job, { collider, skeleton, template }, memo);
     scope.postMessage({ id, result } satisfies FromWorker, [result.positions.buffer, result.strain.buffer]);
   } catch (e) {
     scope.postMessage({ id, error: e instanceof Error ? e.message : String(e) } satisfies FromWorker);

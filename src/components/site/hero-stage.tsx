@@ -12,15 +12,15 @@ import { VERDICT_WORD, ZONE_LABEL } from "@/lib/words";
 
 /** The home page demo is the real test, not a recording: same solver, live in the browser. */
 export function HeroStage() {
-  const { open, garment, body, results, select } = useLab();
+  const { open, garment, body, results, measured, select } = useLab();
   // Before the test opens, the store still holds its own default size.
   const size = useLab((l) => (l.garment ? l.size : "S"));
   useEffect(() => open(getGarment("rigid-jean-f")!, undefined, { size: "S", move: "sit" }), [open]);
   const [live, setLive] = useState(false);
   const onDrawn = useCallback(() => setLive(true), []);
-  const r = results[key(size, "sit")];
+  const r = measured[key(size, "sit")];
   const s = garment?.sizes.find((x) => x.label === size);
-  const v = r && s && garment ? rateSize(garment, s, body, getFabric(garment.fabricId)!, [r.summary]).moves[0] : null;
+  const v = r && s && garment ? rateSize(garment, s, body, getFabric(garment.fabricId)!, [{ ...r, rideUpCm: 0 }]).moves[0] : null;
   return (
     <div className="relative lg:h-full lg:min-h-[30rem]">
       <div className="relative h-[30rem] lg:absolute lg:inset-0 lg:h-auto">
