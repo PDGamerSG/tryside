@@ -268,6 +268,19 @@ describe("try-on", () => {
   });
 });
 
+describe("a try-on started by another server", () => {
+  it("waits between checks instead of answering at once, over and over", async () => {
+    const s = await withClothsy({ pendingPolls: 1 });
+    const { id } = (await press((await sendPhoto()).body.photoId)).body;
+    resetSingletons();
+    const { body } = await poll(id, 5);
+    expect(body).toMatchObject({ status: "success", timings: null, verifyStatus: "unavailable" });
+    const checks = s.state.calls.filter((c) => c.path === `/tryons/${id}`);
+    expect(checks).toHaveLength(2);
+    expect(checks[1].at - checks[0].at).toBeGreaterThan(2000);
+  });
+});
+
 describe("outfit", () => {
   it("puts the second garment on the first result", async () => {
     const s = await withClothsy();

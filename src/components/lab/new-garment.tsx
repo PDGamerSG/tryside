@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BodySex, Garment, GarmentKind, GarmentSize, Zone } from "@/contracts";
 import { FABRICS } from "@/fit/fabrics";
 import { cutOut, type Cutout } from "@/lib/cutout";
+import { addOwn } from "@/lib/own";
 import { CHART_ZONES, typicalChart } from "@/lib/typical";
 import { Lab } from "./lab";
 
@@ -75,14 +76,7 @@ export function NewGarment() {
     setBusy("Preparing the test");
     const sizes = rows.map((r) => ({ label: r.label.trim(), girths: Object.fromEntries(zones.map((z) => [z, r.girths[z]!])) }));
     const about = { title: title.trim() || "My garment", kind, fabricId, color: cut.color };
-    let id = "own_local";
-    try {
-      const form = new FormData();
-      form.set("photo", cut.photo, "garment.jpg");
-      Object.entries(about).forEach(([k, v]) => form.set(k, v));
-      const r = await fetch("/api/garment/add", { method: "POST", body: form });
-      if (r.ok) id = (await r.json()).garmentId;
-    } catch { /* The movement test needs no server. Only photo try-on does. */ }
+    const id = await addOwn(cut.photo, about);
     setBusy("");
     setGarment({ ...about, id, sex, sizes, imageUrl: "", printUrl: cut.printUrl });
     window.scrollTo(0, 0);
