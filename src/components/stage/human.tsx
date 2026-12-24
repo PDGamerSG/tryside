@@ -168,7 +168,12 @@ export function Human({ sex, kind, template, shape, turns, move, fps, frame }: P
       const pos = m.geometry.getAttribute("position");
       const under = near(pos, template.positions, 0.05);
       if (m.name === base) {
-        sink(m, (v) => (under[v] ? 0.018 : 0));
+        const part = (x: number) => Math.min(1, Math.max(0, x));
+        // Trousers come back to full size gradually below a hem, or a hem that rides up would uncover a step.
+        const away = base === "base_bottom" ? distances(pos, template.positions, 0.12) : null;
+        // The inner thighs hang free of a top until one leg lifts, and then they press out through its front.
+        const between = (v: number) => part((0.07 - Math.abs(pos.getX(v))) / 0.03) * part((pos.getY(v) - hem + 0.1) / 0.05);
+        sink(m, (v) => 0.018 * (under[v] ? 1 : away ? Math.max(part((0.12 - away[v]) / 0.07), between(v)) : 0));
         // Reaching up can lift a hem by several centimetres, so leave that much below it.
         if (base === "base_bottom") cut(m, (y) => y < hem + 0.19);
         else cut(m, (y) => y > waist - 0.05);
