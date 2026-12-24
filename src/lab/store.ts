@@ -19,7 +19,8 @@ interface LabState {
   slow: boolean;
   heat: boolean;
   frame: number;
-  open: (garment: Garment, body?: BodyMeasurements) => void;
+  /** Starts testing every size. `first` is the size and move to show, and so to work out, before the rest. */
+  open: (garment: Garment, body?: BodyMeasurements, first?: { size: string; move: Move }) => void;
   setBody: (body: BodyMeasurements) => void;
   select: (size: string, move: Move) => void;
   set: (part: Partial<Pick<LabState, "playing" | "slow" | "heat" | "frame">>) => void;
@@ -68,10 +69,10 @@ export const useLab = create<LabState>((set, get) => {
     slow: false,
     heat: true,
     frame: 0,
-    open: (garment, body) => {
+    open: (garment, body, first) => {
       const sex = garment.sex === "unisex" ? get().body.sex : garment.sex;
       const mid = garment.sizes[Math.floor((garment.sizes.length - 1) / 2)].label;
-      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), size: mid, move: garment.kind === "trousers" ? "sit" : "reach", frame: 0 });
+      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: 0 });
       start();
     },
     setBody: (body) => { set({ body }); start(); },
