@@ -1,0 +1,70 @@
+import type { BodyMotion, GarmentTemplate, Move, Zone } from "@/contracts";
+import { readSkeleton, type Skeleton } from "@/body/glb";
+import { buildMotion } from "@/body/motion";
+import { bodyGirths, vertexStrain, zoneStrains } from "@/body/demand";
+import { morphed, shapeBody, type BodyShape, type Collider } from "@/body/shape";
+import { getFabric } from "@/fit/fabrics";
+import { simulate } from "@/sim/solver";
+import { POSITION_UNIT, STRAIN_UNIT, type LabJob, type LabResult } from "./protocol";
+
+export interface Assets {
+  collider: Collider;
+  skeleton: Skeleton;
+  template: GarmentTemplate;
+}
+
+/** Lowest point of the named bones' skin at the middle of a move: where the stool or step must be. */
+function propHeight(collider: Collider, motion: BodyMotion): number | null {
+  const wanted: Partial<Record<Move, (bone: string) => boolean>> = {
+    sit: (b) => b.endsWith("Hips"),
+    climb: (b) => b.endsWith("LeftFoot") || b.endsWith("LeftToeBase"),
+  };
+  const match = wanted[motion.move];
+  if (!match) return null;
+  const frame = Math.floor(motion.frames / 2), n = motion.bodyVertexCount;
+  let low = Infinity;
+  for (let v = 0; v < n; v++) {
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (collider.skinWeight[v * 4 + k] > collider.skinWeight[v * 4 + best]) best = k;
+    if (match(collider.bones[collider.skinIndex[v * 4 + best]])) low = Math.min(low, motion.bodyPositions[(frame * n + v) * 3 + 1]);
+  }
+  return Number.isFinite(low) ? low : null;
+}
+
+interface Prepared { shape: BodyShape; motion: BodyMotion; girths: Record<Zone, Float32Array> }
+export type Memo = Map<string, Prepared>;
+
+const now = () => performance.now();
+
+export function runJob(job: LabJob, assets: Assets, memo: Memo = new Map()): LabResult {
+  const start = now();
+  const fabric = getFabric(job.fabricId);
+  if (!fabric) throw new Error(`Unknown fabric ${job.fabricId}`);
+  const key = JSON.stringify([job.body, job.kind, job.move]);
+  let known = memo.get(key);
+  if (!known) {
+    const shape = shapeBody(assets.collider, job.body);
+    const motion = buildMotion(assets.collider, shape, assets.skeleton.clips[job.move], assets.template);
+    known = { shape, motion, girths: bodyGirths(assets.collider, shape, motion, morphed(assets.collider, shape.morphs)) };
+    if (memo.size > 5) memo.delete(memo.keys().next().value!);
+    memo.set(key, known);
+  }
+  const cloth = simulate({ template: assets.template, size: job.size, fabric, motion: known.motion });
+  // The verdict comes from how much the moving body grows, not from the cloth solver's contact
+  // forces: it can be checked by hand and never rates a bigger size tighter. The solver gives
+  // the drape and how far the hem rides up.
+  const zones = zoneStrains(known.girths, job.size, job.kind);
+  const tightest = zones.reduce((a, z) => (z.peak > a.peak ? z : a), zones[0]);
+  const summary = { move: job.move, size: job.size.label, frames: known.motion.frames, rideUpCm: cloth.rideUpCm, zones, worstFrame: tightest && tightest.peak > 0 ? tightest.frame : Math.floor(known.motion.frames / 2) };
+  const strain = vertexStrain(assets.collider, known.girths, job.size, assets.template, known.motion.frames);
+  const p = new Int16Array(cloth.positions.length), s = new Uint8Array(strain.length);
+  for (let i = 0; i < p.length; i++) p[i] = Math.round(cloth.positions[i] / POSITION_UNIT);
+  for (let i = 0; i < s.length; i++) s[i] = Math.min(255, Math.round(strain[i] / STRAIN_UNIT));
+  return {
+    move: job.move, size: job.size.label, fps: known.motion.fps, frames: known.motion.frames,
+    vertices: assets.template.positions.length / 3, positions: p, strain: s, summary,
+    shape: known.shape, propY: propHeight(assets.collider, known.motion), ms: now() - start,
+  };
+}
+
+export { readSkeleton };

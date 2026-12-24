@@ -16,7 +16,11 @@ The solver never sees a GLB. It receives a `BodyMotion`: collision vertex positi
 
 ## Strain
 
-Strain is measured only along `du`, the direction in which a garment gets too tight. A value of 0.08 means the cloth is stretched 8% past its resting girth. Each fabric has a `comfortStretch`, the strain at which it starts to feel tight, and a `maxStretch`, where it would not physically go further.
+Strain is how far a garment would have to stretch to go round the moving body: body girth, plus a small allowance for cloth thickness, divided by garment girth, minus one. It comes from `src/body/demand.ts`, not from the cloth solver. Contact forces in a real-time solver are too noisy to decide a purchase, and this number can be checked by hand.
+
+A top's hem is loose at the hip, so it slides up instead of stretching. Only the standing hip girth counts there.
+
+Each fabric has a `comfortStretch`, the strain at which it starts to feel tight, and a `maxStretch`, where it would not physically go further.
 
 ## Rating
 

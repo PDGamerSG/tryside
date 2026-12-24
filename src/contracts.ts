@@ -50,6 +50,8 @@ export interface Garment {
   /** Public path or HTTPS URL of the product photo. */
   imageUrl: string;
   color: string;
+  /** Front view cut out of a shopper's own garment photo, for the 3D cloth. Browser only. */
+  printUrl?: string;
   priceCents?: number;
   currency?: string;
 }

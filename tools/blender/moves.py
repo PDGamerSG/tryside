@@ -89,7 +89,8 @@ def bend(f, n):
 def climb(f, n):
     k = envelope(f, n, 28, 28)
     return dict(
-        l_hip=88 * k, l_knee=96 * k, l_ankle=6 * k, r_hip=-4 * k, r_knee=6 * k, r_ankle=8 * k,
+        # An ordinary stair, about 18 cm, taken with the usual knee lift.
+        l_hip=64 * k, l_knee=80 * k, l_ankle=8 * k, r_hip=-4 * k, r_knee=6 * k, r_ankle=8 * k,
         pelvis_tilt=8 * k, spine=8 * k, l_arm=-18 * k, r_arm=34 * k,
         l_elbow=12 + 20 * k, r_elbow=12 + 34 * k, plant="right",
     )

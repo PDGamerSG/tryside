@@ -1,0 +1,55 @@
+# Devpost submission
+
+**Name:** Tryside
+
+**Tagline:** The crash test for clothes: see if it still fits when you sit, reach, bend, climb and walk.
+
+**Track:** Try-On Commerce
+
+## Inspiration
+
+A pair of jeans can match your tape measure and still be impossible to sit down in. Try-on pictures show how clothes look while you stand still. Size charts say whether the numbers match. Nobody shows what happens when you move, and size or fit is the most common reason clothes get sent back.
+
+Cars get crash tests. We gave one to clothes.
+
+## What it does
+
+Pick a garment, or add a photo of any garment with its size chart. Set your height, chest, waist and hip. A realistic 3D person takes on your measurements, wears every size, and walks, sits, reaches, bends and climbs. Tight areas light up on the cloth.
+
+Then you get a plain answer: "Get size L. M pulls at the hip when you climb stairs. XL would look loose on you." If two sizes are too close, it says "Not sure".
+
+Next, Clothsy AI shows the garment on your own photo. You can add a second piece and see the whole outfit.
+
+Stores add all of this to a product page with one button.
+
+## How we used the Clothsy AI try-on API
+
+- One photo upload is reused for every garment and outfit in the visit.
+- Both pictures are uploaded as soon as the photo is chosen, so the click starts the try-on immediately.
+- Outfits are chained: the finished picture becomes the person photo for the next garment.
+- One idempotency key per click, so nobody is charged twice.
+- Starts are queued to stay within 12 a minute, and a few credits are always kept back.
+- Every result is checked. We measure the garment's colour against the product photo and show the difference, and we time each stage.
+- Bad photos are refused before they cost a credit.
+
+## How we built it
+
+The 3D people are generated in Blender from CC0 MakeHuman assets and reshaped until a virtual tape measure matches yours. A line on the skin at each tape position gets longer as the body bends. We compare that with each size's real circumference and the fabric's stretch. A cloth simulation in web workers draws the drape. Next.js, three.js, the Clothsy SDK, Claude for reading garment photos and size charts, Neo4j for movement statistics, and Sarvam for speech in Indian languages.
+
+## What went wrong
+
+Our first version let the cloth simulation decide the verdict. It rated size L tighter than M. Real-time contact forces were too noisy to base a purchase on, so we moved the verdict to body geometry we could check by hand, and wrote a test that a bigger size can never come out tighter.
+
+## Limits
+
+Ratings are estimates and have not yet been compared with real people in real clothes. That is the next step, along with more garment shapes.
+
+---
+
+# Before submitting
+
+- [ ] Clothsy key in `.env.local`, real try-ons run, real latency and colour results added above
+- [ ] Remove any service from "How we built it" that was not switched on
+- [ ] Deployed link
+- [ ] Demo video, 1 to 3 minutes, public on YouTube
+- [ ] Try-on photo of a consenting adult

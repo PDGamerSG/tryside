@@ -26,7 +26,7 @@ LOOKS = {
     "f": dict(
         macro=dict(gender=0.0, age=0.5, muscle=0.55, weight=0.45, proportions=0.85, height=0.62, cupsize=0.45, firmness=0.6),
         race=dict(asian=0.45, caucasian=0.35, african=0.2),
-        skin="young_asian_female", hair="hair/bob01", brows="eyebrow001", lashes="eyelashes02", shoes="clothes/shoes05",
+        skin="young_asian_female", hair="hair/braid01", brows="eyebrow001", lashes="eyelashes02", shoes="clothes/shoes05",
     ),
     "m": dict(
         macro=dict(gender=1.0, age=0.5, muscle=0.62, weight=0.45, proportions=0.85, height=0.55, cupsize=0.5, firmness=0.5),
@@ -110,6 +110,10 @@ class Human:
         raw = shaped_coords(self.base)
         self.floor = raw[:BODY_VERTS, 2].min()
         self.co = raw - [0, 0, self.floor]
+        # A resting face reads as stern in 3D, so lift the mouth corners a little.
+        for unit, amount in (("mouth-corner-puller", 0.32), ("mouth-elevation", 0.12)):
+            for folder in ("caucasian", "asian"):
+                self.co += target_delta(self.base, f"expression/units/{folder}/{unit}") * amount / 2
 
         self.morphs = {}
         for name, rel in MEASURES.items():

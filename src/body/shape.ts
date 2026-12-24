@@ -22,11 +22,20 @@ export interface BodyShape {
   morphs: Record<string, number>;
   /** Girths the shaped body really has, centimetres. */
   girths: Record<Zone, number>;
-  /** Zones the shopper did not give, filled in from the neutral body. */
+  /** Zones the shopper did not give, filled in from typical proportions. */
   estimated: Zone[];
   /** Largest gap between a requested and an achieved girth, centimetres. */
   errorCm: number;
 }
+
+/**
+ * Typical proportions for zones people rarely measure, as a share of one they do. Rough
+ * population averages, used so an unmeasured arm or thigh suits the rest of the body.
+ */
+const TYPICAL: Record<BodySex, Partial<Record<Zone, [Zone, number]>>> = {
+  f: { upperarm: ["bust", 0.3], thigh: ["hip", 0.585] },
+  m: { upperarm: ["bust", 0.32], thigh: ["hip", 0.585] },
+};
 
 const LIMIT_UP = 2, LIMIT_DOWN = 1.3;
 
@@ -81,7 +90,11 @@ const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x
 export function shapeBody(collider: Collider, body: BodyMeasurements): BodyShape {
   const scale = body.heightCm / collider.heightCm;
   const given = ZONES.filter((z) => body.girths[z] !== undefined);
-  const wanted = (z: Zone) => body.girths[z]! / scale;
+  const typical = Object.fromEntries(Object.entries(TYPICAL[body.sex]).flatMap(([z, [from, share]]) =>
+    body.girths[z as Zone] === undefined && body.girths[from] !== undefined ? [[z, body.girths[from]! * share]] : []));
+  const target: Partial<Record<Zone, number>> = { ...typical, ...body.girths };
+  const aimed = ZONES.filter((z) => target[z] !== undefined);
+  const wanted = (z: Zone) => target[z]! / scale;
 
   // Overall build first, so a larger body is larger all over and not only where it was measured.
   const mean = given.length ? given.reduce((s, z) => s + wanted(z) / collider.tapes[z].girthCm - 1, 0) / given.length : 0;
@@ -105,13 +118,13 @@ export function shapeBody(collider: Collider, body: BodyMeasurements): BodyShape
   // Each tape morph mostly moves its own zone, so a few damped sweeps are enough.
   let now = measure();
   for (let pass = 0; pass < 14; pass++) {
-    for (const z of given) {
+    for (const z of aimed) {
       const gap = wanted(z) - now[z];
       const reach = Math.abs(tapeGirth(morphed(collider, { [`${z}_${gap > 0 ? "up" : "down"}`]: 1 }), collider.tapes[z]) - collider.tapes[z].girthCm) || 1;
       x[z] = clamp(x[z] + (0.85 * gap) / reach, -LIMIT_DOWN, LIMIT_UP);
     }
     now = measure();
-    if (given.every((z) => Math.abs(wanted(z) - now[z]) < 0.1)) break;
+    if (aimed.every((z) => Math.abs(wanted(z) - now[z]) < 0.1)) break;
   }
 
   const girths = Object.fromEntries(ZONES.map((z) => [z, now[z] * scale])) as Record<Zone, number>;
