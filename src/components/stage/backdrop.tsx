@@ -1,7 +1,9 @@
 "use client";
 import { Environment } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
 import clsx from "clsx";
 import { create } from "zustand";
+import { HOME_ANGLE } from "./framing";
 
 /** Studio environments from Poly Haven (CC0). They light the figure and, softly out of focus, stand behind it. */
 export const BACKDROPS = {
@@ -17,6 +19,11 @@ export const useBackdrop = create<{ id: BackdropId; pick: (id: BackdropId) => vo
 /** Put inside the Canvas. Renders nothing for the plain page colour, so the caller keeps its own light rig there. */
 export function Backdrop({ id }: { id: BackdropId }) {
   const b = BACKDROPS[id];
+  // Each picture has one good side, and the far side of a studio is a dark room. So the picture turns
+  // with the camera and the same part always stands behind the figure. The light it gives stays put.
+  useFrame(({ camera, scene }) => {
+    scene.backgroundRotation.set(0, b.turn + Math.atan2(camera.position.x, camera.position.z) - HOME_ANGLE, 0);
+  });
   if (!b.file) return null;
   return (
     <Environment key={id} files={b.file} background environmentIntensity={b.light} backgroundIntensity={b.back} backgroundBlurriness={b.blur}

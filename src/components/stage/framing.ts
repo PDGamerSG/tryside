@@ -10,6 +10,8 @@ const HALF_WIDTH = 0.5;
 const FILL = 0.94;
 
 export const FOV = 26;
+/** Where the camera starts, as an angle round the figure from straight ahead, radians. */
+export const HOME_ANGLE = Math.atan2(0.4, 0.9);
 
 /** Right edge of the longest garment title laid over the panel, with a gap, pixels. */
 const TITLE_EDGE = 285;
