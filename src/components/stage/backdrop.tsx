@@ -5,12 +5,18 @@ import clsx from "clsx";
 import { create } from "zustand";
 import { HOME_ANGLE } from "./framing";
 
-/** Studio environments from Poly Haven (CC0). They light the figure and, softly out of focus, stand behind it. */
+/** The two pictures and settings that tools/backdrops/pack.mts makes from one .hdr, at about a twentieth of its size. */
+const packed = (name: string) => [`/backdrops/${name}.webp`, `/backdrops/${name}-gain.webp`, `/backdrops/${name}.json`];
+
+/**
+ * Studio environments from Poly Haven (CC0). They light the figure and, softly out of focus, stand behind it.
+ * `turn` aims the light and `view` picks the part of the picture behind the figure, both in radians.
+ */
 export const BACKDROPS = {
-  plain: { label: "Plain", file: null, turn: 0, light: 0.62, back: 1, blur: 0 },
-  studio: { label: "Studio", file: "/backdrops/white-studio.hdr", turn: 0, light: 0.55, back: 1.85, blur: 0.25 },
-  softbox: { label: "Softbox", file: "/backdrops/softbox-studio.hdr", turn: 0, light: 0.4, back: 1.1, blur: 0.2 },
-  loft: { label: "Loft", file: "/backdrops/sunny-loft.hdr", turn: 2.5, light: 0.75, back: 1.1, blur: 0.14 },
+  plain: { label: "Plain", files: null, turn: 0, view: 0, light: 0.62, back: 1, blur: 0 },
+  studio: { label: "Studio", files: packed("white-studio"), turn: 0, view: 0, light: 0.55, back: 1.85, blur: 0.25 },
+  softbox: { label: "Softbox", files: packed("softbox-studio"), turn: 0, view: 0, light: 0.4, back: 1.1, blur: 0.2 },
+  loft: { label: "Loft", files: packed("sunny-loft"), turn: 2.5, view: 1.58, light: 0.75, back: 2.4, blur: 0.05 },
 } as const;
 export type BackdropId = keyof typeof BACKDROPS;
 
@@ -22,12 +28,12 @@ export function Backdrop({ id }: { id: BackdropId }) {
   // Each picture has one good side, and the far side of a studio is a dark room. So the picture turns
   // with the camera and the same part always stands behind the figure. The light it gives stays put.
   useFrame(({ camera, scene }) => {
-    scene.backgroundRotation.set(0, b.turn + Math.atan2(camera.position.x, camera.position.z) - HOME_ANGLE, 0);
+    scene.backgroundRotation.set(0, b.view + Math.atan2(camera.position.x, camera.position.z) - HOME_ANGLE, 0);
   });
-  if (!b.file) return null;
+  if (!b.files) return null;
   return (
-    <Environment key={id} files={b.file} background environmentIntensity={b.light} backgroundIntensity={b.back} backgroundBlurriness={b.blur}
-      environmentRotation={[0, b.turn, 0]} backgroundRotation={[0, b.turn, 0]} />
+    <Environment key={id} files={b.files} background environmentIntensity={b.light} backgroundIntensity={b.back} backgroundBlurriness={b.blur}
+      environmentRotation={[0, b.turn, 0]} backgroundRotation={[0, b.view, 0]} />
   );
 }
 
