@@ -1,9 +1,11 @@
+import clsx from "clsx";
 import Link from "next/link";
 import { Mark } from "./mark";
 
-export function Header() {
+/** `full` lines the logo up with the test page, which uses the whole window. */
+export function Header({ full = false }: { full?: boolean }) {
   return (
-    <header className="mx-auto flex h-16 w-full max-w-[88rem] items-center justify-between gap-4 px-5 sm:px-8">
+    <header className={clsx("mx-auto flex h-16 w-full items-center justify-between gap-4 px-5 sm:px-8", !full && "max-w-[88rem]")}>
       <Link href="/" className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight [font-variation-settings:'wdth'_118]">
         <Mark /> Tryside
       </Link>

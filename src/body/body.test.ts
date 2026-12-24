@@ -8,11 +8,16 @@ import { shapeBody, tapeGirth, type Collider } from "./shape";
 
 const file = (p: string) => readFileSync(`${process.cwd()}/public/${p}`);
 const json = <T,>(p: string) => JSON.parse(file(p).toString()) as T;
-const glb = (sex: BodySex) => { const b = file(`models/${sex}.glb`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
+const glb = (name: string) => { const b = file(`models/${name}.glb`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
 
 describe.each<BodySex>(["f", "m"])("body %s", (sex) => {
   const collider = json<Collider>(`models/${sex}.collider.json`);
   const skeleton = readSkeleton(glb(sex));
+
+  it("has the same skeleton and moves in the small file the test loads", () => {
+    // If this fails after a rebuild, run: pnpm tsx tools/lab/rig.mts
+    expect(readSkeleton(glb(`${sex}.rig`))).toEqual(skeleton);
+  });
 
   it("uses the same bone order in the model, collider and garments", () => {
     expect(skeleton.bones).toEqual(collider.bones);

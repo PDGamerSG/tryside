@@ -5,5 +5,5 @@ import { Header } from "@/components/site/chrome";
 export const metadata: Metadata = { title: "Test your own garment" };
 
 export default function NewPage() {
-  return <div className="min-h-svh bg-signal [--bar:4rem]"><Header /><main><NewGarment /></main></div>;
+  return <div className="min-h-svh bg-signal [--bar:4rem]"><Header full /><main><NewGarment /></main></div>;
 }

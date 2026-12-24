@@ -2,14 +2,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { Footer, Header } from "@/components/site/chrome";
 import { HeroStage } from "@/components/site/hero-stage";
+import { PreloadTest } from "@/components/site/preload";
 import { getFabric } from "@/fit/fabrics";
-import { GARMENTS } from "@/lib/catalog";
+import { GARMENTS, getGarment } from "@/lib/catalog";
 
 const price = (cents = 0, currency = "USD") => new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 
 export default function Home() {
   return (
     <>
+      <PreloadTest garment={getGarment("rigid-jean-f")!} />
       <div className="flex min-h-svh flex-col bg-signal">
         <Header />
         <main className="mx-auto grid w-full max-w-[88rem] flex-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
