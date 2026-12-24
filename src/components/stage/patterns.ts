@@ -79,7 +79,8 @@ export function garmentTexture(kind: GarmentKind, color: string, fabricId: strin
     g.fillStyle = shade(color, 0.6);
     g.strokeStyle = line;
     for (let y = 0.1; y < 0.98; y += 0.13) { g.beginPath(); g.arc(0.5 * W, y * W, 6, 0, 7); g.fill(); g.stroke(); }
-    path([[0.56, 0.32], [0.63, 0.32], [0.63, 0.43], [0.595, 0.45], [0.56, 0.43], [0.56, 0.32]], 2);
+    // Close to the buttons: further out the chest turns sideways and a front view smears the line.
+    path([[0.535, 0.32], [0.605, 0.32], [0.605, 0.43], [0.57, 0.45], [0.535, 0.43], [0.535, 0.32]], 2);
   }
   if (kind === "shirt" && !front) path([[0.3, 0.17], [0.7, 0.17]], 2);
   if (kind === "tee") path([[0, 0.965], [1, 0.965]], 2);
