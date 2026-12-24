@@ -8,3 +8,10 @@ describe.each(GARMENTS.filter((g) => g.kind !== "trousers").map((g) => g.id))("%
     for (const look of wear(id, move, ["M"])) expect(look.trapped).toBeLessThan(0.03);
   }, 60_000);
 });
+
+/** Raised arms leave the cloth beside the neck about half its room. It must not stand up in a roll. */
+describe.each(GARMENTS.filter((g) => g.kind === "tee" || g.kind === "shirt").map((g) => g.id))("%s", (id) => {
+  it("lies on raised shoulders without standing up", () => {
+    for (const look of wear(id, "reach", ["M", "XL"])) expect(look.shoulderFoldCm).toBeLessThan(70);
+  }, 60_000);
+});
