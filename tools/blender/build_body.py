@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tryside_body import *  # noqa: E402,F403
+import bmesh  # noqa: E402
 import moves  # noqa: E402
 from mathutils.kdtree import KDTree  # noqa: E402
 
@@ -45,6 +46,61 @@ def material(name, mhmat, rough=0.6, alpha=False, size=1024):
     else:
         print("NO TEXTURE", name, mhmat)
     return m
+
+
+def blur(a, r):
+    """Box blur by cumulative sums, wrapping at the edges."""
+    for axis in (0, 1):
+        k = 2 * r + 1
+        c = np.cumsum(np.concatenate([np.take(a, range(-r - 1, 0), axis), a, np.take(a, range(0, r), axis)], axis), axis)
+        a = (np.take(c, range(k, c.shape[axis]), axis) - np.take(c, range(0, c.shape[axis] - k), axis)) / k
+    return a
+
+
+def new_image(name, rgb):
+    h_, w_ = rgb.shape[:2]
+    img = bpy.data.images.new(name, w_, h_)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(np.concatenate([rgb, np.ones((h_, w_, 1))], 2).astype(np.float32).ravel())
+    img.pack()
+    return img
+
+
+def skin_detail(mat):
+    """Derives relief and shine from the skin photo, which is all the asset pack ships with.
+
+    Fine light-dark changes in the photo are pores, lips and creases. They become a normal map.
+    Reddish, raised areas such as lips and nose are a little shinier than the rest.
+    """
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    tex = next(n for n in nodes if n.type == "TEX_IMAGE")
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    w_, h_ = tex.image.size
+    px = np.empty(w_ * h_ * 4, np.float32)
+    tex.image.pixels.foreach_get(px)
+    px = px.reshape(h_, w_, 4)
+    luma = px[..., :3] @ [0.3, 0.59, 0.11]
+    fine, broad = luma - blur(luma, 3), blur(luma, 2) - blur(luma, 12)
+    rng = np.random.default_rng(7)
+    pores = blur(rng.standard_normal((h_, w_)), 1)
+    pores = -np.clip(pores / pores.std() - 0.9, 0, 2)
+    height = 1.6 * np.clip(fine, -0.06, 0.06) + 0.9 * np.clip(broad, -0.05, 0.05) + 0.006 * pores
+    gy, gx = np.gradient(height)
+    n = np.stack([-gx * 5.5, -gy * 5.5, np.ones_like(gx)], 2)
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    red = np.clip(blur(px[..., 0] - px[..., 1], 4) - 0.2, 0, 0.25) / 0.25
+    rough = np.clip(0.56 - 0.14 * red + 0.03 * pores * -1 + 0.6 * np.clip(-fine, 0, 0.05), 0.34, 0.75)
+    step = 2
+    normal = nodes.new("ShaderNodeTexImage")
+    normal.image = new_image("skin_normal", (n * 0.5 + 0.5))
+    nm = nodes.new("ShaderNodeNormalMap")
+    links.new(normal.outputs["Color"], nm.inputs["Color"])
+    links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    r = nodes.new("ShaderNodeTexImage")
+    r.image = new_image("skin_rough", np.repeat(rough[::step, ::step, None], 3, 2))
+    sep = nodes.new("ShaderNodeSeparateColor")
+    links.new(r.outputs["Color"], sep.inputs["Color"])
+    links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
 
 
 def add_morphs(obj, co, deltas):
@@ -97,6 +153,7 @@ uv = uv.reshape(-1, 2)
 keep = [p for p in src.polygons if all(v < BODY_VERTS for v in p.vertices)]
 body = grid_mesh("body", h.co[:BODY_VERTS], [tuple(p.vertices) for p in keep], np.concatenate([uv[list(p.loop_indices)] for p in keep]))
 body.data.materials.append(material("skin", first(f"{SYS}/skins/{look['skin']}/*.mhmat"), rough=0.52, size=2048))
+skin_detail(body.data.materials[0])
 attach(body, h.weights[:BODY_VERTS])
 add_morphs(body, h.co[:BODY_VERTS], {k: d[:BODY_VERTS] for k, d in h.morphs.items()})
 
@@ -137,6 +194,16 @@ def dress(name, folder, kind, rough, alpha=False, size=1024, mhmat=None):
 
 
 dress("eyes", f"{SYS}/eyes/high-poly", "Eyes", 0.08, True, 512, mhmat=f"{SYS}/eyes/materials/brown.mhmat")
+# The pack's brown iris leans red on screen. Real brown eyes are darker and more yellow.
+eye = next(n for n in bpy.data.materials["eyes"].node_tree.nodes if n.type == "TEX_IMAGE").image
+px = np.empty(eye.size[0] * eye.size[1] * 4, np.float32)
+eye.pixels.foreach_get(px)
+px = px.reshape(-1, 4)
+iris = np.clip((px[:, 0] - px[:, 2]) * 4, 0, 1) * np.clip((0.75 - px[:, 0]) * 4, 0, 1)
+px[:, 0] *= 1 - 0.3 * iris
+px[:, 2] *= 1 - 0.1 * iris
+eye.pixels.foreach_set(px.ravel())
+eye.pack()
 dress("brows", f"{SYS}/eyebrows/{look['brows']}", "Eyebrows", 0.8, True, 512)
 dress("lashes", f"{SYS}/eyelashes/{look['lashes']}", "Eyelashes", 0.8, True, 512)
 dress("hair", f"{SYS}/{look['hair']}", "Hair", 0.55, True, 1024)
@@ -144,6 +211,30 @@ dress("shoes", f"{SYS}/{look['shoes']}", "Clothes", 0.6, False, 512)
 dress("base_bottom", f"{PACKS}/pants01/clothes/toigo_wool_pants", "Clothes", 0.85, False, 1024)
 dress("base_top", f"{PACKS}/shirts01/clothes/toigo_basic_tucked_t-shirt", "Clothes", 0.85, False, 1024)
 bpy.data.objects.remove(h.base, do_unlink=True)
+
+# Socks sit under trouser legs, so pull them closer to the calf than the pack models them.
+sock = bpy.data.objects["shoes"].data
+for v in sock.vertices:
+    pull = 0.012 * min(1, max(0, (v.co.z - 0.09) / 0.03))
+    if pull:
+        shift = v.normal * pull
+        v.co -= shift
+        for key in sock.shape_keys.key_blocks:
+            key.data[v.index].co -= shift
+
+# Feet are fully inside the shoes, so remove them instead of hoping the leather covers them.
+shoe = np.array([v.co for v in bpy.data.objects["shoes"].data.vertices])
+shoe_tree = KDTree(len(shoe))
+for i, c in enumerate(shoe):
+    shoe_tree.insert(c, i)
+shoe_tree.balance()
+cuff = shoe[:, 2].max() - 0.025
+bm = bmesh.new()
+bm.from_mesh(body.data)
+hidden = [f for f in bm.faces if all(v.co.z < cuff and (v.co.z < 0.05 or shoe_tree.find(v.co)[2] < 0.03) for v in f.verts)]
+bmesh.ops.delete(bm, geom=hidden, context="FACES")
+bm.to_mesh(body.data)
+bm.free()
 
 poser = moves.Poser(rig)
 for name, (fn, n) in moves.MOVES.items():

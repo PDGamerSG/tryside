@@ -20,7 +20,7 @@ describe.each(["f", "m"] as const)("girth demand on body %s", (sex) => {
   const template = json<GarmentTemplate>(`garments/tee-${sex}.json`);
   const runs = Object.fromEntries(MOVES.map((m) => {
     const motion = buildMotion(collider, shape, skeleton.clips[m], template);
-    return [m, bodyGirths(collider, shape, motion, morphed(collider, shape.morphs))];
+    return [m, bodyGirths(collider, shape, motion, morphed(collider, shape.morphs), skeleton.clips[m])];
   }));
 
   it("grows at the hip when sitting and hardly at all at the waist when walking", () => {
@@ -28,6 +28,12 @@ describe.each(["f", "m"] as const)("girth demand on body %s", (sex) => {
     expect(peak("sit", "hip")).toBeGreaterThan(0.03);
     expect(peak("sit", "hip")).toBeLessThan(0.15);
     expect(peak("walk", "waist")).toBeLessThan(0.02);
+  });
+
+  it("lets the chest widen a little when reaching, as shoulder blades do, and not by a tenth", () => {
+    const grown = Math.max(...runs.reach.bust) / shape.girths.bust - 1;
+    expect(grown).toBeGreaterThan(0.01);
+    expect(grown).toBeLessThan(0.07);
   });
 
   it("treats a top's loose hem the same in every move", () => {

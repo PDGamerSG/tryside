@@ -26,7 +26,7 @@ sc.cycles.use_denoising = True
 sc.render.resolution_x, sc.render.resolution_y = 1024, 1280
 sc.render.image_settings.file_format = "JPEG"
 sc.render.image_settings.quality = 90
-sc.view_settings.view_transform = "Standard"
+sc.view_settings.view_transform = "Khronos PBR Neutral"
 
 ROUGH = {"silk-satin": 0.46, "cotton-jersey": 0.9, "rigid-denim": 0.85, "stretch-denim": 0.82, "wool-suiting": 0.88}
 

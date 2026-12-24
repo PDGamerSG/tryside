@@ -94,6 +94,8 @@ export interface BodyMotion {
   fps: number;
   frames: number;
   bodyVertexCount: number;
+  /** Per body vertex: 1 upper arm, 2 forearm or hand, 0 anything else. Keeps trunk cloth off the arms. */
+  arms?: Uint8Array;
   bodyPositions: Float32Array;
   bodyNormals: Float32Array;
   /** Garment vertices carried by the skeleton alone, before any cloth physics. */

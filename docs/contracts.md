@@ -12,7 +12,7 @@ A clean single-layer mesh that lies on the neutral body in the bind pose. Each e
 
 ## Body motion
 
-The solver never sees a GLB. It receives a `BodyMotion`: collision vertex positions and normals per frame, already posed and already shaped to the shopper. The garment's starting pose for each frame is also supplied, so pinned vertices have somewhere to go.
+The solver never sees a GLB. It receives a `BodyMotion`: collision vertex positions and normals per frame, already posed and already shaped to the shopper. The garment's starting pose for each frame is also supplied, so pinned vertices have somewhere to go. `arms` marks arm and hand skin, so that cloth on the trunk never catches on it.
 
 ## Strain
 

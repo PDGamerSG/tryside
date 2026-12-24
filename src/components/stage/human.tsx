@@ -1,8 +1,8 @@
 "use client";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, type RefObject } from "react";
-import { AnimationMixer, BufferAttribute, Color, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type SkinnedMesh, Vector3 } from "three";
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { AnimationMixer, BufferAttribute, Color, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, ShaderChunk, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { BodySex, GarmentKind, GarmentTemplate, Move } from "@/contracts";
 import type { BodyShape } from "@/body/shape";
@@ -48,6 +48,26 @@ function cutAbove(mesh: SkinnedMesh, y: number) {
   mesh.geometry.setIndex(keep);
 }
 
+/**
+ * Skin lets light travel under its surface, mostly red light, so shadow edges are soft and warm.
+ * Letting each colour channel wrap a little past the terminator gives that look at no cost.
+ */
+function skinMaterial(from: MeshStandardMaterial) {
+  const m = new MeshPhysicalMaterial({
+    map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, roughness: 1,
+    specularIntensity: 0.5, sheen: 0.18, sheenRoughness: 0.45, sheenColor: new Color("#ffc4ae"),
+  });
+  m.normalScale.set(0.7, 0.7);
+  m.onBeforeCompile = (shader) => {
+    // Only the diffuse part wraps. Shine has to keep the true light angle, or edges burn out to white.
+    const direct = ShaderChunk.lights_physical_pars_fragment.replace("reflectedLight.directDiffuse += irradiance *", `vec3 bleed = vec3(0.34, 0.13, 0.07);
+      vec3 soft = clamp((dot(geometryNormal, directLight.direction) + bleed) / ((1.0 + bleed) * (1.0 + bleed)), 0.0, 1.0) * directLight.color;
+      reflectedLight.directDiffuse += soft *`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <lights_physical_pars_fragment>", direct);
+  };
+  return m;
+}
+
 interface Props { sex: BodySex; kind: GarmentKind; template: GarmentTemplate; shape: BodyShape; move: Move; fps: number; frame: RefObject<number> }
 
 export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
@@ -63,7 +83,7 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
       m.castShadow = m.receiveShadow = true;
       const old = m.material as MeshStandardMaterial;
       if (m.name === "body") {
-        m.material = new MeshPhysicalMaterial({ map: old.map, roughness: 0.56, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new Color("#ffb59a"), specularIntensity: 0.45 });
+        m.material = skinMaterial(old);
       } else {
         const next = old.clone();
         if (m.name === "eyes") Object.assign(next, { transparent: false, alphaTest: 0.5, roughness: 0.12, envMapIntensity: 0.6 });
@@ -74,7 +94,7 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
     return { root, meshes, mixer: new AnimationMixer(root) };
   }, [gltf]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const source = (name: string) => (gltf.scene.getObjectByName(name) as Mesh).geometry;
     const base = kind === "trousers" ? "base_top" : kind === "dress" ? null : "base_bottom";
     const hem = template.hem.reduce((low, v) => Math.min(low, template.positions[v * 3 + 1]), Infinity);
@@ -91,26 +111,33 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
         continue;
       }
       const touching = near(pos, template.positions, 0.022);
-      const dressed = base ? near(pos, source(base).getAttribute("position").array, 0.028) : null;
+      const dressed = base ? near(pos, source(base).getAttribute("position").array, 0.034) : null;
       // Skin under both layers has to clear the base layer, which has itself moved in.
-      sink(m, (v) => (dressed?.[v] ? (under[v] ? 0.03 : 0.01) : touching[v] ? 0.011 : 0));
+      sink(m, (v) => (dressed?.[v] ? (under[v] ? 0.03 : 0.022) : touching[v] ? 0.011 : 0));
     }
   }, [meshes, kind, template, gltf]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     for (const m of meshes) {
       if (!m.morphTargetDictionary || !m.morphTargetInfluences) continue;
       for (const [name, i] of Object.entries(m.morphTargetDictionary)) m.morphTargetInfluences[i] = shape.morphs[name] ?? 0;
     }
   }, [meshes, shape]);
 
-  useEffect(() => {
-    mixer.stopAllAction();
-    const clip = gltf.animations.find((a) => a.name === move);
-    if (clip) mixer.clipAction(clip).play();
-  }, [mixer, gltf, move]);
-
-  useFrame(() => mixer.setTime(Math.min(frame.current / fps, mixerEnd(gltf.animations, move))));
+  // Switching the clip inside the frame loop keeps the body and the cloth on the same move in every
+  // drawn frame. An effect would run a step later and could show one without the other.
+  const active = useRef<Move | null>(null);
+  useFrame(() => {
+    if (active.current !== move) {
+      const clip = gltf.animations.find((a) => a.name === move);
+      if (!clip) return;
+      mixer.stopAllAction();
+      mixer.clipAction(clip).reset().play();
+      active.current = move;
+    }
+    mixer.setTime(Math.min(frame.current / fps, mixerEnd(gltf.animations, move)));
+  });
+  useEffect(() => { active.current = null; }, [mixer, gltf]);
   const scale = useMemo(() => new Vector3().setScalar(shape.scale), [shape]);
   return <primitive object={root} scale={scale} />;
 }
