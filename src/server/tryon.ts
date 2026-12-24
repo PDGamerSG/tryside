@@ -158,6 +158,8 @@ function begin(garment: Garment, person: Buffer, requestId: string, ip: string, 
       delivered: false,
     };
     records().set(id, record);
+    // The shopper may never come back for the result, and their photo must not outlive the promise on the privacy page.
+    setTimeout(() => { record.person = null; }, PHOTO_LIFE_MS).unref();
     return record;
   })();
   clicks().set(key, started);

@@ -12,6 +12,7 @@ export interface Ask<T> {
   system: string;
   content: ContentBlock[];
   effort: "low" | "medium" | "high";
+  /** For the whole answer, repeats included, so a route can answer before its host cuts it off at 60 seconds. */
   timeoutMs?: number;
 }
 
@@ -22,6 +23,7 @@ export const askClaude: AskClaude = async (ask) => {
   const e = env();
   if (!features(e).claude) throw new ApiError(503, "CLAUDE_OFF", "Photo reading is switched off on this site.");
   const client = singleton("claude", () => new Anthropic({ apiKey: e.ANTHROPIC_API_KEY, maxRetries: 1 }));
+  const timeout = ask.timeoutMs ?? 45_000, signal = AbortSignal.timeout(timeout);
   // A schema miss comes back as an ordinary response, and asking again can succeed.
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -35,7 +37,7 @@ export const askClaude: AskClaude = async (ask) => {
           betas: ["server-side-fallback-2026-07-01"],
           fallbacks: "default",
         },
-        { timeout: ask.timeoutMs ?? 45_000 },
+        { timeout, signal },
       );
       if (reply.stop_reason === "end_turn" && reply.parsed_output) return ask.schema.parse(reply.parsed_output);
       if (reply.stop_reason === "refusal") break;

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BodySex, Garment, GarmentKind, GarmentSize, Zone } from "@/contracts";
 import { FABRICS } from "@/fit/fabrics";
 import { cutOut, type Cutout } from "@/lib/cutout";
+import { call } from "@/lib/call";
 import { addOwn } from "@/lib/own";
 import { CHART_ZONES, typicalChart } from "@/lib/typical";
 import { Lab } from "./lab";
@@ -54,9 +55,7 @@ export function NewGarment() {
     form.set("photo", cut.photo, "garment.jpg");
     if (chart.trim()) form.set("chartText", chart);
     try {
-      const r = await fetch("/api/garment/read", { method: "POST", body: form });
-      const body = (await r.json()) as Read & { error?: string };
-      if (!r.ok) throw new Error(body.error);
+      const body = await call<Read>("/api/garment/read", { method: "POST", body: form });
       setKind(body.garment.kind);
       setFabric(body.garment.fabricId);
       setTitle(body.garment.title);

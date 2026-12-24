@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { FitReport } from "@/contracts";
 import { useLab } from "@/lab/store";
+import { call } from "@/lib/call";
 
 const LANGUAGES = { "en-IN": "English", "hi-IN": "हिन्दी", "bn-IN": "বাংলা", "ta-IN": "தமிழ்", "te-IN": "తెలుగు", "mr-IN": "मराठी", "gu-IN": "ગુજરાતી", "kn-IN": "ಕನ್ನಡ", "ml-IN": "മലയാളം", "pa-IN": "ਪੰਜਾਬੀ", "od-IN": "ଓଡ଼ିଆ" } as const;
 
-interface Reply { question: string; answer: string; audio: { mime: string; base64: string } | null; error?: string }
+interface Reply { question: string; answer: string; audio: { mime: string; base64: string } | null }
 
 /** Answers questions about this report, by voice or typing. Replies only use facts from the report. */
 export function Ask() {
@@ -35,9 +36,7 @@ export function Ask() {
     form.set("language", language);
     form.set("speak", String(voice));
     try {
-      const r = await fetch("/api/voice", { method: "POST", body: form });
-      const body = (await r.json()) as Reply;
-      if (!r.ok) throw new Error(body.error);
+      const body = await call<Reply>("/api/voice", { method: "POST", body: form });
       setReply({ of: report, reply: body });
       setText("");
       if (body.audio) void new Audio(`data:${body.audio.mime};base64,${body.audio.base64}`).play().catch(() => {});

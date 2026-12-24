@@ -14,8 +14,8 @@ const reply = (text: string, stop_reason = "end_turn") =>
     usage: { input_tokens: 1, output_tokens: 1 },
   });
 const http = vi.fn<(url: unknown, init?: RequestInit) => Promise<Response>>();
-const ask = () =>
-  askClaude({ schema: z.object({ n: z.number() }), system: "Count.", content: [{ type: "text", text: "x" }], effort: "low" });
+const ask = (timeoutMs?: number) =>
+  askClaude({ timeoutMs, schema: z.object({ n: z.number() }), system: "Count.", content: [{ type: "text", text: "x" }], effort: "low" });
 
 beforeEach(() => {
   resetSingletons();
@@ -54,6 +54,13 @@ describe("askClaude", () => {
     http.mockResolvedValue(Response.json({ type: "error", error: { type: "invalid_request_error", message: "no" } }, { status: 400 }));
     await expect(ask()).rejects.toMatchObject({ code: "CLAUDE_FAILED" });
     expect(http).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps repeats inside one time limit", async () => {
+    http.mockImplementation((_, init) => new Promise((_ok, no) => init?.signal?.addEventListener("abort", () => no(new DOMException("Aborted", "AbortError")))));
+    const from = performance.now();
+    await expect(ask(300)).rejects.toMatchObject({ code: "CLAUDE_FAILED" });
+    expect(performance.now() - from).toBeLessThan(1500);
   });
 
   it("is off without a key", async () => {

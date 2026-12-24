@@ -31,7 +31,7 @@ async function sarvam(path: string, init: RequestInit, http: typeof fetch): Prom
     response = await http(`${API}${path}`, {
       ...init,
       headers: { ...(init.headers as Record<string, string>), "api-subscription-key": key },
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(18_000),
     });
   } catch {
     throw new ApiError(502, "VOICE_FAILED", "Voice isn't answering right now. Please type instead.");
@@ -172,7 +172,8 @@ export async function stylist(
           { type: "text", text: `Answer in ${LANGUAGES[language]}, in its own script.` },
         ],
         effort: "low",
-        timeoutMs: 20_000,
+        // Listening and speaking take up to 18 seconds each, and the route has 60 in all.
+        timeoutMs: 15_000,
       });
       const used = facts.filter((f) => reply.factIds.includes(f.id));
       if (isGrounded(reply, used, facts, report)) {
