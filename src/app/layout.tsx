@@ -9,7 +9,7 @@ const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: 
 const origin = publicOrigin();
 
 export const metadata: Metadata = {
-  // Shared links need a full address for their picture. Off Vercel, set TRYSIDE_PUBLIC_URL before building.
+  // Shared links need a full address for their picture. Render and Vercel give it; elsewhere set TRYSIDE_PUBLIC_URL before building.
   metadataBase: origin ? new URL(origin) : undefined,
   title: { default: "Tryside: the crash test for clothes", template: "%s | Tryside" },
   description: "See whether a garment still fits when you sit, reach, bend, climb and walk. Every size, on a body with your measurements.",

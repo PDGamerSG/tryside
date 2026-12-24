@@ -1,0 +1,33 @@
+# Render Blueprint: in the Render dashboard choose New, then Blueprint, and pick this repository.
+services:
+  - type: web
+    runtime: node
+    name: tryside
+    # Free servers sleep after 15 minutes without visitors. "0.5c-512mb" stays awake.
+    plan: free
+    # Clothsy's API runs next to this region, and every try-on makes several calls there.
+    region: virginia
+    branch: main
+    autoDeployTrigger: checksPass
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /stores
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # One picture thread keeps ten phone photos at once under 300 MB of the 512.
+      - key: VIPS_CONCURRENCY
+        value: "1"
+      # Render asks for these once. Leave one empty to keep its feature off.
+      - key: CLOTHSY_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: NEO4J_URI
+        sync: false
+      - key: NEO4J_PASSWORD
+        sync: false
+      - key: TRYSIDE_API_KEYS
+        sync: false

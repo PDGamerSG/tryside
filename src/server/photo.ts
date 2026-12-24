@@ -6,6 +6,18 @@ export const MAX_JPEG_BYTES = 4 * 1024 * 1024;
 /** Phone photos are 5 to 12 MB. */
 export const MAX_INPUT_BYTES = 15 * 1024 * 1024;
 
+// Every picture is different, so a cache of decoded ones only holds memory.
+sharp.cache(false);
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/** One at a time: an opened phone photo takes tens of megabytes, and a small server has 512. */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const mine = queue.then(work);
+  queue = mine.catch(() => {});
+  return mine;
+}
+
 export interface PreparedPhoto {
   jpeg: Buffer;
   width: number;
@@ -20,6 +32,10 @@ export async function toCleanJpeg(input: Buffer): Promise<PreparedPhoto> {
   if (input.byteLength > MAX_INPUT_BYTES) {
     throw new ApiError(413, "IMAGE_TOO_LARGE", "That photo is over 15 MB. Please choose a smaller one.");
   }
+  return inTurn(() => clean(input));
+}
+
+async function clean(input: Buffer): Promise<PreparedPhoto> {
   try {
     const upright = await sharp(input, { limitInputPixels: 60_000_000 })
       .autoOrient()

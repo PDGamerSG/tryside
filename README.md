@@ -48,7 +48,9 @@ pnpm lint
 
 ## Put it online
 
-Any host that runs Next.js works. On Vercel, import the repository, add the keys you have as environment variables and deploy. Keep the default region (Washington, D.C.): Clothsy's API runs next to it, and every try-on makes several calls there.
+Any host that runs Next.js works. On Render, choose New, then Blueprint, and pick this repository: [render.yaml](render.yaml) holds the settings and asks for the keys. Leave a key empty to keep its feature off. The region is Virginia because Clothsy's API runs next to it, and every try-on makes several calls there.
+
+A free Render server sleeps after 15 minutes without visitors and takes about a minute to wake. A paid one stays awake.
 
 Photos are held only in server memory. If a restart or a second server loses one, the browser sends it again under the same request id, so the shopper sees nothing and pays once.
 
