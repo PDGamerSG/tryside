@@ -50,7 +50,7 @@ pnpm lint
 
 Any host that runs Next.js works. On Render, choose New, then Blueprint, and pick this repository: [render.yaml](render.yaml) holds the settings and asks for the keys. Leave a key empty to keep its feature off. The region is Virginia because Clothsy's API runs next to it, and every try-on makes several calls there.
 
-A free Render server sleeps after 15 minutes without visitors and takes about a minute to wake. A paid one stays awake.
+The plan in that file costs $7 a month and stays awake. Set `plan: free` to pay nothing: the server then sleeps after 15 minutes without visitors and takes about a minute to wake.
 
 Photos are held only in server memory. If a restart or a second server loses one, the browser sends it again under the same request id, so the shopper sees nothing and pays once.
 
