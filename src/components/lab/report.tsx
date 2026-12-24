@@ -19,6 +19,13 @@ export function Report() {
     return rateSize(garment, s, body, fabric, [r.summary]).moves[0];
   };
   const now = here ? rating(size, move) : null;
+  const show = (label: string, m: (typeof MOVES)[number]) => {
+    select(label, m);
+    // On small screens the person is above the table, out of sight.
+    if (window.matchMedia("(min-width: 1024px)").matches) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("stage")?.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+  };
 
   return (
     <section aria-labelledby="report-h">
@@ -49,7 +56,7 @@ export function Report() {
                   const v = rating(s.label, m), on = s.label === size && m === move;
                   return (
                     <td key={m} className="p-0">
-                      <button onClick={() => select(s.label, m)} aria-pressed={on} aria-label={`Size ${s.label}, ${MOVE_LABEL[m]}: ${v ? VERDICT_WORD[v.verdict] : "testing"}`}
+                      <button onClick={() => show(s.label, m)} aria-pressed={on} aria-label={`Size ${s.label}, ${MOVE_LABEL[m]}: ${v ? VERDICT_WORD[v.verdict] : "testing"}`}
                         className={clsx("h-11 w-full min-w-13 rounded-lg font-bold text-white transition-transform active:scale-95", v ? VERDICT_BG[v.verdict] : "animate-pulse bg-chalk", on && "ring-3 ring-ink ring-offset-2")}>
                         {v ? VERDICT_WORD[v.verdict] : ""}
                       </button>

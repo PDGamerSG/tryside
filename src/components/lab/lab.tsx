@@ -17,7 +17,7 @@ export function Lab({ garment, note }: { garment: Garment; note?: string }) {
   const ready = Boolean(results[key(size, move)]);
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_28rem] 2xl:grid-cols-[minmax(0,1fr)_31rem]">
-      <div className="relative flex h-[82svh] flex-col lg:sticky lg:top-0 lg:h-[calc(100svh-var(--bar,0px))] lg:max-h-[72rem]">
+      <div id="stage" className="relative flex h-[82svh] flex-col lg:sticky lg:top-0 lg:h-[calc(100svh-var(--bar,0px))] lg:max-h-[72rem]">
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div className="pointer-events-none px-5 pb-3 pt-3 sm:px-8 lg:absolute lg:left-0 lg:top-0 lg:z-1">
             <h1 className="text-2xl sm:text-3xl lg:max-w-[13ch]">{garment.title}</h1>
