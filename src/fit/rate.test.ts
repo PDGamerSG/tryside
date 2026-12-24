@@ -53,6 +53,22 @@ describe("buildReport", () => {
     expect(report.reasons).toContain("S pulls at the hip when you sit.");
   });
 
+  it("says so when two sizes are too close for the ease rule to separate", () => {
+    // Rigid denim is comfortable to 2.5%, so about 1.8% while sitting puts a size right beside the limit.
+    const beside = (peak: number) => buildReport(jean, body, denim, runs({ S: 0.05, M: peak, L: 0, XL: 0 }, 0));
+    for (const peak of [0.016, 0.0185, 0.021]) {
+      const report = beside(peak);
+      expect(report.sizes[1].score).toBeGreaterThan(86);
+      expect(report.sizes[1].score).toBeLessThan(94);
+      expect(["M", "L"]).toContain(report.recommended);
+      expect(report.confidence).not.toBe("high");
+      expect(report.reasons.join(" ")).toContain("It is close between M and L. M sits nearer the body, and L gives more room.");
+    }
+    const clear = beside(0.004);
+    expect(clear).toMatchObject({ recommended: "M", confidence: "high" });
+    expect(clear.reasons.join(" ")).not.toContain("It is close");
+  });
+
   it("does not send someone into the smallest size a stretchy cloth can survive", () => {
     const report = buildReport(jean, body, denim, runs({ S: 0.024, M: 0.004, L: 0, XL: 0 }, 0.024));
     expect(report.recommended).toBe("M");
