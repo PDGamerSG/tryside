@@ -1,5 +1,5 @@
 import type { BodyMotion, GarmentTemplate, Move, Zone } from "@/contracts";
-import { armSwing, swingArms } from "@/body/arms";
+import { armPose, carryArms } from "@/body/arms";
 import { readSkeleton, type Skeleton } from "@/body/glb";
 import { buildMotion } from "@/body/motion";
 import { bodyGirths, vertexStrain, zoneStrains } from "@/body/demand";
@@ -108,7 +108,7 @@ export function runJob(job: LabJob, assets: Assets, memo: Memo = new Map()): Lab
   let known = memo.get(key);
   if (!known) {
     const shape = shapeBody(assets.collider, job.body);
-    const { clip, turns } = swingArms(assets.skeleton, assets.skeleton.clips[job.move], armSwing(assets.collider, shape, assets.skeleton));
+    const { clip, turns } = carryArms(assets.skeleton, assets.skeleton.clips[job.move], armPose(assets.collider, shape, assets.skeleton));
     const motion = buildMotion(assets.collider, shape, clip, assets.template);
     known = { shape, turns, motion, girths: bodyGirths(assets.collider, shape, motion, morphed(assets.collider, shape.morphs), clip) };
     if (memo.size > 5) memo.delete(memo.keys().next().value!);
