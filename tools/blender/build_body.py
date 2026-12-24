@@ -207,19 +207,30 @@ def crop_of(a, tris):
 
 
 skin, face = avatars[cast["skin"][0]], avatars[cast["head"]]
+weights, morphs = bones[face.name]
+weights = weights.copy()
+only_head = np.zeros(len(h.bones))
+only_head[h.bones.index("mixamorig:Head")] = 1
+middle = {i: places[face.name][face.tris[face.island == i]].mean((0, 1)) for i in face.boxes}
+loose = [i for i, (kind, lo, hi) in face.boxes.items() if kind == "opacity" or (kind == "head" and (hi - lo).max() < 0.4)]
+weights[np.unique(face.tris[np.isin(face.island, loose)])] = only_head
 if sex == "f":
     # A ponytail hangs from the head but rests on the back, so its end follows the spine when she bends.
-    at = places[face.name]
-    tie = fit.eye_to + [0, 0.17, -0.09]
-    t = np.where((at[:, 1] > fit.eye_to[1] + 0.13) & (np.abs(at[:, 0]) < 0.09), smooth((tie[2] - at[:, 2]) / 0.16), 0)[:, None]
-    tail = np.isin(np.arange(len(at)), face.tris[(face.kind == "opacity") | face.patch("head", (0.4, 0.0, 1.0, 0.36))])[:, None]
+    # Core and strands share one rule by height, or they would split apart.
+    tail_tris = np.isin(face.island, [i for i in loose if middle[i][1] > fit.eye_to[1] + 0.1 and middle[i][2] < fit.eye_to[2] - 0.05])
+    tail = np.unique(face.tris[tail_tris])
+    t = smooth((fit.eye_to[2] - 0.09 - places[face.name][tail, 2]) / 0.16)[:, None]
     back = np.zeros(len(h.bones))
     back[h.bones.index("mixamorig:Neck")], back[h.bones.index("mixamorig:Spine2")] = 0.4, 0.6
-    weights, morphs = bones[face.name]
-    bones[face.name] = (np.where(tail, weights * (1 - t) + back * t, weights), morphs)
+    weights[tail] = only_head * (1 - t) + back * t
+    print("TAIL", len(tail), "v")
+bones[face.name] = (weights, morphs)
 eye_box = (0.2, 0.0, 0.33, 0.14)
 eyes = face.patch("head", eye_box)
 head = (face.kind == "head") & ~eyes
+# The core of the ponytail is painted on the face sheet, but it is hair: the page must not treat it as skin under cloth.
+core = head & tail_tris if sex == "f" else np.zeros(len(head), bool)
+head &= ~core
 body = skin.patch("body", *cast["skin"][1])
 
 own = places[skin.name]
@@ -247,6 +258,12 @@ for name, (source, *boxes) in cast["parts"].items():
             hit, away, _, _ = fit.tree.find_nearest(Vector(co[i]))
             snug = np.array(hit) + np.array(away) * 0.009
             co[i] = co[i] * (1 - t[i]) + snug * t[i]
+    if name == "base_top":
+        # Tucked in: below the waistband line the shirt lies flat on the body, with no folds left to stick out.
+        t = smooth((1.185 - co[:, 2]) / 0.06) * (np.abs(co[:, 0]) < 0.24)
+        for i in np.nonzero(t > 0)[0]:
+            hit, away, _, _ = fit.tree.find_nearest(Vector(co[i]))
+            co[i] = co[i] * (1 - t[i]) + (np.array(hit) + np.array(away) * 0.011) * t[i]
     parts[name] = (source, tris, co)
 
 smile = {k: d * fit.size for k, d in face.keys.items()}
@@ -343,12 +360,19 @@ piece("body", skin.name, body, material("body", *look_of(skin, "body", fix=under
       flat=(own[:, 2] > fit.dst["Neck"][2] - 0.1) & (np.abs(own[:, 0]) < 0.16))
 # Skin meshes end under the collar, and the woman's source has none under its swimsuit straps. The measuring
 # body's own chest and neck, a few millimetres down, make sure nothing ever shows through between them.
-top = fit.dst["Neck"][2] + 0.03
+top = fit.dst["Neck"][2] + (0.03 if body_tint is None else 0.0)
 quads = np.array([f for f in h.faces if len(f) == 4 and all(v < BODY_VERTS and 1.24 < h.co[v, 2] < top and abs(h.co[v, 0]) < 0.17 for v in f)])
 tris = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
 n = normals(h.co, tris)
 used, small = np.unique(tris, return_inverse=True)
 at = h.co[used] - n[used] * 0.01
+# The visible neck is slimmer than the measured one, so go down from whichever lies deeper.
+seen = np.concatenate([own[skin.tris[body]], places[face.name][face.tris[head]]]).reshape(-1, 3)
+seen = BVHTree.FromPolygons(seen.tolist(), np.arange(len(seen)).reshape(-1, 3).tolist())
+for i in range(len(at)):
+    hit, away, _, _ = seen.find_nearest(Vector(at[i]), 0.06)
+    if hit is not None:
+        at[i] -= np.array(away) * max(0, (Vector(at[i]) - hit).dot(away) + 0.008)
 if body_tint is None:
     sheet, (x0, y0, x1, y1) = face.image("head", "color")[..., :3], (0.38, 0.3, 0.62, 0.36)
 else:
@@ -360,7 +384,6 @@ me.from_pydata(at.tolist(), [], small.reshape(-1, 3).tolist())
 me.uv_layers.new(name="UVMap")
 me.shade_smooth()
 me.normals_split_custom_set_from_vertices(n[used].tolist())
-# It moves exactly like the skin above it, or the two would cross when the trunk bends.
 near = KDTree(len(own))
 for i in np.unique(skin.tris[body]):
     near.insert(own[i], int(i))
@@ -375,7 +398,7 @@ for k in ("top", "bottom"):
 me.materials.append(material("plug", np.tile(plain, (4, 4, 1)), None, 0.6))
 o = bpy.data.objects.new("plug", me)
 bpy.context.scene.collection.objects.link(o)
-attach(o, bones[skin.name][0][above])
+attach(o, h.weights[used])
 add_morphs(o, at, {k: np.where(np.abs(d[used]) < 5e-5, 0, d[used]) for k, d in h.morphs.items()})
 print("PLUG", len(used), "v")
 
@@ -407,13 +430,24 @@ if (face.kind == "opacity").any():
         at[i] += np.array(n) * max(0, 0.003 - rise)
         t = float(smooth(1 - (dist - 0.01) / 0.04))
         own_normal[i] = own_normal[i] * (1 - t) + np.array(n) * t
+    crop = crop_of(face, core)
+    piece("hair_core", face.name, core, material("hair_core", *look_of(face, "head", crop, 512)), crop)
     piece("hair", face.name, hair, hair_mat, co=at, normal=own_normal, fine=False)
     crop = crop_of(face, lashes)
     piece("lashes", face.name, lashes, material("lashes", *look_of(face, "opacity", crop, 512, alpha=True)), crop, extra={"blink": smile["AU_45_Blink"]}, fine=False)
 
 for name, (source, tris, co) in parts.items():
     crop = crop_of(avatars[source], tris)
-    piece(name, source, tris, material(name, *look_of(avatars[source], "body", crop, 1024, fix=even_tank if (sex, name) == ("f", "base_top") else None, shine=(0.8, 1.0) if name == "shoes" else (0.92, 0.7))), crop, co=co, fine=name != "shoes",
+    shade = None
+    if name == "base_top":
+        # Where it is tucked, take the body's own direction, so pulling it inward cannot fold it out.
+        _, first, weld = np.unique(co.round(5), axis=0, return_index=True, return_inverse=True)
+        shade = normals(co[first], weld.ravel()[avatars[source].tris[tris]])[weld.ravel()]
+        t = smooth((1.185 - co[:, 2]) / 0.06) * (np.abs(co[:, 0]) < 0.24)
+        for i in np.nonzero(t > 0)[0]:
+            shade[i] = shade[i] * (1 - t[i]) + np.array(fit.tree.find_nearest(Vector(co[i]))[1]) * t[i]
+        shade /= np.maximum(np.linalg.norm(shade, axis=1, keepdims=True), 1e-9)
+    piece(name, source, tris, material(name, *look_of(avatars[source], "body", crop, 1024, fix=even_tank if (sex, name) == ("f", "base_top") else None, shine=(0.8, 1.0) if name == "shoes" else (0.92, 0.7))), crop, co=co, normal=shade, fine=name != "shoes",
           flat=co[:, 2] > fit.dst["Neck"][2] - 0.07)
 bpy.data.objects.remove(h.base, do_unlink=True)
 

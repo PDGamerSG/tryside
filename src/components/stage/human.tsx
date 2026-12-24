@@ -132,7 +132,7 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
       } else {
         const next = old.clone();
         if (m.name === "eyes") Object.assign(next, { roughness: 0.04, envMapIntensity: 1.3 });
-        else if (/hair|brows|lashes/.test(m.name)) Object.assign(next, { transparent: false, alphaTest: m.name === "hair" ? 0.35 : 0.3, alphaToCoverage: true, side: 2, roughness: 0.48 });
+        else if (/hair|brows|lashes/.test(m.name)) Object.assign(next, { transparent: false, alphaTest: m.name === "hair" ? 0.35 : 0.3, alphaToCoverage: true, side: 2, roughness: m.name === "hair_core" ? 0.7 : 0.55 });
         m.material = next;
       }
     });
@@ -156,7 +156,7 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
         sink(m, (v) => (under[v] ? 0.018 : 0));
         // Reaching up can lift a hem by several centimetres, so leave that much below it.
         if (base === "base_bottom") cut(m, (y) => y < hem + 0.19);
-        else cut(m, (y) => y > waist - 0.03);
+        else cut(m, (y) => y > waist - 0.05);
         continue;
       }
       const touching = near(pos, template.positions, 0.022);

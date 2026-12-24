@@ -229,11 +229,11 @@ class Fit:
         across = lambda j: j[side + "HandPinky1"] - j[side + "HandIndex1"]
         return across(self.src), across(self.dst), np.linalg.norm(across(self.dst)) / np.linalg.norm(across(self.src))
 
-    def limits(self, co):
+    def limits(self, co, head=True):
         """1 where skin must lie on the measuring body, 0 on head, hands and feet, which keep their own shape."""
         d = self.dst
         m = smooth((d["Neck"][2] + 0.045 - co[:, 2]) / 0.05)
-        m = np.where(np.abs(co[:, 0]) > 0.2, 1, m)
+        m = np.where((np.abs(co[:, 0]) > 0.2) | (not head), 1, m)
         for side in ("Left", "Right"):
             e, w = d[side + "ForeArm"], d[side + "Hand"]
             axis = (w - e) / np.linalg.norm(w - e)
@@ -320,8 +320,7 @@ class Fit:
         w = np.empty((len(co), 4))
         _, first, weld = np.unique(co.round(5), axis=0, return_index=True, return_inverse=True)
         weld = weld.ravel()
-        tris = weld[a.tris]
-        facing = normals(co[first], tris)[weld]
+        facing = normals(co[first], weld[a.tris])[weld]
         for i, c in enumerate(co):
             near = self.points.find_n(c, 16)
             # In the armpit the arm and the ribs almost touch. Only copy from skin that faces the same way.
@@ -332,18 +331,10 @@ class Fit:
         own = np.zeros((len(co), len(self.h.bones)))
         for i, name in enumerate(a.names):
             own[:, self.h.bones.index(P + name)] += a.weights[:, i]
-        m = self.limits(co)[:, None]
+        # Skin, clothes and hidden layers all read the measuring body here, exactly as the simulated cloth
+        # does, so none of them can drift through another. Only hands and feet keep their own weights.
+        m = self.limits(co, head=False)[:, None]
         weights = (self.h.weights[idx] * w[..., None]).sum(1) * m + own * (1 - m)
-        # Neighbours that copied from different places would tear apart when a limb moves.
-        weights, m = weights[first], m[first]
-        e = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
-        e = np.unique(np.concatenate([e, e[:, ::-1]]), axis=0)
-        count = np.maximum(np.bincount(e[:, 0], minlength=len(first)), 1)[:, None]
-        for _ in range(4):
-            around = np.zeros_like(weights)
-            np.add.at(around, e[:, 0], weights[e[:, 1]])
-            weights += (around / count - weights) * 0.5 * m
-        weights = weights[weld]
         return weights, {k: (d[idx] * w[..., None]).sum(1) for k, d in self.h.morphs.items()}
 
 
