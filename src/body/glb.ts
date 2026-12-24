@@ -23,6 +23,8 @@ export interface Clip {
   frames: number;
   /** Skinning matrices, frames * bones * 16, column-major. */
   matrices: Float32Array;
+  /** Where each joint is, frames * bones * 3, metres on the neutral body. */
+  joints: Float32Array;
 }
 
 export interface Skeleton {
@@ -98,7 +100,7 @@ export function readSkeleton(glb: ArrayBuffer): Skeleton {
       tracks.set(ch.target.node, t);
     }
     const bones = skin.joints.length;
-    const matrices = new Float32Array(frames * bones * 16);
+    const matrices = new Float32Array(frames * bones * 16), joints = new Float32Array(frames * bones * 3);
     const world = new Float32Array(gltf.nodes.length * 16);
     const local = new Float32Array(16);
     for (let f = 0; f < frames; f++) {
@@ -114,9 +116,12 @@ export function readSkeleton(glb: ArrayBuffer): Skeleton {
         if (parent[i] < 0) world.set(local, i * 16);
         else multiply(world, i * 16, world, parent[i] * 16, local, 0);
       }
-      skin.joints.forEach((j, b) => multiply(matrices, (f * bones + b) * 16, world, j * 16, inverse, b * 16));
+      skin.joints.forEach((j, b) => {
+        multiply(matrices, (f * bones + b) * 16, world, j * 16, inverse, b * 16);
+        joints.set(world.subarray(j * 16 + 12, j * 16 + 15), (f * bones + b) * 3);
+      });
     }
-    clips[anim.name] = { name: anim.name, fps, frames, matrices };
+    clips[anim.name] = { name: anim.name, fps, frames, matrices, joints };
   }
   return { bones: skin.joints.map((j) => gltf.nodes[j].name ?? ""), clips };
 }

@@ -24,7 +24,7 @@ Online apparel is returned far more often than in-store apparel, and size or fit
 |---|---|---|
 | `tools/blender` | Generates the rigged human, body-shape targets, moves and garment templates as GLB | Blender, MPFB |
 | `src/sim` | Cloth drape and hem ride-up. Pure TypeScript, no DOM, runs in a worker and in Node | nothing |
-| `src/body` | Shapes the body to tape measurements, plays the moves, measures how girth changes | the generated models |
+| `src/body` | Shapes the body to tape measurements, plays the moves with the hands clear of that body's hips, measures how girth changes | the generated models |
 | `src/fit` | Turns strain into ratings, a size recommendation and a confidence level | `src/body` girths, `src/sim` ride-up |
 | `src/server/clothsy` | Upload, create, poll, idempotency, credit guard | Clothsy API |
 | `src/server/garment` | Reads garment type, fabric and size chart from a photo | Claude API |

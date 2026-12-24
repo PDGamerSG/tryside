@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MOVES, type BodySex, type GarmentTemplate } from "@/contracts";
+import { armSwing, swingArms } from "./arms";
 import { readSkeleton } from "./glb";
 import { buildMotion } from "./motion";
 import { shapeBody, tapeGirth, type Collider } from "./shape";
@@ -56,6 +57,28 @@ describe.each<BodySex>(["f", "m"])("body %s", (sex) => {
       }
     }
   });
+
+  // Bodies share one set of moves, so wide hips would otherwise swallow the hands.
+  it.each(sex === "f"
+    ? [[150, 80, 62, 86], [165, 92, 74, 100], [165, 112, 96, 120], [185, 115, 100, 122]]
+    : [[160, 116, 108, 112], [176, 100, 86, 100], [176, 118, 108, 116], [190, 92, 74, 90]])("walks with its hands outside its hips at %i cm and %i / %i / %i", (heightCm, bust, waist, hip) => {
+    const shape = shapeBody(collider, { sex, heightCm, girths: { bust, waist, hip } });
+    const { clip } = swingArms(skeleton, skeleton.clips.walk, armSwing(collider, shape, skeleton));
+    const mo = buildMotion(collider, shape, clip, json<GarmentTemplate>(`garments/trousers-${sex}.json`));
+    const n = mo.bodyVertexCount, all = Array.from({ length: n }, (_, v) => v);
+    const hands = all.filter((v) => mo.arms![v] === 2), trunk = all.filter((v) => !mo.arms![v]);
+    let least = Infinity;
+    for (let f = 0; f < mo.frames; f += 6) for (const h of hands) {
+      const gap = (b: number) => [0, 1, 2].map((k) => mo.bodyPositions[(f * n + h) * 3 + k] - mo.bodyPositions[(f * n + b) * 3 + k]);
+      let near = Infinity, height = 0;
+      for (const b of trunk) {
+        const d = gap(b), size = Math.hypot(...d);
+        if (size < near) { near = size; height = d.reduce((sum, x, k) => sum + x * mo.bodyNormals[(f * n + b) * 3 + k], 0); }
+      }
+      least = Math.min(least, height);
+    }
+    expect(least * 100).toBeGreaterThan(0.7);
+  }, 30_000);
 
   it("keeps the feet on the floor and the body whole through each move", () => {
     const shape = shapeBody(collider, { sex, heightCm: collider.heightCm, girths: {} });

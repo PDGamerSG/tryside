@@ -2,10 +2,11 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
-import { AnimationMixer, BufferAttribute, Color, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, ShaderChunk, type SkinnedMesh, Vector3 } from "three";
+import { AnimationMixer, BufferAttribute, Color, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, ShaderChunk, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { BodySex, GarmentKind, GarmentTemplate, Move } from "@/contracts";
 import type { BodyShape } from "@/body/shape";
+import { armTurner } from "./armTurner";
 
 /** For each vertex, whether any of the points lies within reach. */
 function near(pos: BufferAttribute | InterleavedBufferAttribute, points: ArrayLike<number>, reach: number): Uint8Array {
@@ -68,9 +69,9 @@ function skinMaterial(from: MeshStandardMaterial) {
   return m;
 }
 
-interface Props { sex: BodySex; kind: GarmentKind; template: GarmentTemplate; shape: BodyShape; move: Move; fps: number; frame: RefObject<number> }
+interface Props { sex: BodySex; kind: GarmentKind; template: GarmentTemplate; shape: BodyShape; turns: Float32Array; move: Move; fps: number; frame: RefObject<number> }
 
-export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
+export function Human({ sex, kind, template, shape, turns, move, fps, frame }: Props) {
   const gltf = useGLTF(`/models/${sex}.glb`);
   const { root, meshes, mixer } = useMemo(() => {
     const root = clone(gltf.scene);
@@ -127,6 +128,11 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
   // Switching the clip inside the frame loop keeps the body and the cloth on the same move in every
   // drawn frame. An effect would run a step later and could show one without the other.
   const active = useRef<Move | null>(null);
+  const arms = useMemo(() => ["LeftArm", "RightArm"].map((name) => {
+    let found: Object3D | undefined;
+    root.traverse((o) => { if (o.name.endsWith(name)) found = o; });
+    return armTurner(found!);
+  }), [root]);
   useFrame(() => {
     if (active.current !== move) {
       const clip = gltf.animations.find((a) => a.name === move);
@@ -136,6 +142,8 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
       active.current = move;
     }
     mixer.setTime(Math.min(frame.current / fps, mixerEnd(gltf.animations, move)));
+    const last = turns.length / 2 - 1, f = Math.min(frame.current, last), from = Math.floor(f), to = Math.min(from + 1, last);
+    arms.forEach((swing, side) => swing(turns[from * 2 + side] + (turns[to * 2 + side] - turns[from * 2 + side]) * (f - from)));
   });
   useEffect(() => { active.current = null; }, [mixer, gltf]);
   const scale = useMemo(() => new Vector3().setScalar(shape.scale), [shape]);

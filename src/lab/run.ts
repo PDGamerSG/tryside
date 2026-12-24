@@ -1,4 +1,5 @@
 import type { BodyMotion, GarmentTemplate, Move, Zone } from "@/contracts";
+import { armSwing, swingArms } from "@/body/arms";
 import { readSkeleton, type Skeleton } from "@/body/glb";
 import { buildMotion } from "@/body/motion";
 import { bodyGirths, vertexStrain, zoneStrains } from "@/body/demand";
@@ -94,7 +95,7 @@ function clearSeat(positions: Float32Array, top: number, scale: number) {
   }
 }
 
-interface Prepared { shape: BodyShape; motion: BodyMotion; girths: Record<Zone, Float32Array> }
+interface Prepared { shape: BodyShape; turns: Float32Array; motion: BodyMotion; girths: Record<Zone, Float32Array> }
 export type Memo = Map<string, Prepared>;
 
 const now = () => performance.now();
@@ -107,8 +108,9 @@ export function runJob(job: LabJob, assets: Assets, memo: Memo = new Map()): Lab
   let known = memo.get(key);
   if (!known) {
     const shape = shapeBody(assets.collider, job.body);
-    const motion = buildMotion(assets.collider, shape, assets.skeleton.clips[job.move], assets.template);
-    known = { shape, motion, girths: bodyGirths(assets.collider, shape, motion, morphed(assets.collider, shape.morphs), assets.skeleton.clips[job.move]) };
+    const { clip, turns } = swingArms(assets.skeleton, assets.skeleton.clips[job.move], armSwing(assets.collider, shape, assets.skeleton));
+    const motion = buildMotion(assets.collider, shape, clip, assets.template);
+    known = { shape, turns, motion, girths: bodyGirths(assets.collider, shape, motion, morphed(assets.collider, shape.morphs), clip) };
     if (memo.size > 5) memo.delete(memo.keys().next().value!);
     memo.set(key, known);
   }
@@ -129,7 +131,7 @@ export function runJob(job: LabJob, assets: Assets, memo: Memo = new Map()): Lab
   return {
     move: job.move, size: job.size.label, fps: known.motion.fps, frames: known.motion.frames,
     vertices: assets.template.positions.length / 3, positions: p, strain: s, summary,
-    shape: known.shape, propY, ms: now() - start,
+    shape: known.shape, turns: known.turns, propY, ms: now() - start,
   };
 }
 
