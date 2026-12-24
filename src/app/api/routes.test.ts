@@ -7,6 +7,7 @@ import { type ClothsyStub, type StubOptions, startClothsyStub } from "@/server/t
 import { productPhoto, shopper } from "@/server/testing/pictures";
 import { fitReport } from "@/server/testing/report";
 import * as garmentRead from "./garment/read/route";
+import * as garmentReady from "./garment/ready/route";
 import * as insights from "./insights/route";
 import * as outfit from "./outfit/route";
 import * as photo from "./photo/route";
@@ -277,6 +278,28 @@ describe("try-on", () => {
     resetSingletons();
     expect((await poll(id)).body).toMatchObject({ status: "success", timings: null, verify: null, verifyStatus: "unavailable" });
     expect(await poll("no-such-id")).toMatchObject({ status: 404, body: { code: "NOT_FOUND" } });
+  });
+});
+
+describe("sending a product picture early", () => {
+  const ready = async (garmentId: string) => read(await garmentReady.POST(post("/api/garment/ready", { garmentId })));
+
+  it("uploads the garment and nothing about the shopper, and only once", async () => {
+    const s = await withClothsy();
+    expect((await ready("red-top")).status).toBe(202);
+    await vi.waitFor(() => expect(s.state.uploads).toBe(1));
+    await ready("red-top");
+    const { photoId } = (await sendPhoto()).body;
+    expect(s.state.uploads).toBe(2);
+    expect((await press(photoId)).status).toBe(202);
+    expect(s.state.uploads).toBe(2);
+  });
+
+  it("does nothing for other garments or without a key", async () => {
+    expect((await ready("red-top")).status).toBe(503);
+    const s = await withClothsy();
+    expect((await ready("own_123")).status).toBe(400);
+    expect(s.state.uploads).toBe(0);
   });
 });
 

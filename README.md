@@ -16,7 +16,7 @@ Built for HackTheFashion Global'26, Try-On Commerce track.
 - **Use a photo of any garment.** The colour and print are cut out of your picture and put on the 3D cloth. Add the size chart and every size is tested.
 - **See it on yourself.** One consented photo, reused for every garment. Each result shows how long it took and how closely its colour matches the product photo.
 - **Ask about the fit,** by typing or speaking, in English and ten Indian languages.
-- **Add it to a store** with one button and one script tag. The button carries the store's own size chart, fabric and photo, so nothing has to be set up first. Ratings can be saved through the API.
+- **Add it to a store** with one button and one script tag. The button carries the garment's own measurements, fabric and photo, so nothing has to be set up first. Ratings can be saved through the API.
 
 ## Run it
 
@@ -57,17 +57,17 @@ Photos are held only in server memory. If a restart or a second server loses one
 ## How the rating works
 
 1. **Your body.** The 3D person is reshaped until a virtual tape measure reads your height, chest, waist and hip.
-2. **The body in motion.** A line drawn on the skin at each tape position gets longer as the body bends. On our test body, the hip line grows 7.9% when sitting. A study that scanned 25 women found 7.0%. [All comparisons](docs/measured.md), including where we are off.
+2. **The body in motion.** A line drawn on the skin at each tape position gets longer as the body bends. When our test body sits down, the hip line grows 8.9%. A study that scanned 25 women found 7.0%. [All comparisons](docs/measured.md), including where we are off.
 3. **The garment.** Each size's real circumference is compared with that moving girth. The difference is how far the cloth has to stretch.
 4. **The fabric.** Rigid denim gives about 7% before it stops. Jersey gives far more. The same gap can be fine in one and impossible in the other.
-5. **The verdict.** Free, snug, pulls or no, for each move. If two sizes are too close, or measurements are missing, the answer is "Not sure".
+5. **The verdict.** Free, snug, pulls or no, for each move. If no size moves well, or measurements are missing, the answer is "Not sure". If two sizes are nearly as good, it names one and says it is close.
 
 A cloth simulation draws the drape and measures how far hems ride up. It does not decide the verdict, so a bigger size can never come out tighter than a smaller one.
 
 ## How Clothsy is used
 
 - **Upload once:** the photo's image id is cached and reused for every garment that visit.
-- **Early upload:** choosing a photo sends it and the garment side by side. On the next garment both are already there before the click.
+- **Early upload:** choosing a photo sends it and the garment side by side. When a garment's page opens, its picture goes ahead, so only the shopper's photo is left to send. The shopper's photo never goes before their own click.
 - **Honest time:** "Ready in" counts from the moment the shopper chose the photo or pressed the button.
 - **No double charges:** one idempotency key per click.
 - **Outfits:** the next garment is worn over the finished picture.

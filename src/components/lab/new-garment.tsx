@@ -5,7 +5,7 @@ import type { BodySex, Garment, GarmentKind, GarmentSize, Zone } from "@/contrac
 import { FABRICS } from "@/fit/fabrics";
 import { cutOut, type Cutout } from "@/lib/cutout";
 import { call } from "@/lib/call";
-import { addOwn } from "@/lib/own";
+import { keepOwn } from "@/lib/own";
 import { CHART_ZONES, typicalChart } from "@/lib/typical";
 import { Lab } from "./lab";
 
@@ -70,13 +70,11 @@ export function NewGarment() {
   const zones = CHART_ZONES[kind];
   const complete = rows.length > 0 && rows.every((r) => r.label.trim() && zones.every((z) => (r.girths[z] ?? 0) > 20)) && new Set(rows.map((r) => r.label.trim())).size === rows.length;
 
-  const test = async () => {
+  const test = () => {
     if (!cut || !complete) return;
-    setBusy("Preparing the test");
     const sizes = rows.map((r) => ({ label: r.label.trim(), girths: Object.fromEntries(zones.map((z) => [z, r.girths[z]!])) }));
     const about = { title: title.trim() || "My garment", kind, fabricId, color: cut.color };
-    const id = await addOwn(cut.photo, about);
-    setBusy("");
+    const id = keepOwn(cut.photo, about);
     setGarment({ ...about, id, sex, sizes, imageUrl: "", printUrl: cut.printUrl });
     window.scrollTo(0, 0);
   };

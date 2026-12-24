@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { call, repairing } from "./call";
-import { addOwn, resendOwn, serverId } from "./own";
+import { ensureOwn, keepOwn, sendOwn, serverId } from "./own";
 
 const answers = (...list: [number, object][]) => {
   const sent = vi.fn(async () => {
@@ -34,20 +34,32 @@ it("does not repeat a refusal it cannot repair", async () => {
   expect(sent).toHaveBeenCalledTimes(1);
 });
 
-it("keeps an own garment usable when the first upload failed", async () => {
-  answers([503, {}], [201, { garmentId: "own_abc" }]);
-  const id = await addOwn(new Blob(["x"]), about);
-  expect(id).toMatch(/^own_local/);
-  await resendOwn(id);
+it("sends an own garment only when a try-on needs it, and once", async () => {
+  const sent = answers([201, { garmentId: "own_abc" }], [201, { garmentId: "own_again" }]);
+  const id = keepOwn(new Blob(["x"]), about);
+  expect(sent).not.toHaveBeenCalled();
+  expect(serverId(id)).toBe(id);
+  await ensureOwn(id);
+  await ensureOwn(id);
+  expect(sent).toHaveBeenCalledTimes(1);
   expect(serverId(id)).toBe("own_abc");
+  await sendOwn(id);
+  expect(serverId(id)).toBe("own_again");
+});
+
+it("leaves garments from our own list alone", async () => {
+  const sent = answers();
+  await ensureOwn("rigid-jean-f");
+  expect(sent).not.toHaveBeenCalled();
   expect(serverId("rigid-jean-f")).toBe("rigid-jean-f");
-  await expect(resendOwn("own_other")).rejects.toThrow("add it again");
+  await expect(sendOwn("own_other")).rejects.toThrow("add it again");
 });
 
 it("keeps two garments apart, whichever upload ends first", async () => {
-  answers([503, {}], [503, {}], [201, { garmentId: "own_first" }]);
-  const [first, second] = await Promise.all([addOwn(new Blob(["1"]), about), addOwn(new Blob(["2"]), about)]);
-  await resendOwn(first);
-  expect(serverId(first)).toBe("own_first");
-  expect(serverId(second)).toBe(second);
+  answers([503, {}], [201, { garmentId: "own_second" }]);
+  const [first, second] = [keepOwn(new Blob(["1"]), about), keepOwn(new Blob(["2"]), about)];
+  await expect(ensureOwn(first)).rejects.toThrow("Something went wrong");
+  await ensureOwn(second);
+  expect(serverId(first)).toBe(first);
+  expect(serverId(second)).toBe("own_second");
 });

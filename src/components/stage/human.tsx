@@ -1,5 +1,6 @@
 "use client";
 import { useGLTF } from "@react-three/drei";
+import { asset } from "@/lib/asset";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { AnimationMixer, BufferAttribute, Color, DoubleSide, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, ShaderChunk, type SkinnedMesh, Vector3 } from "three";
@@ -129,7 +130,7 @@ function blink(t: number) {
 interface Props { sex: BodySex; kind: GarmentKind; template: GarmentTemplate; shape: BodyShape; turns: Float32Array; move: Move; fps: number; frame: RefObject<number> }
 
 export function Human({ sex, kind, template, shape, turns, move, fps, frame }: Props) {
-  const gltf = useGLTF(`/models/${sex}.glb`);
+  const gltf = useGLTF(asset(`/models/${sex}.glb`));
   const { root, meshes, mixer } = useMemo(() => {
     const root = clone(gltf.scene);
     const meshes: SkinnedMesh[] = [];
@@ -235,4 +236,4 @@ export function Human({ sex, kind, template, shape, turns, move, fps, frame }: P
 // Exactly at the clip's end the mixer wraps to the start, which would flash one wrong frame.
 const mixerEnd = (clips: { name: string; duration: number }[], move: Move) => (clips.find((c) => c.name === move)?.duration ?? 1) - 1e-4;
 
-useGLTF.preload("/models/f.glb");
+useGLTF.preload(asset("/models/f.glb"));

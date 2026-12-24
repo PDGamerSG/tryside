@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Garment } from "@/contracts";
 import { cutOut } from "@/lib/cutout";
-import { addOwn } from "@/lib/own";
+import { NO_PHOTO, keepOwn } from "@/lib/own";
 import { storeGarment, type StoreButton } from "@/lib/store-garment";
 import { Lab } from "./lab";
 
@@ -16,13 +16,15 @@ export function StoreWidget() {
     let live = true;
     const hear = async (e: MessageEvent) => {
       if (e.source !== window.parent || e.data?.type !== "tryside:garment") return;
+      // One garment for each opening. The page around us must not swap it after the shopper has agreed to something.
+      window.removeEventListener("message", hear);
       try {
         const about = storeGarment((e.data.button ?? {}) as StoreButton);
         const photo = e.data.photo instanceof Blob && e.data.photo.size <= MOST_BYTES ? (e.data.photo as Blob) : null;
         // Without a photo the test still runs, in a plain colour. Only the try-on needs the picture.
         const cut = photo && await cutOut(photo).catch(() => null);
         const { title, kind, fabricId } = about, color = cut?.color ?? about.color;
-        const id = cut ? await addOwn(cut.photo, { title, kind, fabricId, color }) : "own_plain";
+        const id = cut ? keepOwn(cut.photo, { title, kind, fabricId, color }) : NO_PHOTO;
         if (live) setGarment({ ...about, color, id, imageUrl: "", printUrl: cut?.printUrl });
       } catch (error) {
         if (live) setProblem((error as Error).message);

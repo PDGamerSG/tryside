@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { useLab } from "@/lab/store";
 import { call, repairing } from "@/lib/call";
 import { GARMENTS } from "@/lib/catalog";
-import { resendOwn, serverId } from "@/lib/own";
+import { NO_PHOTO, ensureOwn, sendOwn, serverId } from "@/lib/own";
 
 type Phase =
   | { at: "idle" }
@@ -32,12 +32,13 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 const lostGarment = (id: string) => {
-  const again = () => resendOwn(id);
+  const again = () => sendOwn(id);
   return id.startsWith("own_") ? { GARMENT_NOT_FOUND: again, GARMENT_EXPIRED: again } : undefined;
 };
 
 /** `check` throws once the shopper has moved on, so an abandoned click neither sends a photo nor spends a credit. */
 async function sendPhoto(file: Blob, garmentId: string, check: () => void) {
+  await ensureOwn(garmentId);
   const { photoId } = await repairing(async () => {
     check();
     const form = new FormData();
@@ -63,6 +64,7 @@ const VERDICT = {
 export function TryOn() {
   const garment = useLab((s) => s.garment);
   // A new garment starts clean, and unmounting drops any answer still on its way.
+  if (garment?.id === NO_PHOTO) return <section aria-labelledby="you-h"><h2 id="you-h" className="text-xl">See it on you</h2><p className="mt-3 rounded-xl bg-chalk p-4 text-quiet">There is no photo of this garment we can use, so it can&apos;t be put on yours. The movement test above still works.</p></section>;
   return garment ? <TryOnFor key={garment.id} garment={garment} /> : null;
 }
 
@@ -80,12 +82,9 @@ function TryOnFor({ garment }: { garment: Garment }) {
     fetch("/api/status").then((r) => r.json()).then((s) => setOn(s.tryon.state === "ready")).catch(() => setOn(false));
   }, []);
   useEffect(() => () => { live.current = -1; }, []);
-  // The photo is already here from another garment, so send this garment's picture before the click.
+  // Our own product picture can go ahead of the click. The shopper's photo never does.
   useEffect(() => {
-    const { photo, consent } = usePhoto.getState(), mine = live.current;
-    // Anything the shopper does meanwhile wins, or this could put an older photo back.
-    const check = () => { if (mine !== live.current) throw new Error("Dropped"); };
-    if (on && photo && consent) sendPhoto(photo.file, garment.id, check).catch(() => {});
+    if (on && !garment.id.startsWith("own_")) fetch("/api/garment/ready", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ garmentId: garment.id }) }).catch(() => {});
   }, [on, garment.id]);
   const since = phase.at === "working" ? phase.since : 0;
   useEffect(() => {

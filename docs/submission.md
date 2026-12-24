@@ -20,18 +20,18 @@ Cars get crash tests. We gave one to clothes.
 
 Pick a garment, or add a photo of any garment with its size chart. Set your height, chest, waist and hip. A realistic 3D person takes on your measurements, wears every size, and walks, sits, reaches, bends and climbs. Tight areas light up on the cloth.
 
-Then you get a plain answer: "Get size L. M pulls at the hip when you climb stairs. XL would look loose on you." If no size moves well on you, or two are too close, it says "Not sure".
+Then you get a plain answer: "Get size L. M pulls at the hip when you climb stairs. XL would look loose on you." If no size moves well on you, it says "Not sure". If two are nearly as good, it names one and tells you it is close.
 
 The advice comes in 1 to 5 seconds on a laptop, before the cloth is fully drawn. It appears only when no hem could still change it.
 
 Next, Clothsy AI shows the garment on your own photo. You can add a second piece and see the whole outfit.
 
-Stores add all of this to a product page with one button and one script tag. The button carries the store's own size chart, fabric and photo.
+Stores add all of this to a product page with one button and one script tag. The button carries the garment's own measurements, fabric and photo.
 
 ## How we used the Clothsy AI try-on API
 
 - One photo upload is reused for every garment and outfit in the visit.
-- Choosing a photo uploads it and the garment side by side. On the next garment both are already there before the click.
+- Choosing a photo uploads it and the garment side by side. When a garment's page opens, its picture goes ahead, so only your photo is left to send. Your photo never goes before your own click.
 - The time we show counts from the shopper's action, uploads included.
 - Outfits are chained: the finished picture becomes the person photo for the next garment.
 - One idempotency key per click, so nobody is charged twice.
@@ -53,7 +53,7 @@ Then shoppers had to wait 12 seconds for the advice, because it stood in line be
 
 Ratings are estimates and have not yet been compared with real people in real clothes. That is the next step, along with more garment shapes.
 
-We did compare the moving body with published measurements. When our 3D woman sits, her hips grow 7.9%. A study that scanned 25 women found 7.0%. The waist is where we fall short: ours stays still, and real ones widen by 1% to 8%. [The full comparison](https://github.com/PDGamerSG/tryside/blob/main/docs/measured.md) is in the repository.
+We did compare the moving body with published measurements. When our 3D woman sits down, her hips grow 8.9%. A study that scanned 25 women found 7.0%. The waist is where we fall short: ours stays still, and real ones widen by 1% to 8%. [The full comparison](https://github.com/PDGamerSG/tryside/blob/main/docs/measured.md) is in the repository.
 
 ---
 
