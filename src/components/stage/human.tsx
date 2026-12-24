@@ -2,10 +2,11 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
-import { AnimationMixer, BufferAttribute, Color, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, ShaderChunk, type SkinnedMesh, Vector3 } from "three";
+import { AnimationMixer, BufferAttribute, Color, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, ShaderChunk, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { BodySex, GarmentKind, GarmentTemplate, Move } from "@/contracts";
 import type { BodyShape } from "@/body/shape";
+import { armTurner } from "./armTurner";
 import { openEdges } from "./cloth";
 
 /** For each vertex, the distance to the nearest of the points, or infinity beyond reach. */
@@ -125,9 +126,9 @@ function blink(t: number) {
   return x > 0 && x < 1 ? Math.sin(Math.PI * x) * 0.9 : 0;
 }
 
-interface Props { sex: BodySex; kind: GarmentKind; template: GarmentTemplate; shape: BodyShape; move: Move; fps: number; frame: RefObject<number> }
+interface Props { sex: BodySex; kind: GarmentKind; template: GarmentTemplate; shape: BodyShape; turns: Float32Array; move: Move; fps: number; frame: RefObject<number> }
 
-export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
+export function Human({ sex, kind, template, shape, turns, move, fps, frame }: Props) {
   const gltf = useGLTF(`/models/${sex}.glb`);
   const { root, meshes, mixer } = useMemo(() => {
     const root = clone(gltf.scene);
@@ -178,8 +179,10 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
       // Skin whose closest bit of cloth is the edge itself lies outside, and must ease back to full size.
       const shallow = (v: number) => edge[v] - cloth[v] < 0.0005 ? 0.003 * (1 - edge[v] / 0.022) : 0.003 + 0.008 * Math.min(1, edge[v] / 0.03);
       const dressed = base ? near(pos, source(base).getAttribute("position").array, 0.028) : null;
+      // Beside a strap on top of the shoulder any gap shows. Lower down, a raised arm needs the room.
+      const airy = (v: number) => 0.01 - (m.name === "torso" ? 0.006 * Math.min(1, Math.max(0, (pos.getY(v) - 1.32) / 0.05)) : 0);
       // Skin under both layers has to clear the base layer, which has itself moved in.
-      sink(m, (v) => (dressed?.[v] && under[v] ? 0.032 : under[v] && !opening[v] ? 0.024 : touching[v] ? shallow(v) : dressed?.[v] ? 0.004 : 0));
+      sink(m, (v) => (dressed?.[v] && under[v] ? 0.032 : under[v] && !opening[v] ? 0.024 : touching[v] ? shallow(v) : dressed?.[v] ? airy(v) : 0));
       // The model marks the skin each base layer covers. Trousers never lift off, so what they cover can go too.
       const marks = base && m.geometry.getAttribute(base === "base_top" ? "_under_top" : "_under_bottom");
       dropHidden(m, Uint8Array.from({ length: pos.count }, (_, v) => +((!!marks && marks.getX(v) > 0.5) || (kind === "trousers" && !!under[v] && !opening[v]))));
@@ -196,6 +199,11 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
   // Switching the clip inside the frame loop keeps the body and the cloth on the same move in every
   // drawn frame. An effect would run a step later and could show one without the other.
   const active = useRef<Move | null>(null);
+  const arms = useMemo(() => ["LeftArm", "RightArm"].map((name) => {
+    let found: Object3D | undefined;
+    root.traverse((o) => { if (o.name.endsWith(name)) found = o; });
+    return armTurner(found!);
+  }), [root]);
   const lids = useMemo(() => meshes.filter((m) => m.morphTargetDictionary?.blink !== undefined), [meshes]);
   useFrame(({ clock }) => {
     if (active.current !== move) {
@@ -206,6 +214,8 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
       active.current = move;
     }
     mixer.setTime(Math.min(frame.current / fps, mixerEnd(gltf.animations, move)));
+    const last = turns.length / 2 - 1, f = Math.min(frame.current, last), from = Math.floor(f), to = Math.min(from + 1, last);
+    arms.forEach((swing, side) => swing(turns[from * 2 + side] + (turns[to * 2 + side] - turns[from * 2 + side]) * (f - from)));
     const shut = blink(clock.elapsedTime);
     for (const m of lids) m.morphTargetInfluences![m.morphTargetDictionary!.blink] = shut;
   });

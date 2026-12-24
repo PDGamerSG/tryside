@@ -117,7 +117,7 @@ export default function Stage({ controls = true, wide = false }: { controls?: bo
       {ready && fabric && (
         <Suspense fallback={null}>
           <Clock result={shown.result} frame={frame} />
-          <Human sex={shown.sex} kind={shown.garment.kind} template={template} shape={shown.result.shape} move={shown.result.move} fps={shown.result.fps} frame={frame} />
+          <Human sex={shown.sex} kind={shown.garment.kind} template={template} shape={shown.result.shape} turns={shown.result.turns} move={shown.result.move} fps={shown.result.fps} frame={frame} />
           <Cloth template={template} result={shown.result} fabric={fabric} color={shown.garment.color} print={shown.garment.printUrl} heat={heat} frame={frame} />
           <Props3D move={shown.result.move} y={shown.result.propY} scale={shown.result.shape.scale} />
         </Suspense>

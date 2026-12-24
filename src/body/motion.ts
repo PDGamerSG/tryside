@@ -1,6 +1,6 @@
 import type { BodyMotion, GarmentTemplate, Move } from "@/contracts";
 import type { Clip } from "./glb";
-import { morphed, type BodyShape, type Collider } from "./shape";
+import { armParts, morphed, type BodyShape, type Collider } from "./shape";
 
 export function skin(out: Float32Array, o: number, rest: Float32Array, index: ArrayLike<number>, weight: ArrayLike<number>, m: Float32Array, mo: number, scale: number) {
   for (let v = 0; v < rest.length / 3; v++) {
@@ -20,7 +20,7 @@ export function skin(out: Float32Array, o: number, rest: Float32Array, index: Ar
   }
 }
 
-function normals(out: Float32Array, o: number, p: Float32Array, tris: ArrayLike<number>, count: number) {
+export function normals(out: Float32Array, o: number, p: Float32Array, tris: ArrayLike<number>, count: number) {
   for (let t = 0; t < tris.length; t += 3) {
     const a = o + tris[t] * 3, b = o + tris[t + 1] * 3, c = o + tris[t + 2] * 3;
     const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
@@ -64,12 +64,7 @@ export function buildMotion(collider: Collider, shape: BodyShape, clip: Clip, te
   const rest = morphed(collider, shape.morphs);
   const cloth = drapeTemplate(collider, rest, template);
   const count = rest.length / 3, bones = clip.matrices.length / clip.frames / 16;
-  const arms = Uint8Array.from({ length: count }, (_, v) => {
-    let best = 0;
-    for (let k = 1; k < 4; k++) if (collider.skinWeight[v * 4 + k] > collider.skinWeight[v * 4 + best]) best = k;
-    const bone = collider.bones[collider.skinIndex[v * 4 + best]];
-    return /ForeArm|Hand/.test(bone) ? 2 : /Arm/.test(bone) ? 1 : 0;
-  });
+  const arms = armParts(collider);
   const bodyPositions = new Float32Array(clip.frames * rest.length);
   const bodyNormals = new Float32Array(clip.frames * rest.length);
   const garmentTargets = new Float32Array(clip.frames * cloth.length);

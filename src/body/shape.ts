@@ -57,6 +57,16 @@ function hull(points: [number, number][]): number {
   return h.reduce((sum, q, i) => sum + Math.hypot(q[0] - h[(i + 1) % h.length][0], q[1] - h[(i + 1) % h.length][1]), 0);
 }
 
+/** Each body vertex by the bone that moves it most: 1 upper arm, 2 forearm or hand, 0 anything else. */
+export function armParts(collider: Collider): Uint8Array {
+  return Uint8Array.from({ length: collider.positions.length / 3 }, (_, v) => {
+    let best = 0;
+    for (let k = 1; k < 4; k++) if (collider.skinWeight[v * 4 + k] > collider.skinWeight[v * 4 + best]) best = k;
+    const bone = collider.bones[collider.skinIndex[v * 4 + best]];
+    return /ForeArm|Hand/.test(bone) ? 2 : /Arm/.test(bone) ? 1 : 0;
+  });
+}
+
 /** Length of a tape pulled around the body, centimetres. A tape bridges hollows. */
 export function tapeGirth(positions: ArrayLike<number>, tape: Tape, offset = 0): number {
   const [nx, ny, nz] = tape.normal;

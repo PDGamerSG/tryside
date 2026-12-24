@@ -484,18 +484,34 @@ def one_trunk():
 
 
 def close_nape():
-    """Her head and body come from two characters whose necks only just meet. Slide the edge of the head down over the body."""
+    """Her head and body come from two characters whose necks only just meet. Slide the edge of the head down over the body.
+
+    There it moves like the body does, or the two would part again when she bends her neck.
+    """
     at = places[face.name]
     _, weld = np.unique(at.round(5), axis=0, return_inverse=True)
     weld = weld.ravel()
     t = weld[face.tris[head]]
     e, times = np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0, return_counts=True)
     under = BVHTree.FromPolygons(own.tolist(), skin.tris[body].tolist())
+    ids = np.unique(skin.tris[body])
+    points = KDTree(len(ids))
+    for i in ids:
+        points.insert(own[i], int(i))
+    points.balance()
+    (mine, my_shapes), (theirs, their_shapes) = bones[face.name], bones[skin.name]
     for i in np.nonzero(np.isin(weld, e[times == 1]))[0]:
         if under.find_nearest(Vector(at[i]), 0.005)[0] is None:
             continue
-        hit, away, _, _ = under.find_nearest(Vector(at[i]) - Vector((0, 0, 0.01)))
+        hit, away, _, _ = under.find_nearest(Vector(at[i]) - Vector((0, 0, 0.014)))
         at[i] = np.array(hit) + np.array(away) * 0.0006
+        by = points.find_n(hit, 4)
+        w = np.array([1 / max(q[2], 1e-4) for q in by])
+        w /= w.sum()
+        by = [q[1] for q in by]
+        mine[i] = w @ theirs[by]
+        for k, d in my_shapes.items():
+            d[i] = w @ their_shapes[k][by]
 
 
 if sex == "f":
