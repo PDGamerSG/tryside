@@ -106,6 +106,81 @@ def bridge_bust(bm, lo, hi):
         bmesh.ops.smooth_vert(bm, verts=band, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
 
 
+def outline(points, middle, angles):
+    """How far the convex outline of some points lies from the middle in each direction."""
+    p = sorted(map(tuple, points - middle))
+    sides = []
+    for run in (p, p[::-1]):
+        side = []
+        for q in run:
+            while len(side) > 1 and np.cross(np.subtract(side[-1], side[-2]), np.subtract(q, side[-1])) <= 0:
+                side.pop()
+            side.append(q)
+        sides += side[:-1]
+    a = np.array(sides)
+    b = np.roll(a, -1, axis=0) - a
+    ray = np.stack([np.cos(angles), np.sin(angles)], axis=1)
+    # Each side of the outline limits the ray that crosses it. The nearest limit is the outline.
+    facing = ray[:, None, 0] * b[None, :, 1] - ray[:, None, 1] * b[None, :, 0]
+    reach = (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])[None] / np.where(facing > 1e-9, facing, np.nan)
+    return np.nanmin(reach, axis=1)
+
+
+def span_hollows(bm, full, none):
+    """Loose cloth hangs across the hollow of the seat and spine, like a tape, and does not line it.
+
+    Below the height `full` the trunk is pushed out to its convex outline, fading to nothing at `none`.
+    """
+    verts = [v for v in bm.verts if v.co.z < none and shell_region[tree.find(v.co)[1]] not in (1, 2)]
+    inside = set(verts)
+    co = np.array([v.co for v in verts])
+    order = {v: i for i, v in enumerate(verts)}
+    edges = np.array([[order[v] for v in e.verts] for e in bm.edges if all(v in inside for v in e.verts)])
+    bins = np.linspace(-np.pi, np.pi, 181)[:-1]
+    rows = []
+    for z in np.arange(co[:, 2].min() - 0.006, none + 0.006, 0.006):
+        a, b, s = slice_edges(co, edges, np.array([0, 0, z]), (0.0, 0.0, 1.0), np.ones(len(co), bool))
+        if len(a) < 40:
+            continue
+        ring = (co[a] + (co[b] - co[a]) * s[:, None])[:, :2]
+        middle = (ring.min(axis=0) + ring.max(axis=0)) / 2
+        rows.append((z, middle, outline(ring, middle, bins)))
+    heights = np.array([z for z, _, _ in rows])
+
+    def out(p):
+        """The point pushed out to the outline, and how far it had to go."""
+        near = np.interp(p[2], heights, np.arange(len(rows)))
+        i = min(int(near), len(rows) - 2)
+        f = near - i
+        middle = rows[i][1] * (1 - f) + rows[i + 1][1] * f
+        d = p[:2] - middle
+        angle, far = np.arctan2(d[1], d[0]), np.linalg.norm(d)
+        edge = sum(w * np.interp(angle, bins, rows[j][2], period=2 * np.pi) for j, w in ((i, 1 - f), (i + 1, f)))
+        fade = np.clip((none - p[2]) / (none - full), 0, 1)
+        gap = max(0, edge - far) * fade * fade * (3 - 2 * fade)
+        return np.append(p[:2] + d / far * gap, p[2]), gap
+
+    moved = set()
+    for v in verts:
+        v.co, gap = out(np.array(v.co))
+        if gap > 0.004:
+            moved.add(v)
+    # Both walls of a hollow land on the same line, so spread them out again along the new surface.
+    for _ in range(3):
+        moved |= {e.other_vert(v) for v in moved for e in v.link_edges} & inside
+    for _ in range(40):
+        spread = {}
+        for v in moved:
+            rim = v.is_boundary
+            near = [e.other_vert(v).co for e in v.link_edges if e.is_boundary or not rim]
+            p = np.array(v.co) * 0.5 + np.mean(near, axis=0) * 0.5
+            if rim:
+                p[2] = v.co.z
+            spread[v] = out(p)[0]
+        for v, p in spread.items():
+            v.co = p
+
+
 def loops(bm):
     """Open boundary loops, each as an ordered vertex list."""
     left = {e for e in bm.edges if e.is_boundary}
@@ -155,6 +230,7 @@ def tee():
     cut(bm, (0, 0, TUBE), (0, 0, -1))
     sleeves(bm, 0.66)
     neckline(bm, 0.005, 0.42)
+    span_hollows(bm, Z["waist"], Z["bust"])
     skirt(bm, 0.03, 0.015)
     return bm
 
@@ -164,6 +240,7 @@ def shirt():
     cut(bm, (0, 0, TUBE), (0, 0, -1))
     sleeves(bm, 1.93)
     neckline(bm, -0.012, 0.25)
+    span_hollows(bm, Z["waist"], Z["bust"])
     skirt(bm, 0.075, 0.03)
     return bm
 
@@ -193,6 +270,7 @@ def dress():
         cut(bm, (sign * top[0], 0, top[1]), (sign * -along[1], 0, along[0]))
     neckline(bm, 0.008, 0.5)
     bridge_bust(bm, Z["waist"] + 0.04, Z["bust"] + 0.08)
+    span_hollows(bm, Z["waist"], Z["bust"])
     skirt(bm, 0.40, 0.42)
     return bm
 
