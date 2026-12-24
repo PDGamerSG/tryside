@@ -10,7 +10,7 @@ import { key, useLab } from "@/lab/store";
 import { SEAT, type LabResult } from "@/lab/protocol";
 import { Backdrop, BACKDROPS, useBackdrop } from "./backdrop";
 import { Cloth } from "./cloth";
-import { FOV, frameFigure } from "./framing";
+import { FOV, besideTitle, frameFigure } from "./framing";
 import { Human } from "./human";
 import { Seat } from "./seat";
 
@@ -56,15 +56,15 @@ function Props3D({ move, y, scale }: { move: Move; y: number | null; scale: numb
   );
 }
 
-/** Beside the title on wide screens, so nothing written ever covers a raised hand. */
-const sideShift = (width: number) => (width > 700 ? 0.09 : 0);
+/** From this window width the title lies over the panel. Below it, the title has its own row. */
+const TITLE_OVER_PANEL = 1024;
 
 /** Keeps the whole figure in frame whatever the panel's shape. */
 function Framing({ wide, tall }: { wide: boolean; tall: number }) {
   const camera = useThree((s) => s.camera), { width, height } = useThree((s) => s.size);
   const controls = useThree((s) => s.controls) as unknown as { target: Vector3; update: () => void } | null;
   useEffect(() => {
-    const shift = wide ? 0 : sideShift(width);
+    const shift = wide || window.innerWidth < TITLE_OVER_PANEL ? 0 : besideTitle(width, height);
     if (wide) {
       // The home page has captions under the figure, so aim lower to lift it clear of them.
       const d = (width / height < 0.62 ? 5.2 : 4.75) * Math.max(1, tall / 165);
