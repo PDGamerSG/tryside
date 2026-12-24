@@ -63,21 +63,22 @@ function dropHidden(mesh: SkinnedMesh, hidden: ArrayLike<number>) {
  * Skin lets light travel under its surface, mostly red light, so shadow edges are soft and warm.
  * Letting each colour channel wrap a little past the terminator gives that look at no cost.
  */
-function skinMaterial(from: MeshStandardMaterial, tinted: boolean) {
+function skinMaterial(from: MeshStandardMaterial, tinted: boolean, fading: boolean) {
   const m = new MeshPhysicalMaterial({
     map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, roughness: 1,
     specularIntensity: 0.85, sheen: 0.14, sheenRoughness: 0.45, sheenColor: new Color("#ffc4ae"),
   });
   m.normalScale.set(0.85, 0.85);
-  m.defines = { ...m.defines, ...(tinted ? { SKIN_TINT: "" } : {}) };
-  m.customProgramCacheKey = () => `skin${tinted}`;
+  m.defines = { ...m.defines, ...(tinted ? { SKIN_TINT: "" } : {}), ...(fading ? { SKIN_FADE: "" } : {}) };
+  m.customProgramCacheKey = () => `skin${tinted}${fading}`;
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\n#ifdef SKIN_TINT\nattribute vec3 _tint;\n#endif\nvarying vec3 vTint;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTint = vec3(1.0);\n#ifdef SKIN_TINT\nvTint = _tint;\n#endif");
+      .replace("#include <common>", "#include <common>\n#ifdef SKIN_TINT\nattribute vec3 _tint;\n#endif\n#ifdef SKIN_FADE\nattribute float _fade;\n#endif\nvarying vec3 vTint;\nvarying float vFade;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvTint = vec3(1.0);\n#ifdef SKIN_TINT\nvTint = _tint;\n#endif\nvFade = 1.0;\n#ifdef SKIN_FADE\nvFade = _fade;\n#endif");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
         varying vec3 vTint;
+        varying float vFade;
         float flesh;
         float speck(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float pore(vec2 p) {
@@ -85,6 +86,12 @@ function skinMaterial(from: MeshStandardMaterial, tinted: boolean) {
           return mix(mix(speck(i), speck(i + vec2(1, 0)), f.x), mix(speck(i + vec2(0, 1)), speck(i + vec2(1, 1)), f.x), f.y);
         }`)
       .replace("#include <map_fragment>", `#include <map_fragment>
+        #ifdef SKIN_FADE
+        // The rim of one skin mesh thins out in a fine dot pattern over the next one, which has the same colour.
+        vec2 cell = mod(floor(gl_FragCoord.xy), 4.0), half2 = mod(cell, 2.0), big = floor(cell / 2.0);
+        float dots = (4.0 * mod(2.0 * half2.x + 3.0 * half2.y, 4.0) + mod(2.0 * big.x + 3.0 * big.y, 4.0) + 0.5) / 16.0;
+        if (vFade < dots) discard;
+        #endif
         // Hair is painted on the same sheet as the face. It is far darker than any skin, and must not glow like it.
         flesh = smoothstep(0.025, 0.1, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)));
         diffuseColor.rgb *= vTint * mix(vec3(0.62, 0.6, 0.62), vec3(1.12, 1.02, 0.98), flesh);`)
@@ -104,7 +111,7 @@ function skinMaterial(from: MeshStandardMaterial, tinted: boolean) {
   return m;
 }
 
-const SKIN = new Set(["body", "head", "plug"]);
+const SKIN = new Set(["body", "head", "torso", "plug"]);
 
 /** How closed the eyes are. Blinks last a sixth of a second, at uneven gaps of three to six seconds. */
 function blink(t: number) {
@@ -128,7 +135,7 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
       m.castShadow = m.receiveShadow = true;
       const old = m.material as MeshStandardMaterial;
       if (SKIN.has(m.name)) {
-        m.material = skinMaterial(old, !!m.geometry.getAttribute("_tint"));
+        m.material = skinMaterial(old, !!m.geometry.getAttribute("_tint"), !!m.geometry.getAttribute("_fade"));
       } else {
         const next = old.clone();
         if (m.name === "eyes") Object.assign(next, { roughness: 0.04, envMapIntensity: 1.3 });

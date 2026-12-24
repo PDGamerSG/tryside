@@ -44,13 +44,23 @@ const median3 = (x: Float32Array, i: number) => {
  *
  * A chest tape rests on the ribs and shoulder blades. Shoulder blades spread when someone reaches,
  * so they count. Skin near the armpit also follows the upper arm in a simple skeleton, which made a
- * man's chest "grow" by over 10%. We found no published figure to check against, so this is a judgement.
+ * man's chest "grow" by over 10%. That share is left out, and the skin follows its trunk bones in the
+ * proportion it already has. Counting it as still would make the chest look steadier than it is.
+ * We found no published figure to check against, so this is a judgement.
  */
 function trunkOnly(collider: Collider, shape: BodyShape, clip: Clip, rest: Float32Array): Float32Array {
-  const chest = collider.bones.findIndex((b) => b.endsWith("Spine2"));
-  const index = collider.skinIndex.map((b) => (/Arm|Hand/.test(collider.bones[b]) ? chest : b));
+  const chest = collider.bones.findIndex((b) => b.endsWith("Spine2")), arm = collider.bones.map((b) => /Arm|Hand/.test(b));
+  const index = Array.from(collider.skinIndex), weight = Array.from(collider.skinWeight);
+  for (let v = 0; v < index.length; v += 4) {
+    let trunk = 0;
+    for (let k = v; k < v + 4; k++) if (!arm[index[k]]) trunk += weight[k];
+    for (let k = v; k < v + 4; k++) {
+      if (trunk > 0.001) weight[k] = arm[index[k]] ? 0 : weight[k] / trunk;
+      else index[k] = chest;
+    }
+  }
   const out = new Float32Array(clip.frames * rest.length), bones = clip.matrices.length / clip.frames / 16;
-  for (let f = 0; f < clip.frames; f++) skin(out, f * rest.length, rest, index, collider.skinWeight, clip.matrices, f * bones * 16, shape.scale);
+  for (let f = 0; f < clip.frames; f++) skin(out, f * rest.length, rest, index, weight, clip.matrices, f * bones * 16, shape.scale);
   return out;
 }
 

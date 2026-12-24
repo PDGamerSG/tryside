@@ -4,14 +4,14 @@ import { readSkeleton } from "@/body/glb";
 import { DEFAULT_BODY } from "@/lab/defaults";
 import { runJob } from "@/lab/run";
 import { POSITION_UNIT } from "@/lab/protocol";
-import { GARMENTS } from "@/lib/catalog";
+import { GARMENTS, templatePath } from "@/lib/catalog";
 
 const root = `${process.cwd()}/public/`;
 const json = (p: string) => JSON.parse(readFileSync(root + p, "utf8"));
 const only = process.argv[3]?.split(",");
 for (const g of GARMENTS.filter((x) => !only || only.includes(x.id))) {
   const sex = g.sex as "f" | "m", b = readFileSync(`${root}models/${sex}.glb`);
-  const template = json(`garments/${g.kind}-${sex}.json`);
+  const template = json(templatePath(g, sex).slice(1));
   const assets = { collider: json(`models/${sex}.collider.json`), skeleton: readSkeleton(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer), template };
   const size = g.sizes[Math.min(3, g.sizes.length - 2)];
   const r = runJob({ body: DEFAULT_BODY[sex], kind: g.kind, fabricId: g.fabricId, size, move: "reach" }, assets);

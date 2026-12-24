@@ -12,7 +12,7 @@ from tryside_body import *  # noqa: E402,F403
 import moves  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 from mathutils.kdtree import KDTree  # noqa: E402
-from characters import Avatar, Fit, covered, linear, normals, refine, seam_tint, smooth  # noqa: E402
+from characters import Avatar, Fit, bake_colour, covered, linear, normals, refine, seam_tint, smooth  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1:]
 sex, public = args[0], args[1]
@@ -341,6 +341,8 @@ def blended_normals(a, tris, co):
     n = normals(co[first], weld.ravel()[a.tris[tris]])[weld.ravel()]
     for i in np.unique(a.tris[tris]):
         t = float(smooth((co[i, 2] - fit.dst["LeftArm"][2] + 0.04) / 0.04)) * float(fit.limits(co[i:i + 1])[0])
+        if a.name in rims:
+            t = max(t, rims[a.name][i])
         if t > 0:
             true = np.array(fit.tree.find_nearest(Vector(co[i]))[1])
             n[i] = n[i] * (1 - t) + true * t
@@ -351,56 +353,165 @@ hair_near = np.zeros(len(face.co), bool)
 if (face.kind == "opacity").any():
     cards = BVHTree.FromPolygons(places[face.name].tolist(), face.tris[face.kind == "opacity"].tolist())
     hair_near = np.array([cards.find_nearest(Vector(c), 0.03)[0] is not None for c in places[face.name]])
+body_tint = None if skin is face else match_skin()
+
+
+def along_arm(co):
+    """0 at the shoulder joint, 1 at the elbow."""
+    out = np.zeros(len(co))
+    for side in ("Left", "Right"):
+        a, b = fit.dst[side + "Arm"], fit.dst[side + "ForeArm"]
+        mine = co[:, 0] * a[0] > 0
+        out[mine] = ((co[mine] - a) @ (b - a)) / ((b - a) @ (b - a))
+    return out
+
+
+def encoded(c):
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+
+
+rims = {}
+
+
+def one_trunk():
+    """Her chest, shoulders and upper arms as one continuous skin.
+
+    The source characters meet here in three pieces, with nothing under the swimsuit straps. The
+    measuring body has no such gaps and moves exactly like the cloth, so it carries their colours.
+    """
+    global head, body
+    neck, at = fit.dst["Neck"][2], places[face.name]
+    arm = along_arm(h.co)
+    whole = np.array([t for f in h.faces if all(v < BODY_VERTS for v in f) for t in ((f[0], f[1], f[2]), (f[0], f[2], f[-1]))])
+    n = normals(h.co, whole)
+    # On top of the shoulders the trunk rises beside the neck, which is slimmer on the face mesh.
+    beside = (n[:, 2] > 0.2) & (np.hypot(h.co[:, 0], (h.co[:, 1] - fit.dst["Neck"][1]) * 0.8) > 0.056)
+    inside = (h.co[:, 2] > 1.0) & (h.co[:, 2] < np.where(beside, neck + 0.06, neck - 0.01)) & (arm < 0.72)
+    polys = [p for p in h.base.data.polygons if len(p.vertices) == 4 and all(v < BODY_VERTS and inside[v] for v in p.vertices)]
+    quads = np.array([p.vertices[:] for p in polys])
+    flat_uv = np.empty(len(h.base.data.loops) * 2, np.float32)
+    h.base.data.uv_layers.active.data.foreach_get("uv", flat_uv)
+    corner = flat_uv.reshape(-1, 2)[np.array([p.loop_indices[:] for p in polys])]
+    tris = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
+    uv = np.concatenate([corner[:, [0, 1, 2]], corner[:, [0, 2, 3]]]).astype(float)
+
+    def source(a, points, chosen, sheet, tint=None):
+        def lookup(tri, w):
+            spot = (a.uv[chosen][tri] * w[..., None]).sum(1)
+            size = sheet.shape[0]
+            c = linear(sheet[np.clip((spot[:, 1] * size).astype(int), 0, size - 1), np.clip((spot[:, 0] * size).astype(int), 0, size - 1)])
+            return c if tint is None else c * (tint[a.tris[chosen][tri]] * w[..., None]).sum(1)
+        return points[a.tris[chosen]], lookup
+
+    neckline = np.nonzero(head)[0][at[face.tris[head]][:, :, 2].max(1) < neck + 0.03]
+    colour, lo, span = bake_colour(h.co, uv, tris, [
+        source(face, at, neckline, clean_neck(face.image("head", "color")[..., :3])),
+        source(skin, own, np.nonzero(body)[0], no_print(skin.image("body", "color")[..., :3]), body_tint),
+    ])
+    used, small = np.unique(tris, return_inverse=True)
+    small = small.reshape(-1, 3)
+    me = bpy.data.meshes.new("torso")
+    me.from_pydata(h.co[used].tolist(), [], small.tolist())
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", ((uv - lo) / span).astype(np.float32).ravel())
+    me.shade_smooth()
+    me.normals_split_custom_set_from_vertices(n[used].tolist())
+    for k in ("top", "bottom"):
+        name, cloth, co = parts[f"base_{k}"]
+        on = covered(h.co[used], n[used], small, co, avatars[name].tris[cloth])
+        me.attributes.new(f"_under_{k}", "FLOAT", "POINT").data.foreach_set("value", on.astype(np.float32))
+    me.materials.append(material("torso", encoded(colour), None, 0.55))
+    o = bpy.data.objects.new("torso", me)
+    bpy.context.scene.collection.objects.link(o)
+    attach(o, h.weights[used])
+    add_morphs(o, h.co[used], {k: np.where(np.abs(d[used]) < 5e-5, 0, d[used]) for k, d in h.morphs.items()})
+
+    # What the trunk replaces goes. The rims that stay slip under its edge, deeper the further in they reach,
+    # so they overlap without a gap or a flicker.
+    e = np.sort(np.concatenate([quads[:, [i, (i + 1) % 4]] for i in range(4)]), 1)
+    e, times = np.unique(e, axis=0, return_counts=True)
+    edge = KDTree(int((times == 1).sum()) * 3)
+    for i, (p, q) in enumerate(e[times == 1]):
+        for k in range(3):
+            edge.insert(h.co[p] + (h.co[q] - h.co[p]) * k / 3, i * 3 + k)
+    edge.balance()
+    trunk = BVHTree.FromPolygons(h.co.tolist(), quads.tolist())
+
+    def tuck(co, a, chosen):
+        rims[a.name] = np.zeros(len(co))
+        ids = np.unique(a.tris[chosen])
+        deep = np.zeros(len(co))
+        for i in ids:
+            hit, away, _, dist = trunk.find_nearest(Vector(co[i]), 0.05)
+            if hit is None:
+                continue
+            rim = edge.find(hit)[2]
+            if rim > 0.002:
+                deep[i] = rim
+                rims[a.name][i] = 1
+                co[i] = np.array(hit) - np.array(away) * (0.0004 + 0.004 * min(1, rim / 0.03))
+            else:
+                t = float(smooth(1 - dist / 0.03))
+                back, up, _, _ = fit.tree.find_nearest(Vector(co[i]))
+                co[i] = co[i] * (1 - t) + (np.array(back) - np.array(up) * 0.0004) * t
+                rims[a.name][i] = t
+        return chosen & ~(deep > 0.036)[a.tris].all(1)
+
+    body = tuck(own, skin, body)
+    head = tuck(at, face, head)
+    # Near its rim the trunk fades out on the page, over skin of the same colour, so no line is left to see.
+    # Where nothing lies beneath, it stays solid.
+    rest = np.concatenate([own[skin.tris[body]], at[face.tris[head]]]).reshape(-1, 3)
+    rest = BVHTree.FromPolygons(rest.tolist(), np.arange(len(rest)).reshape(-1, 3).tolist())
+    held = np.zeros(len(h.co), bool)
+    held[used] = [rest.find_nearest(Vector(c), 0.0045)[0] is not None for c in h.co[used]]
+    held[quads[~held[quads].all(1)]] = False
+    fade = np.array([min(1, edge.find(h.co[v])[2] / 0.028) if held[v] else 1 for v in used])
+    me.attributes.new("_fade", "FLOAT", "POINT").data.foreach_set("value", fade.astype(np.float32))
+    print("TORSO", len(used), "v", len(tris), "f, rim without skin below", int((~held[used]).sum()))
+
+
+if sex == "f":
+    one_trunk()
 piece("head", face.name, head, material("head", *look_of(face, "head", fix=clean_neck if sex == "f" else None, shine=(0.7, 0.8))), flat=hair_near | (places[face.name][:, 2] < fit.dst["Neck"][2] + 0.03),
       extra={"blink": smile["AU_45_Blink"]}, normal=blended_normals(face, head, places[face.name]))
-body_tint = None if skin is face else match_skin()
 piece("body", skin.name, body, material("body", *look_of(skin, "body", fix=undershirt if sex == "m" else no_print, shine=(0.7, 0.8))),
       normal=blended_normals(skin, body, own), tint=body_tint,
       marks={f"_under_{k}": (parts[f"base_{k}"][2], avatars[parts[f"base_{k}"][0]].tris[parts[f"base_{k}"][1]]) for k in ("top", "bottom")},
       flat=(own[:, 2] > fit.dst["Neck"][2] - 0.1) & (np.abs(own[:, 0]) < 0.16))
-# Skin meshes end under the collar, and the woman's source has none under its swimsuit straps. The measuring
-# body's own chest and neck, a few millimetres down, make sure nothing ever shows through between them.
-top = fit.dst["Neck"][2] + (0.03 if body_tint is None else 0.0)
-quads = np.array([f for f in h.faces if len(f) == 4 and all(v < BODY_VERTS and 1.24 < h.co[v, 2] < top and abs(h.co[v, 0]) < 0.17 for v in f)])
-tris = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
-n = normals(h.co, tris)
-used, small = np.unique(tris, return_inverse=True)
-at = h.co[used] - n[used] * 0.01
-# The visible neck is slimmer than the measured one, so go down from whichever lies deeper.
-seen = np.concatenate([own[skin.tris[body]], places[face.name][face.tris[head]]]).reshape(-1, 3)
-seen = BVHTree.FromPolygons(seen.tolist(), np.arange(len(seen)).reshape(-1, 3).tolist())
-for i in range(len(at)):
-    hit, away, _, _ = seen.find_nearest(Vector(at[i]), 0.06)
-    if hit is not None:
-        at[i] -= np.array(away) * max(0, (Vector(at[i]) - hit).dot(away) + 0.008)
-if body_tint is None:
-    sheet, (x0, y0, x1, y1) = face.image("head", "color")[..., :3], (0.38, 0.3, 0.62, 0.36)
-else:
-    sheet, (x0, y0, x1, y1) = skin.image("body", "color")[..., :3], (0.4, 0.62, 0.6, 0.68)
-size = len(sheet)
-plain = np.median(sheet[int(y0 * size):int(y1 * size), int(x0 * size):int(x1 * size)].reshape(-1, 3), 0)
-me = bpy.data.meshes.new("plug")
-me.from_pydata(at.tolist(), [], small.reshape(-1, 3).tolist())
-me.uv_layers.new(name="UVMap")
-me.shade_smooth()
-me.normals_split_custom_set_from_vertices(n[used].tolist())
-near = KDTree(len(own))
-for i in np.unique(skin.tris[body]):
-    near.insert(own[i], int(i))
-near.balance()
-above = np.array([near.find(c)[1] for c in h.co[used]])
-if body_tint is not None:
-    me.attributes.new("_tint", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", body_tint[above].astype(np.float32).ravel())
-for k in ("top", "bottom"):
-    source, cloth, co = parts[f"base_{k}"]
-    on = covered(h.co[used], n[used], small.reshape(-1, 3), co, avatars[source].tris[cloth])
-    me.attributes.new(f"_under_{k}", "FLOAT", "POINT").data.foreach_set("value", on.astype(np.float32))
-me.materials.append(material("plug", np.tile(plain, (4, 4, 1)), None, 0.6))
-o = bpy.data.objects.new("plug", me)
-bpy.context.scene.collection.objects.link(o)
-attach(o, h.weights[used])
-add_morphs(o, at, {k: np.where(np.abs(d[used]) < 5e-5, 0, d[used]) for k, d in h.morphs.items()})
-print("PLUG", len(used), "v")
+if sex == "m":
+    # His own neck ends under the collar. A strip of the measuring body just below keeps the opening closed.
+    top = fit.dst["Neck"][2] + 0.03
+    quads = np.array([f for f in h.faces if len(f) == 4 and all(v < BODY_VERTS and 1.24 < h.co[v, 2] < top and abs(h.co[v, 0]) < 0.13 for v in f)])
+    tris = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
+    n = normals(h.co, tris)
+    used, small = np.unique(tris, return_inverse=True)
+    at = h.co[used] - n[used] * 0.01
+    # His neck is slimmer than the measured one, so go down from whichever lies deeper.
+    seen = np.concatenate([own[skin.tris[body]], places[face.name][face.tris[head]]]).reshape(-1, 3)
+    seen = BVHTree.FromPolygons(seen.tolist(), np.arange(len(seen)).reshape(-1, 3).tolist())
+    for i in range(len(at)):
+        hit, away, _, _ = seen.find_nearest(Vector(at[i]), 0.06)
+        if hit is not None:
+            at[i] -= np.array(away) * max(0, (Vector(at[i]) - hit).dot(away) + 0.008)
+    sheet = face.image("head", "color")[..., :3]
+    size = len(sheet)
+    plain = np.median(sheet[int(0.3 * size):int(0.36 * size), int(0.38 * size):int(0.62 * size)].reshape(-1, 3), 0)
+    me = bpy.data.meshes.new("plug")
+    me.from_pydata(at.tolist(), [], small.reshape(-1, 3).tolist())
+    me.uv_layers.new(name="UVMap")
+    me.shade_smooth()
+    me.normals_split_custom_set_from_vertices(n[used].tolist())
+    for k in ("top", "bottom"):
+        source, cloth, co = parts[f"base_{k}"]
+        on = covered(h.co[used], n[used], small.reshape(-1, 3), co, avatars[source].tris[cloth])
+        me.attributes.new(f"_under_{k}", "FLOAT", "POINT").data.foreach_set("value", on.astype(np.float32))
+    me.materials.append(material("plug", np.tile(plain, (4, 4, 1)), None, 0.6))
+    o = bpy.data.objects.new("plug", me)
+    bpy.context.scene.collection.objects.link(o)
+    attach(o, h.weights[used])
+    add_morphs(o, at, {k: np.where(np.abs(d[used]) < 5e-5, 0, d[used]) for k, d in h.morphs.items()})
+    print("PLUG", len(used), "v")
 
 crop = crop_of(face, eyes)
 colour, relief, _ = look_of(face, "head", crop, 512)

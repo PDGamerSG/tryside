@@ -1,0 +1,41 @@
+import { PerspectiveCamera, Vector3 } from "three";
+
+/** Fingertips in the reach move, as a share of body height, and the space around the feet and elbows in metres. */
+export const REACH = 1.21;
+const BELOW = 0.06;
+const HALF_WIDTH = 0.5;
+/** Share of the frame the figure may fill, so nothing touches the edge. */
+const FILL = 0.94;
+
+export const FOV = 26;
+
+export interface Framed { position: [number, number, number]; target: [number, number, number] }
+
+/**
+ * Where the camera stands so the whole person fits, from the floor to raised fingertips.
+ * `shift` moves the figure sideways, as a share of the panel's width.
+ */
+export function frameFigure(aspect: number, heightCm: number, shift = 0): Framed {
+  // Shorter people keep the same camera, so they look shorter.
+  const tall = Math.max(165, heightCm) / 100, top = tall * REACH;
+  const camera = new PerspectiveCamera(FOV, aspect, 0.1, 30), p = new Vector3();
+  const place = (aim: number, d: number) => {
+    camera.position.set(d * 0.4, aim + d * 0.055, d * 0.9);
+    camera.lookAt(0, aim, 0);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+  };
+  const at = (x: number, y: number) => p.set(x * 0.914, y, -x * 0.406).project(camera);
+  let aim = top / 2, near = 2, far = 14;
+  for (let i = 0; i < 40; i++) {
+    const d = (near + far) / 2;
+    place(aim, d);
+    const up = at(0, top).y, down = -at(0, -BELOW).y, side = at(HALF_WIDTH, aim).x + Math.abs(shift) * 2;
+    if (Math.max((up + down) / 2, side) > FILL) near = d;
+    else far = d;
+    // Even space above and below.
+    aim += ((up - down) / 2) * d * Math.tan((FOV * Math.PI) / 360) * 0.5;
+  }
+  place(aim, far);
+  return { position: camera.position.toArray(), target: [0, aim, 0] };
+}

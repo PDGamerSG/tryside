@@ -5,7 +5,7 @@ import { buildMotion } from "../body/motion";
 import { shapeBody, type Collider } from "../body/shape";
 import { ZONES, type BodyMeasurements, type BodyMotion, type GarmentTemplate, type Move, type SimResult } from "../contracts";
 import { getFabric } from "../fit/fabrics";
-import { getGarment } from "../lib/catalog";
+import { getGarment, templatePath } from "../lib/catalog";
 import { restShape } from "./rest";
 import { simulate } from "./solver";
 
@@ -119,7 +119,7 @@ export function wear(garmentId: string, move: Move, sizes: string[]): Look[] {
   const garment = getGarment(garmentId)!;
   const sex = garment.sex as "f" | "m";
   const { collider, skeleton } = bodyOf(sex);
-  const template = json<GarmentTemplate>(`garments/${garment.kind}-${sex}.json`);
+  const template = json<GarmentTemplate>(templatePath(garment, sex).slice(1));
   const motion = buildMotion(collider, shapeBody(collider, BODY[sex]), skeleton.clips[move], template);
   const fabric = getFabric(garment.fabricId)!;
   return garment.sizes.filter((s) => sizes.includes(s.label)).map((size) => {

@@ -409,3 +409,65 @@ def seam_tint(face_at, face_colour, skin_at, skin_colour, co, reach=0.13):
         out[i] = middle + (local - middle) * smooth(1 - dist.min() / reach)
     print("TINT", len(pairs), "pairs, overall", np.exp(middle).round(3))
     return np.exp(np.clip(out, -0.7, 0.7))
+
+
+def bake_colour(co, uv, tris, layers, size=1024, far=0.005):
+    """Paints colours found on nearby source surfaces onto a mesh with its own texture layout.
+
+    `layers` are (corner points, corner colour lookup) pairs, best first. Places with no source skin
+    within reach, and the texture's margins, are filled from their surroundings.
+    """
+    lo, hi = uv.reshape(-1, 2).min(0), uv.reshape(-1, 2).max(0)
+    span = (hi - lo).max() * 1.02
+    lo = (lo + hi) / 2 - span / 2
+    px = (uv - lo) / span * size
+    rows, cols, points = [], [], []
+    for t, q in zip(tris, px):
+        x0, y0 = np.maximum(np.floor(q.min(0)).astype(int) - 1, 0)
+        x1, y1 = np.minimum(np.ceil(q.max(0)).astype(int) + 2, size)
+        gx, gy = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1))
+        d = (q[1, 1] - q[2, 1]) * (q[0, 0] - q[2, 0]) + (q[2, 0] - q[1, 0]) * (q[0, 1] - q[2, 1])
+        if abs(d) < 1e-9:
+            continue
+        a = ((q[1, 1] - q[2, 1]) * (gx + 0.5 - q[2, 0]) + (q[2, 0] - q[1, 0]) * (gy + 0.5 - q[2, 1])) / d
+        b = ((q[2, 1] - q[0, 1]) * (gx + 0.5 - q[2, 0]) + (q[0, 0] - q[2, 0]) * (gy + 0.5 - q[2, 1])) / d
+        inside = (a > -0.02) & (b > -0.02) & (a + b < 1.02)
+        a, b = a[inside][:, None], b[inside][:, None]
+        rows.append(gy[inside])
+        cols.append(gx[inside])
+        points.append(co[t[0]] * a + co[t[1]] * b + co[t[2]] * (1 - a - b))
+    rows, cols, points = np.concatenate(rows), np.concatenate(cols), np.concatenate(points)
+    colour, known = np.zeros((len(points), 3)), np.zeros(len(points), bool)
+    for corners, lookup in layers:
+        tree = BVHTree.FromPolygons(corners.reshape(-1, 3).tolist(), np.arange(len(corners) * 3).reshape(-1, 3).tolist())
+        todo = np.nonzero(~known)[0]
+        hits = [tree.find_nearest(Vector(points[i]), far) for i in todo]
+        ok = np.array([q[0] is not None for q in hits])
+        at = np.array([q[0] for q, k in zip(hits, ok) if k])
+        tri = np.array([q[2] for q, k in zip(hits, ok) if k])
+        p, q, r = corners[tri, 0], corners[tri, 1], corners[tri, 2]
+        n = np.cross(q - p, r - p)
+        area = np.maximum((n * n).sum(1), 1e-18)
+        wa, wb = (np.cross(q - at, r - at) * n).sum(1) / area, (np.cross(r - at, p - at) * n).sum(1) / area
+        colour[todo[ok]] = lookup(tri, np.stack([wa, wb, 1 - wa - wb], 1))
+        known[todo[ok]] = True
+    image, weight = np.zeros((size, size, 3)), np.zeros((size, size, 1))
+    image[rows[known], cols[known]], weight[rows[known], cols[known]] = colour[known], 1
+    print("BAKE", len(points), "texels,", f"{known.mean():.1%} from source skin")
+
+    def spread(a, r):
+        for axis in (0, 1):
+            c = np.cumsum(np.concatenate([np.zeros_like(np.take(a, [0], axis)), np.repeat(np.take(a, [0], axis), r, axis), a, np.repeat(np.take(a, [-1], axis), r, axis)], axis), axis)
+            k = 2 * r + 1
+            a = (np.take(c, range(k, c.shape[axis]), axis) - np.take(c, range(0, c.shape[axis] - k), axis)) / k
+        return a
+
+    # Widening blurs: each pixel takes the sharpest one that has any skin in it.
+    filled, have = image * weight, weight[..., 0] > 0
+    for r in (3, 8, 20, 60, 200):
+        w = spread(spread(weight, r), r)
+        near = spread(spread(image * weight, r), r) / np.maximum(w, 1e-6)
+        fresh = ~have & (w[..., 0] > 1e-3)
+        filled[fresh] = near[fresh]
+        have |= fresh
+    return spread(filled, 2), lo, span

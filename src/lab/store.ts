@@ -41,7 +41,7 @@ export const useLab = create<LabState>((set, get) => {
     jobs.sort((a, b) => rank(a) - rank(b));
     for (const { s, m } of jobs) {
       labPool()
-        .run({ body, kind: garment.kind, fabricId: garment.fabricId, size: s, move: m }, group)
+        .run({ body, kind: garment.kind, cut: garment.cut, fabricId: garment.fabricId, size: s, move: m }, group)
         .then((r) => {
           if (group !== String(run)) return;
           const results = { ...get().results, [key(s.label, m)]: r };

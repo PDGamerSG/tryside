@@ -44,6 +44,8 @@ export interface Garment {
   id: string;
   title: string;
   kind: GarmentKind;
+  /** Trousers that stay close to the calf instead of falling straight. */
+  cut?: "slim";
   sex: BodySex | "unisex";
   fabricId: string;
   sizes: GarmentSize[];
@@ -81,6 +83,8 @@ export interface GarmentTemplate {
   /** Circumference of the template itself in each zone, centimetres. */
   templateGirths: Partial<Record<Zone, number>>;
   templateLengthCm: number;
+  /** Tops and dresses: tape heights in metres, and the template's own girth in cm at each height y. */
+  seam?: { tapes: Record<"bust" | "waist" | "hip", number>; y: number[]; cm: number[] };
   /** Four bone indices and four weights per vertex. */
   skinIndex: number[];
   skinWeight: number[];
