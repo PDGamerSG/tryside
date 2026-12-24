@@ -11,6 +11,10 @@ describe("trousers on a real body", () => {
     for (const l of looks) expect(l.rideUpCm).toBeLessThan(5);
   }, 60_000);
 
+  it("a slim leg sits and climbs", () => {
+    for (const move of ["sit", "climb"] as const) expectWearable(wear("stretch-jean-f", move, ["S", "M", "L"]));
+  }, 60_000);
+
   it("wool trousers climb", () => {
     expectWearable(wear("wool-trouser-m", "climb", ["S", "XL"]));
   }, 60_000);

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MOVES, type BodySex, type GarmentTemplate } from "@/contracts";
+import { armPose, carryArms } from "./arms";
 import { readSkeleton } from "./glb";
 import { buildMotion } from "./motion";
 import { shapeBody, tapeGirth, type Collider } from "./shape";
@@ -56,6 +57,51 @@ describe.each<BodySex>(["f", "m"])("body %s", (sex) => {
       }
     }
   });
+
+  it.each(sex === "f"
+    ? [[150, 80, 62, 86], [165, 92, 74, 100], [165, 112, 96, 120], [185, 115, 100, 122]]
+    : [[160, 116, 108, 112], [176, 100, 86, 100], [176, 118, 108, 116], [190, 92, 74, 90]])("rests its hands on its lap at %i cm and %i / %i / %i", (heightCm, bust, waist, hip) => {
+    const shape = shapeBody(collider, { sex, heightCm, girths: { bust, waist, hip } });
+    const { clip } = carryArms(skeleton, skeleton.clips.sit, armPose(collider, shape, skeleton));
+    const mo = buildMotion(collider, shape, clip, json<GarmentTemplate>(`garments/trousers-${sex}.json`));
+    const n = mo.bodyVertexCount, f = Math.floor(clip.frames / 2), bones = skeleton.bones.length;
+    const heights = skeleton.bones.flatMap((name, b) => {
+      if (!/Hand(Index|Middle|Ring|Pinky)\d$/.test(name)) return [];
+      const at = [0, 1, 2].map((k) => clip.joints[(f * bones + b) * 3 + k] * shape.scale);
+      let near = Infinity, height = 0;
+      for (let v = 0; v < n; v++) {
+        if (mo.arms![v]) continue;
+        const d = at.map((x, k) => x - mo.bodyPositions[(f * n + v) * 3 + k]), size = Math.hypot(...d);
+        if (size < near) { near = size; height = d.reduce((sum, x, k) => sum + x * mo.bodyNormals[(f * n + v) * 3 + k], 0); }
+      }
+      return [height * 100];
+    });
+    // The joints run through the middle of the fingers, so 4.5 cm leaves room for flesh and cloth.
+    expect(Math.min(...heights)).toBeGreaterThan(4.3);
+    expect(Math.min(...heights)).toBeLessThan(4.9);
+  });
+
+  // Bodies share one set of moves, so wide hips would otherwise swallow the hands.
+  it.each(sex === "f"
+    ? [[150, 80, 62, 86], [165, 92, 74, 100], [165, 112, 96, 120], [185, 115, 100, 122]]
+    : [[160, 116, 108, 112], [176, 100, 86, 100], [176, 118, 108, 116], [190, 92, 74, 90]])("walks with its hands outside its hips at %i cm and %i / %i / %i", (heightCm, bust, waist, hip) => {
+    const shape = shapeBody(collider, { sex, heightCm, girths: { bust, waist, hip } });
+    const { clip } = carryArms(skeleton, skeleton.clips.walk, armPose(collider, shape, skeleton));
+    const mo = buildMotion(collider, shape, clip, json<GarmentTemplate>(`garments/trousers-${sex}.json`));
+    const n = mo.bodyVertexCount, all = Array.from({ length: n }, (_, v) => v);
+    const hands = all.filter((v) => mo.arms![v] === 2), trunk = all.filter((v) => !mo.arms![v]);
+    let least = Infinity;
+    for (let f = 0; f < mo.frames; f += 6) for (const h of hands) {
+      const gap = (b: number) => [0, 1, 2].map((k) => mo.bodyPositions[(f * n + h) * 3 + k] - mo.bodyPositions[(f * n + b) * 3 + k]);
+      let near = Infinity, height = 0;
+      for (const b of trunk) {
+        const d = gap(b), size = Math.hypot(...d);
+        if (size < near) { near = size; height = d.reduce((sum, x, k) => sum + x * mo.bodyNormals[(f * n + b) * 3 + k], 0); }
+      }
+      least = Math.min(least, height);
+    }
+    expect(least * 100).toBeGreaterThan(0.7);
+  }, 30_000);
 
   it("keeps the feet on the floor and the body whole through each move", () => {
     const shape = shapeBody(collider, { sex, heightCm: collider.heightCm, girths: {} });

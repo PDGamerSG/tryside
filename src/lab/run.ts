@@ -1,4 +1,5 @@
 import type { BodyMotion, GarmentTemplate, Move, Zone } from "@/contracts";
+import { armPose, carryArms } from "@/body/arms";
 import { readSkeleton, type Skeleton } from "@/body/glb";
 import { buildMotion } from "@/body/motion";
 import { bodyGirths, vertexStrain, zoneStrains } from "@/body/demand";
@@ -54,6 +55,7 @@ function iron(positions: Float32Array, template: GarmentTemplate, frames: number
   const count = new Float32Array(n);
   for (let i = 0; i < pairs.length; i += 2) count[pairs[i]]++;
   // An open edge has no cloth on its far side to steady it, so it gets extra rounds along its line.
+  // These grow back as well, or a neckline would shrink by a tenth and cut into the neck.
   const rim: number[] = [];
   for (let i = 0; i < pairs.length; i += 2) if (edge[pairs[i]] && edge[pairs[i + 1]]) rim.push(pairs[i], pairs[i + 1]);
   const rimVerts = [...new Set(rim.filter((_, i) => i % 2 === 0))];
@@ -75,7 +77,7 @@ function iron(positions: Float32Array, template: GarmentTemplate, frames: number
     for (let r = 0; r < 24; r++) {
       for (const v of rimVerts) sum[v * 3] = sum[v * 3 + 1] = sum[v * 3 + 2] = 0;
       for (let i = 0; i < rim.length; i += 2) for (let c = 0; c < 3; c++) sum[rim[i] * 3 + c] += positions[o + rim[i + 1] * 3 + c];
-      for (const v of rimVerts) for (let c = 0; c < 3; c++) positions[o + v * 3 + c] += 0.5 * (sum[v * 3 + c] / count[v] - positions[o + v * 3 + c]);
+      for (const v of rimVerts) for (let c = 0; c < 3; c++) positions[o + v * 3 + c] += (r % 2 ? -0.52 : 0.5) * (sum[v * 3 + c] / count[v] - positions[o + v * 3 + c]);
     }
   }
 }
@@ -93,7 +95,7 @@ function clearSeat(positions: Float32Array, top: number, scale: number) {
   }
 }
 
-interface Prepared { shape: BodyShape; motion: BodyMotion; girths: Record<Zone, Float32Array> }
+interface Prepared { shape: BodyShape; turns: Float32Array; motion: BodyMotion; girths: Record<Zone, Float32Array> }
 export type Memo = Map<string, Prepared>;
 
 const now = () => performance.now();
@@ -102,12 +104,13 @@ export function runJob(job: LabJob, assets: Assets, memo: Memo = new Map()): Lab
   const start = now();
   const fabric = getFabric(job.fabricId);
   if (!fabric) throw new Error(`Unknown fabric ${job.fabricId}`);
-  const key = JSON.stringify([job.body, job.kind, job.move]);
+  const key = JSON.stringify([job.body, assets.template.id, job.move]);
   let known = memo.get(key);
   if (!known) {
     const shape = shapeBody(assets.collider, job.body);
-    const motion = buildMotion(assets.collider, shape, assets.skeleton.clips[job.move], assets.template);
-    known = { shape, motion, girths: bodyGirths(assets.collider, shape, motion, morphed(assets.collider, shape.morphs), assets.skeleton.clips[job.move]) };
+    const { clip, turns } = carryArms(assets.skeleton, assets.skeleton.clips[job.move], armPose(assets.collider, shape, assets.skeleton));
+    const motion = buildMotion(assets.collider, shape, clip, assets.template);
+    known = { shape, turns, motion, girths: bodyGirths(assets.collider, shape, motion, morphed(assets.collider, shape.morphs), clip) };
     if (memo.size > 5) memo.delete(memo.keys().next().value!);
     memo.set(key, known);
   }
@@ -128,7 +131,7 @@ export function runJob(job: LabJob, assets: Assets, memo: Memo = new Map()): Lab
   return {
     move: job.move, size: job.size.label, fps: known.motion.fps, frames: known.motion.frames,
     vertices: assets.template.positions.length / 3, positions: p, strain: s, summary,
-    shape: known.shape, propY, ms: now() - start,
+    shape: known.shape, turns: known.turns, propY, ms: now() - start,
   };
 }
 

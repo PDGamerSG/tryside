@@ -4,6 +4,7 @@ import { labelBody, partsOfCloth } from "./bodyParts";
 import { StrainMeter, measureRideUp } from "./measure";
 import { THICKNESS, restShape } from "./rest";
 import { RingMeter, summariseRings } from "./rings";
+import { squeezeOf } from "./squeeze";
 import { buildTopology, colourOrder } from "./topology";
 
 /**
@@ -28,6 +29,16 @@ const TENSION_AT_MAX = 60;
 const SLACK_GAIN = 0.1;
 /** Cloth pulled on the bias shears easily. Relative to pulling along the threads. */
 const BIAS_GAIN = 0.1;
+/**
+ * Where the skeleton squeezes the cloth, bending changes over from springs between triangle tips to
+ * a pull that opens folds. The springs also resist squashing. That gives loose cloth its folds, but
+ * on a raised shoulder there is far more cloth than room and they roll it up into a standing flap.
+ * These are the shares of shortening where the change starts and where it is complete.
+ */
+const SQUEEZE_FROM = 0.2;
+const SQUEEZE_FULL = 0.3;
+/** Newtons per metre on a pair folded right over. It grows with the square of the fold, so soft folds stay. */
+const CREASE = 80;
 /** Stitching keeps a hem line even. Share of the unevenness removed per step. */
 const RIM_SMOOTHING = 0.2;
 /** Per second. Cloth motion is measured against the body, so this calms it without holding it back. */
@@ -106,13 +117,25 @@ export function simulate(input: SimInput, onProgress?: (fraction: number) => voi
     shareA[e] = wa / (wa + wb);
   }
 
-  const { bendPairs, bendRest, tetherPairs, tetherRest } = topo;
+  const { bendVerts, bendShare, bendSpan, bendRest, tetherPairs, tetherRest } = topo;
   const bendCount = bendRest.length;
   const bendGain = new Float64Array(bendCount);
   const bendStiffness = 0.1 + 5 * fabric.bend * fabric.bend;
+  const creaseGain = new Float64Array(bendCount);
+  /** How far each of the four corners moves when a pair opens, and how easily the whole pair does. */
+  const openMove = new Float64Array(bendCount * 4);
+  const openEase = new Float64Array(bendCount);
+  const squeeze = squeezeOf(edges, targets, frames, n);
   for (let b = 0; b < bendCount; b++) {
-    const w = invMass[bendPairs[b * 2]] + invMass[bendPairs[b * 2 + 1]];
-    bendGain[b] = 0.5 * (w / (w + 1 / (bendStiffness * dt2)));
+    const squeezed = (squeeze[bendVerts[b * 4]] + squeeze[bendVerts[b * 4 + 1]]) / 2;
+    const change = Math.min(1, Math.max(0, (squeezed - SQUEEZE_FROM) / (SQUEEZE_FULL - SQUEEZE_FROM)));
+    const w = invMass[bendVerts[b * 4 + 2]] + invMass[bendVerts[b * 4 + 3]];
+    bendGain[b] = (1 - change) * 0.5 * (w / (w + 1 / (bendStiffness * dt2)));
+    creaseGain[b] = (change * CREASE * dt2) / (bendSpan[b] * bendSpan[b] + 1e-12);
+    for (let k = b * 4; k < b * 4 + 4; k++) {
+      openMove[k] = invMass[bendVerts[k]] * bendShare[k];
+      openEase[b] += openMove[k] * bendShare[k];
+    }
   }
   const tetherCount = tetherRest.length;
 
@@ -244,15 +267,35 @@ export function simulate(input: SimInput, onProgress?: (fraction: number) => voi
 
   function solveBending(): void {
     for (let i = 0; i < bendCount; i++) {
-      const a = bendPairs[i * 2] * 3, b = bendPairs[i * 2 + 1] * 3;
-      const dx = x[a] - x[b], dy = x[a + 1] - x[b + 1], dz = x[a + 2] - x[b + 2];
-      const l2 = dx * dx + dy * dy + dz * dz;
-      const r = bendRest[i];
-      if (l2 >= r * r || l2 < 1e-12) continue;
-      const l = Math.sqrt(l2);
-      const s = ((l - r) / l) * bendGain[i];
-      x[a] -= dx * s; x[a + 1] -= dy * s; x[a + 2] -= dz * s;
-      x[b] += dx * s; x[b + 1] += dy * s; x[b + 2] += dz * s;
+      if (bendGain[i] > 0) pushTipsApart(i);
+      if (creaseGain[i] > 0) openFold(i);
+    }
+  }
+
+  function pushTipsApart(i: number): void {
+    const a = bendVerts[i * 4 + 2] * 3, b = bendVerts[i * 4 + 3] * 3;
+    const dx = x[a] - x[b], dy = x[a + 1] - x[b + 1], dz = x[a + 2] - x[b + 2];
+    const l2 = dx * dx + dy * dy + dz * dz;
+    const r = bendRest[i];
+    if (l2 >= r * r || l2 < 1e-12) return;
+    const l = Math.sqrt(l2);
+    const s = ((l - r) / l) * bendGain[i];
+    x[a] -= dx * s; x[a + 1] -= dy * s; x[a + 2] -= dz * s;
+    x[b] += dx * s; x[b + 1] += dy * s; x[b + 2] += dz * s;
+  }
+
+  /** Evenly squashed cloth feels nothing here, and a pair folded right over still opens. */
+  function openFold(i: number): void {
+    let fx = 0, fy = 0, fz = 0;
+    for (let k = i * 4; k < i * 4 + 4; k++) {
+      const v = bendVerts[k] * 3, share = bendShare[k];
+      fx += share * x[v]; fy += share * x[v + 1]; fz += share * x[v + 2];
+    }
+    const pull = creaseGain[i] * (fx * fx + fy * fy + fz * fz);
+    const g = pull / (1 + pull * openEase[i]);
+    for (let k = i * 4; k < i * 4 + 4; k++) {
+      const v = bendVerts[k] * 3, m = g * openMove[k];
+      x[v] -= m * fx; x[v + 1] -= m * fy; x[v + 2] -= m * fz;
     }
   }
 

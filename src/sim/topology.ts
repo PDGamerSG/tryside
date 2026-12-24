@@ -10,7 +10,13 @@ export interface Topology {
   rim: Uint8Array;
   /** Rim vertices in order, one list per opening. */
   loops: number[][];
-  bendPairs: Int32Array;
+  /** Two triangles that share an edge: the ends of that edge, then the two tips. */
+  bendVerts: Int32Array;
+  /** Weights for those four vertices. The weighted sum is zero while the two triangles lie flat. */
+  bendShare: Float64Array;
+  /** Length of that sum when the pair is folded right over, metres. */
+  bendSpan: Float64Array;
+  /** Distance between the two tips when the pair lies flat, metres. */
   bendRest: Float64Array;
   /** Vertices joined by a straight run of lengthwise edges, with the length of that run. */
   tetherPairs: Int32Array;
@@ -42,7 +48,9 @@ export function buildTopology(template: GarmentTemplate, rest: RestShape): Topol
   const edgeArea = new Float64Array(edgeCount);
   const sides = new Uint8Array(edgeCount);
   const wings = new Map<number, number>();
-  const bendPairs: number[] = [];
+  const bendVerts: number[] = [];
+  const bendShare: number[] = [];
+  const bendSpan: number[] = [];
   const bendRest: number[] = [];
 
   for (let t = 0; t < triangles.length; t += 3) {
@@ -65,8 +73,18 @@ export function buildTopology(template: GarmentTemplate, rest: RestShape): Topol
       if (other === undefined) {
         wings.set(k, tip);
       } else if (other !== tip) {
-        bendPairs.push(other, tip);
-        bendRest.push(flatSpan(lengthOf(a, b), lengthOf(a, other), lengthOf(b, other), lengthOf(a, tip), lengthOf(b, tip)));
+        const base = lengthOf(a, b);
+        const one = apex(base, lengthOf(a, other), lengthOf(b, other));
+        const two = apex(base, lengthOf(a, tip), lengthOf(b, tip));
+        const height = Math.max(1e-6, one.height + two.height);
+        // Laid flat, the line between the tips crosses the shared edge's line at one point. Written
+        // once from the edge and once from the tips, its two places part only when the pair folds.
+        const s = two.height / height;
+        const at = (one.along * s + two.along * (1 - s)) / base;
+        bendVerts.push(a, b, other, tip);
+        bendShare.push(1 - at, at, -s, s - 1);
+        bendSpan.push((2 * one.height * two.height) / height);
+        bendRest.push(Math.hypot(one.along - two.along, height));
       }
     }
   }
@@ -78,7 +96,9 @@ export function buildTopology(template: GarmentTemplate, rest: RestShape): Topol
     edgeArea,
     rim,
     loops: rimLoops(edges, rim),
-    bendPairs: Int32Array.from(bendPairs),
+    bendVerts: Int32Array.from(bendVerts),
+    bendShare: Float64Array.from(bendShare),
+    bendSpan: Float64Array.from(bendSpan),
     bendRest: Float64Array.from(bendRest),
     ...tethers,
   };
@@ -107,13 +127,10 @@ function rimLoops(edges: ArrayLike<number>, rim: Uint8Array): number[][] {
   return loops;
 }
 
-/** Distance between the tips of two triangles sharing an edge when both lie flat. */
-function flatSpan(base: number, a0: number, b0: number, a1: number, b1: number): number {
-  const x0 = (base * base + a0 * a0 - b0 * b0) / (2 * base);
-  const x1 = (base * base + a1 * a1 - b1 * b1) / (2 * base);
-  const y0 = Math.sqrt(Math.max(0, a0 * a0 - x0 * x0));
-  const y1 = Math.sqrt(Math.max(0, a1 * a1 - x1 * x1));
-  return Math.hypot(x0 - x1, y0 + y1);
+/** Where the tip of a triangle sits: how far along its base, and how high above it. */
+function apex(base: number, a: number, b: number): { along: number; height: number } {
+  const along = (base * base + a * a - b * b) / (2 * base);
+  return { along, height: Math.sqrt(Math.max(0, a * a - along * along)) };
 }
 
 /**

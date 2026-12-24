@@ -30,7 +30,13 @@ const RIDE_NOTICED = 5;
 const RIDE_ANNOYING = 10;
 /** Strain steps smaller than this are within what the simulation can tell apart. */
 const RESOLUTION = 0.01;
+/** Scores nearer than this could swap places on rounding alone. */
 const TOO_CLOSE = 3;
+/**
+ * Below this a size is comfortable but close to its limit. Stretchy cloth can be worn far smaller
+ * than anyone would buy it, so the advice looks for real ease before settling for "it goes on".
+ */
+const RELAXED = 90;
 
 const WHEN: Record<Move, string> = {
   walk: "when you walk",
@@ -166,7 +172,7 @@ export function buildReport(
   const fitted = tested.filter((s) => wearable(s) && !s.baggy);
   const good = fitted.filter((s) => s.verdict === "good");
   const byScore = [...fitted].sort((a, b) => b.score - a.score);
-  let pick: SizeRating | undefined = good[0];
+  let pick: SizeRating | undefined = good.find((s) => s.score >= RELAXED) ?? [...good].sort((a, b) => b.score - a.score)[0];
 
   if (!pick && byScore.length > 1 && byScore[0].score - byScore[1].score < TOO_CLOSE) {
     const [a, b] = byScore;
@@ -187,12 +193,22 @@ export function buildReport(
 
   const reasons = [describe(pick, body.sex)];
   const index = tested.indexOf(pick);
-  if (index > 0) reasons.push(describe(tested[index - 1], body.sex));
+  const smaller = tested[index - 1];
   const larger = tested[index + 1];
+  // The ease rule draws a sharp line. When a score lands beside it, the next size is as good an answer.
+  const works = (s: SizeRating | undefined) => s?.verdict === "good" && !s.baggy;
+  const rival = pick.verdict !== "good" ? undefined
+    : works(smaller) && smaller.score < RELAXED && smaller.score > RELAXED - TOO_CLOSE ? smaller
+    : works(larger) && Math.abs(pick.score - RELAXED) < TOO_CLOSE ? larger : undefined;
+  if (rival) {
+    const [close, roomy] = rival === smaller ? [rival, pick] : [pick, rival];
+    reasons.push(`It is close between ${close.size} and ${roomy.size}. ${close.size} sits nearer the body, and ${roomy.size} gives more room.`);
+  }
+  if (smaller && rival !== smaller) reasons.push(smaller.verdict === "good" ? `${smaller.size} fits closer to the body and still moves with you.` : describe(smaller, body.sex));
   if (larger?.baggy) reasons.push(`${larger.size} would look loose on you.`);
-  else if (larger && pick.verdict === "good" && larger.verdict === "good") reasons.push(`${larger.size} works too if you like more room.`);
+  else if (larger && rival !== larger && pick.verdict === "good" && larger.verdict === "good") reasons.push(`${larger.size} works too if you like more room.`);
 
-  let doubts = 0;
+  let doubts = rival ? 1 : 0;
   if (pick.verdict !== "good") doubts++;
   if (pick.moves.length < MOVES.length) {
     doubts++;

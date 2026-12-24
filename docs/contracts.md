@@ -8,7 +8,7 @@ Six girth zones: `bust`, `waist`, `hip`, `thigh`, `upperarm`, `neck`. A garment 
 
 ## Garment template (`public/garments/<id>.json`)
 
-A clean single-layer mesh that lies on the neutral body in the bind pose. Each edge stores how much of its length runs around the body (`du`) and how much runs along it (`dv`). For a chosen size the solver scales `du` by garment girth divided by template girth in that edge's zone, and `dv` by the length ratio. That gives the size its true rest shape.
+A clean single-layer mesh that lies on the neutral body in the bind pose. Each edge stores how much of its length runs around the body (`du`) and how much runs along it (`dv`). For a chosen size the solver scales `du` by garment girth divided by template girth in that edge's zone, and `dv` by the length ratio. That gives the size its true rest shape. Tops and dresses also carry `seam`, the pattern's own girth at each height, so girth changes evenly between tapes as it does along a straight side seam. Trousers may have a second file for a `cut`, such as `trousers-slim-f`.
 
 ## Body motion
 

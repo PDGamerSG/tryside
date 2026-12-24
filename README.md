@@ -80,7 +80,7 @@ curl -X POST https://YOUR-HOST/api/v1/fit \
 
 - Ratings are estimates. Fabric values are engineering estimates, not lab measurements, and results have not yet been compared with real people wearing real clothes.
 - There are four garment shapes: tee, shirt, trousers and dress. A garment photo sets colour and print, not the exact cut.
-- The cloth drawing favours stability over exact physics. It uses reduced gravity, so ride-up is probably understated, and sleeves do not collide with the shirt body.
+- The cloth drawing favours stability over exact physics. It uses reduced gravity, so ride-up is probably understated, and sleeves do not collide with the shirt body. Where the body squeezes cloth hard, as on a raised shoulder, the drawing shows it smoother than real cloth would bunch. Small changes in measurements can move a drawn hem by a couple of centimetres on larger bodies.
 - Skin and muscle are not simulated, so the change in girth comes from the skeleton's movement alone.
 - Photos, queues and limits are held in one server process.
 
@@ -97,5 +97,7 @@ curl -X POST https://YOUR-HOST/api/v1/fit \
 | `tools/blender` | Scripts that generate the person, garment patterns and product photos |
 
 ## Licence
+
+Third-party assets and credits are listed in [docs/assets.md](docs/assets.md).
 
 Code is MIT. Scripts in `tools/blender` that import MPFB are GPL-3.0-or-later. The 3D people are generated with [MPFB](https://extensions.blender.org/add-ons/mpfb/) from CC0 MakeHuman assets. Product photos are rendered from Tryside's own garments.

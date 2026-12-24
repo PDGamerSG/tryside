@@ -1,9 +1,10 @@
-import type { BodyMeasurements, GarmentKind, GarmentSize, Move, SimResult } from "@/contracts";
+import type { BodyMeasurements, Garment, GarmentKind, GarmentSize, Move, SimResult } from "@/contracts";
 import type { BodyShape } from "@/body/shape";
 
 export interface LabJob {
   body: BodyMeasurements;
   kind: GarmentKind;
+  cut?: Garment["cut"];
   fabricId: string;
   size: GarmentSize;
   move: Move;
@@ -20,6 +21,8 @@ export interface LabResult {
   strain: Uint8Array;
   summary: Omit<SimResult, "positions" | "strain">;
   shape: BodyShape;
+  /** Turns of the upper arms in each frame, radians, that fit the shared move to this body. See `carryArms`. */
+  turns: Float32Array;
   /** Height of the stool or step the move uses, metres. */
   propY: number | null;
   ms: number;

@@ -1,6 +1,7 @@
 "use client";
 import clsx from "clsx";
 import { MOVES } from "@/contracts";
+import { BackdropPicker } from "@/components/stage/backdrop";
 import { key, useLab } from "@/lab/store";
 import { MOVE_LABEL } from "@/lib/words";
 
@@ -11,7 +12,7 @@ export function Transport() {
   const last = r ? r.frames - 1 : 1;
   const worst = r ? (r.summary.worstFrame / last) * 100 : 0;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 pt-3">
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Move" className="flex rounded-full bg-black/10 p-1">
           {MOVES.map((m) => (
@@ -24,6 +25,7 @@ export function Transport() {
         <button aria-pressed={heat} onClick={() => set({ heat: !heat })} className={clsx("min-h-11 rounded-full px-4 text-[0.95rem] font-semibold", heat ? "bg-ink text-paper" : "shadow-[inset_0_0_0_2px_#000]")}>
           {heat ? "Strain shown" : "Show strain"}
         </button>
+        <BackdropPicker />
       </div>
       <div className="flex items-center gap-3">
         <button onClick={() => set({ playing: !playing })} aria-label={playing ? "Pause" : "Play"} className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper active:scale-95">

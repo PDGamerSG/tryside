@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { expect } from "vitest";
+import { armPose, carryArms } from "../body/arms";
 import { readSkeleton, type Skeleton } from "../body/glb";
 import { buildMotion } from "../body/motion";
 import { shapeBody, type Collider } from "../body/shape";
 import { ZONES, type BodyMeasurements, type BodyMotion, type GarmentTemplate, type Move, type SimResult } from "../contracts";
 import { getFabric } from "../fit/fabrics";
-import { getGarment } from "../lib/catalog";
+import { getGarment, templatePath } from "../lib/catalog";
 import { restShape } from "./rest";
 import { simulate } from "./solver";
 
@@ -44,6 +45,8 @@ export interface Look {
   shakeMm: number;
   /** Share of trunk cloth beside a forearm or hand that lies outside it, so the arm is trapped. */
   trapped: number;
+  /** Most sharply folded cloth on top of the shoulders in any frame, centimetres of fold line. */
+  shoulderFoldCm: number;
   finite: boolean;
   ms: number;
 }
@@ -82,9 +85,46 @@ function trappedShare(result: SimResult, template: GarmentTemplate, motion: Body
   return beside ? outside / beside : 0;
 }
 
+/** Lowest cloth that counts as the top of the shoulder in the standing template, metres. */
+const SHOULDER_FLOOR = { f: 1.36, m: 1.4 };
+/** Cloth this close to the middle of the body is neckline, metres. */
+const NECK_HALF_WIDTH = 0.05;
+const SHARP_FOLD = Math.cos((50 * Math.PI) / 180);
+
+/** A roll of cloth standing beside the neck shows up as long lines where triangles turn sharply. */
+function shoulderFoldCm(result: SimResult, template: GarmentTemplate, sex: "f" | "m"): number {
+  const { triangles, positions } = template, n = positions.length / 3;
+  const pairs: number[][] = [], open = new Map<string, number>();
+  for (let t = 0; t < triangles.length; t++) {
+    const first = t - (t % 3), a = triangles[t], b = triangles[first + ((t + 1) % 3)];
+    if (positions[a * 3 + 1] < SHOULDER_FLOOR[sex] || Math.abs(positions[a * 3]) < NECK_HALF_WIDTH) continue;
+    const id = a < b ? `${a},${b}` : `${b},${a}`, other = open.get(id);
+    if (other === undefined) open.set(id, first);
+    else pairs.push([a, b, other, first]);
+  }
+  let worst = 0;
+  for (let f = 0; f < result.frames; f += 3) {
+    const at = (v: number) => result.positions.subarray((f * n + v) * 3, (f * n + v) * 3 + 3);
+    const facing = (t: number) => {
+      const [p, q, r] = [at(triangles[t]), at(triangles[t + 1]), at(triangles[t + 2])];
+      const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], w = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+      const m = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      const size = Math.hypot(...m) || 1;
+      return m.map((k) => k / size);
+    };
+    let folded = 0;
+    for (const [a, b, one, two] of pairs) {
+      const m = facing(one), k = facing(two), p = at(a), q = at(b);
+      if (m[0] * k[0] + m[1] * k[1] + m[2] * k[2] < SHARP_FOLD) folded += Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) * 100;
+    }
+    worst = Math.max(worst, folded);
+  }
+  return worst;
+}
+
 const percentile = (values: Float64Array, q: number) => values.sort()[Math.floor((values.length - 1) * q)];
 
-function look(result: SimResult, template: GarmentTemplate, motion: BodyMotion, rest: ReturnType<typeof restShape>, limit: number, ms: number): Look {
+function look(result: SimResult, template: GarmentTemplate, motion: BodyMotion, rest: ReturnType<typeof restShape>, limit: number, sex: "f" | "m", ms: number): Look {
   const n = template.positions.length / 3;
   const p = result.positions, t = motion.garmentTargets;
   const stray = new Float64Array(n * result.frames);
@@ -111,6 +151,7 @@ function look(result: SimResult, template: GarmentTemplate, motion: BodyMotion, 
     size: result.size, rideUpCm: result.rideUpCm, overstretched: over / counted,
     strayCm: percentile(stray, 0.99), shakeMm: percentile(shake, 0.99),
     trapped: trappedShare(result, template, motion),
+    shoulderFoldCm: shoulderFoldCm(result, template, sex),
     finite: p.every(Number.isFinite) && result.strain.every(Number.isFinite), ms,
   };
 }
@@ -119,17 +160,19 @@ export function wear(garmentId: string, move: Move, sizes: string[]): Look[] {
   const garment = getGarment(garmentId)!;
   const sex = garment.sex as "f" | "m";
   const { collider, skeleton } = bodyOf(sex);
-  const template = json<GarmentTemplate>(`garments/${garment.kind}-${sex}.json`);
-  const motion = buildMotion(collider, shapeBody(collider, BODY[sex]), skeleton.clips[move], template);
+  const template = json<GarmentTemplate>(templatePath(garment, sex).slice(1));
+  const shape = shapeBody(collider, BODY[sex]);
+  const motion = buildMotion(collider, shape, carryArms(skeleton, skeleton.clips[move], armPose(collider, shape, skeleton)).clip, template);
   const fabric = getFabric(garment.fabricId)!;
   return garment.sizes.filter((s) => sizes.includes(s.label)).map((size) => {
     const start = performance.now();
     const result = simulate({ template, size, fabric, motion });
     const ms = performance.now() - start;
-    const seen = look(result, template, motion, restShape(template, size, motion.garmentTargets), fabric.maxStretch, ms);
+    const seen = look(result, template, motion, restShape(template, size, motion.garmentTargets), fabric.maxStretch, sex, ms);
     console.log(
       `${garmentId} ${move} ${size.label}: ride ${seen.rideUpCm.toFixed(1)} cm, stray ${seen.strayCm.toFixed(1)} cm, ` +
-      `shake ${seen.shakeMm.toFixed(1)} mm, over limit ${(seen.overstretched * 100).toFixed(2)}%, trapped ${(seen.trapped * 100).toFixed(1)}%, ${ms.toFixed(0)} ms`,
+      `shake ${seen.shakeMm.toFixed(1)} mm, over limit ${(seen.overstretched * 100).toFixed(2)}%, trapped ${(seen.trapped * 100).toFixed(1)}%, ` +
+      `shoulder folds ${seen.shoulderFoldCm.toFixed(0)} cm, ${ms.toFixed(0)} ms`,
     );
     return seen;
   });

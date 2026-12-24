@@ -3,6 +3,9 @@ import { ZONES, type GarmentSize, type GarmentTemplate, type Zone } from "../con
 /** Gap between skin and the simulated sheet, metres. */
 export const THICKNESS = 0.002;
 
+type SeamZone = "bust" | "waist" | "hip";
+const TRUNK = [ZONES.indexOf("bust"), ZONES.indexOf("waist"), ZONES.indexOf("hip")];
+
 /** Where to look, in order, when a size chart leaves a zone out. */
 const NEIGHBOURS: Record<Zone, readonly Zone[]> = {
   bust: ["waist", "hip"],
@@ -36,6 +39,28 @@ export function girthScales(template: GarmentTemplate, size: GarmentSize): Float
   });
 }
 
+/**
+ * Girth scale for trunk cloth at height y, null outside the tapes.
+ *
+ * One flat scale per zone would cut a jump into the garment where two zones meet: 105 cm of
+ * cloth sewn to 89 cm, 2 cm lower. That step holds a thick roll above the hip. A real top is
+ * sewn with straight side seams, so its girth changes evenly from one tape to the next.
+ */
+function seamScale(template: GarmentTemplate, girth: Float64Array, y: number): number | null {
+  const { seam, templateGirths } = template;
+  if (!seam) return null;
+  const last = seam.y.length - 1;
+  if (y <= seam.y[0] || y >= seam.y[last]) return null;
+  const [lower, upper]: SeamZone[] = y < seam.tapes.waist ? ["hip", "waist"] : ["waist", "bust"];
+  const t = (y - seam.tapes[lower]) / (seam.tapes[upper] - seam.tapes[lower]);
+  const cm = (zone: SeamZone) => girth[ZONES.indexOf(zone)] * (templateGirths[zone] ?? 0);
+  const own = cm(lower) + (cm(upper) - cm(lower)) * t;
+  let k = 0;
+  while (seam.y[k + 1] < y) k++;
+  const s = (y - seam.y[k]) / (seam.y[k + 1] - seam.y[k]);
+  return own / (seam.cm[k] + (seam.cm[k + 1] - seam.cm[k]) * s);
+}
+
 export interface RestShape {
   /** Rest length per template edge. */
   length: Float64Array;
@@ -54,7 +79,9 @@ export function restShape(template: GarmentTemplate, size: GarmentSize, targets?
   const length = new Float64Array(count);
   const girthShare = new Float64Array(count);
   for (let e = 0; e < count; e++) {
-    const du = edgeDu[e] * girth[edgeZone[e]];
+    const y = (positions[edges[e * 2] * 3 + 1] + positions[edges[e * 2 + 1] * 3 + 1]) / 2;
+    const scale = (TRUNK.includes(edgeZone[e]) ? seamScale(template, girth, y) : null) ?? girth[edgeZone[e]];
+    const du = edgeDu[e] * scale;
     const dv = edgeDv[e] * along;
     let l = Math.hypot(du, dv);
     if (!(l > 1e-5)) {

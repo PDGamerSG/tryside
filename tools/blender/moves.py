@@ -11,6 +11,9 @@ from mathutils import Matrix, Quaternion, Vector
 
 FPS = 30
 P = "mixamorig:"
+# Degrees. Hanging arms pull the collarbones down with them. Left level, the shoulders look like balls.
+COLLARBONE_DROP = 12
+FULL_SHRUG = 24
 
 
 def smooth(t):
@@ -73,9 +76,12 @@ def sit(f, n):
 def reach(f, n):
     k = envelope(f, n, 26, 26)
     return dict(
-        l_arm=168 * k, r_arm=168 * k, l_elbow=16 - 6 * k, r_elbow=16 - 6 * k,
+        l_arm=150 * k, r_arm=150 * k, l_elbow=16 - 6 * k, r_elbow=16 - 6 * k,
+        # The upper arm rolls outward as it rises, as a real one must to clear the shoulder.
+        # Without it the skin turns nearly half a circle at the joint and pinches to a point.
+        roll=100 * k,
         # Lifting the shoulders tips raised arms inward, so they open by as much and a little more.
-        shrug=26 * k, open=33 * k, spine=-9 * k, l_ankle=-14 * k, r_ankle=-14 * k, plant="lowest",
+        shrug=FULL_SHRUG * k, open=28 * k, spine=-9 * k, l_ankle=-14 * k, r_ankle=-14 * k, plant="lowest",
     )
 
 
@@ -189,10 +195,13 @@ class Poser:
             out[side + "UpLeg"] = rot("X", -g(s + "hip")) @ rot("Y", self.stance[side] + sign * g("adduct"))
             out[side + "Leg"] = rot("X", g(s + "knee"))
             out[side + "Foot"] = rot("X", -g(s + "ankle"))
-            low = rot("Y", self.lower[side] - sign * g("open"))
+            drop = COLLARBONE_DROP * (1 - min(1, abs(g("shrug")) / FULL_SHRUG))
+            low = rot("Y", self.lower[side] - sign * g("open") - sign * drop)
             flex = g(s + "arm")
-            out[side + "Shoulder"] = rot("Y", -sign * g("shrug"))
-            out[side + "Arm"] = rot("Z", -sign * g(s + "in")) @ rot("X", -flex) @ low
+            out[side + "Shoulder"] = rot("Y", sign * (drop - g("shrug")))
+            along_arm = self.head(side + "ForeArm") - self.head(side + "Arm")
+            roll = Matrix.Rotation(math.radians(sign * g("roll")), 3, along_arm)
+            out[side + "Arm"] = rot("Z", -sign * g(s + "in")) @ rot("X", -flex) @ low @ roll
             axis = low.inverted() @ Vector((1, 0, 0))
             curl, along = self.curl[side]
             turn = self.pronate[side] / 2 + sign * g("palm") / 2
