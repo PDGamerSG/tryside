@@ -216,8 +216,9 @@ export function Human({ sex, kind, template, shape, turns, move, fps, frame }: P
       active.current = move;
     }
     mixer.setTime(Math.min(frame.current / fps, mixerEnd(gltf.animations, move)));
-    const last = turns.length / 2 - 1, f = Math.min(frame.current, last), from = Math.floor(f), to = Math.min(from + 1, last);
-    arms.forEach((swing, side) => swing(turns[from * 2 + side] + (turns[to * 2 + side] - turns[from * 2 + side]) * (f - from)));
+    const last = turns.length / 4 - 1, f = Math.min(frame.current, last), from = Math.floor(f), to = Math.min(from + 1, last);
+    const at = (k: number) => turns[from * 4 + k] + (turns[to * 4 + k] - turns[from * 4 + k]) * (f - from);
+    arms.forEach((turn, side) => turn(at(side * 2), at(side * 2 + 1)));
     const shut = blink(clock.elapsedTime);
     for (const m of lids) m.morphTargetInfluences![m.morphTargetDictionary!.blink] = shut;
   });

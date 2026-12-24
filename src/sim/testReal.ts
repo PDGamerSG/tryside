@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect } from "vitest";
-import { armSwing, swingArms } from "../body/arms";
+import { armPose, carryArms } from "../body/arms";
 import { readSkeleton, type Skeleton } from "../body/glb";
 import { buildMotion } from "../body/motion";
 import { shapeBody, type Collider } from "../body/shape";
@@ -162,7 +162,7 @@ export function wear(garmentId: string, move: Move, sizes: string[]): Look[] {
   const { collider, skeleton } = bodyOf(sex);
   const template = json<GarmentTemplate>(templatePath(garment, sex).slice(1));
   const shape = shapeBody(collider, BODY[sex]);
-  const motion = buildMotion(collider, shape, swingArms(skeleton, skeleton.clips[move], armSwing(collider, shape, skeleton)).clip, template);
+  const motion = buildMotion(collider, shape, carryArms(skeleton, skeleton.clips[move], armPose(collider, shape, skeleton)).clip, template);
   const fabric = getFabric(garment.fabricId)!;
   return garment.sizes.filter((s) => sizes.includes(s.label)).map((size) => {
     const start = performance.now();

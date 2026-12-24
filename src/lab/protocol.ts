@@ -21,7 +21,7 @@ export interface LabResult {
   strain: Uint8Array;
   summary: Omit<SimResult, "positions" | "strain">;
   shape: BodyShape;
-  /** Turn of the left and right upper arm in each frame, radians, that keeps this body's hands off its hips. */
+  /** Turns of the upper arms in each frame, radians, that fit the shared move to this body. See `carryArms`. */
   turns: Float32Array;
   /** Height of the stool or step the move uses, metres. */
   propY: number | null;

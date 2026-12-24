@@ -19,6 +19,12 @@ describe("arm turner", () => {
     expect(facing(bone).angleTo(before.premultiply(new Quaternion().setFromAxisAngle(forward, 0.2)))).toBeLessThan(1e-6);
   });
 
+  it("turns about the forward axis first and the sideways axis second", () => {
+    const bone = arm(), want = facing(bone).premultiply(new Quaternion().setFromAxisAngle(forward, 0.2)).premultiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.3));
+    armTurner(bone)(0.2, -0.3);
+    expect(facing(bone).angleTo(want)).toBeLessThan(1e-6);
+  });
+
   it("does not add up while a move is paused, and follows the move when it plays on", () => {
     const bone = arm(), before = facing(bone), turn = armTurner(bone);
     for (let i = 0; i < 50; i++) turn(0.2);
