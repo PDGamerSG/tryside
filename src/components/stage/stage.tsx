@@ -111,7 +111,7 @@ export default function Stage({ controls = true, wide = false, onDrawn }: { cont
         shadow-camera-left={-1.6} shadow-camera-right={1.6} shadow-camera-top={2.4} shadow-camera-bottom={-0.6} />
       <directionalLight position={[-2.6, 2.6, -2.8]} intensity={1.7} color="#fffaf0" />
       <directionalLight position={[2.2, 1.8, -3]} intensity={0.8} color="#fffaf0" />
-      {BACKDROPS[backdrop].file ? <Suspense fallback={null}><Backdrop id={backdrop} /></Suspense> : <Environment resolution={256} environmentIntensity={0.95}>
+      {BACKDROPS[backdrop].files ? <Suspense fallback={null}><Backdrop id={backdrop} /></Suspense> : <Environment resolution={256} environmentIntensity={0.95}>
         <color attach="background" args={["#6b665c"]} />
         <Lightformer form="rect" intensity={3.2} position={[2.5, 3, 4]} target={[0, 1, 0]} scale={[3.5, 3.5, 1]} />
         <Lightformer form="rect" intensity={0.9} position={[-4, 1.5, 2]} target={[0, 1, 0]} scale={[3, 4, 1]} color="#fff0c8" />

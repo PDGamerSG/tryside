@@ -14,6 +14,12 @@ Everything here may be used commercially and redistributed. The Rocketbox charac
 | Photo Studio Loft Hall, 2K | Loft backdrop | Poly Haven | CC0 | https://polyhaven.com/a/photo_studio_loft_hall |
 | Wooden Stool 01, 1K, packed as GLB | Seat in the sit test | Poly Haven | CC0 | https://polyhaven.com/a/wooden_stool_01 |
 
+The backdrops are not stored as the original `.hdr` files. `tools/backdrops/pack.mts` packs each one into two WebP pictures and a small JSON file, which together are about 0.4 MB instead of 9.1 MB. To change one, download the `.hdr` from its source and run:
+
+```bash
+pnpm tsx tools/backdrops/pack.mts <in.hdr> public/backdrops <name>
+```
+
 ## Checked and not used
 
 - **MetaHuman:** Epic's own pages disagree on whether the character files may be served outside Unreal Engine.
