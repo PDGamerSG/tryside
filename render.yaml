@@ -3,8 +3,8 @@ services:
   - type: web
     runtime: node
     name: tryside
-    # Free servers sleep after 15 minutes without visitors. "0.5c-512mb" stays awake.
-    plan: free
+    # $7 a month and always awake. "free" costs nothing but sleeps after 15 minutes without visitors.
+    plan: 0.5c-512mb
     # Clothsy's API runs next to this region, and every try-on makes several calls there.
     region: virginia
     branch: main
