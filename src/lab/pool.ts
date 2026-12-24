@@ -1,6 +1,7 @@
-import type { FromWorker, LabJob, LabResult } from "./protocol";
+import type { FromWorker, LabJob, LabResult, MeasureJob, Measured } from "./protocol";
 
-interface Waiting { id: number; job: LabJob; group: string; done: (r: LabResult) => void; fail: (e: Error) => void }
+type Answer = LabResult | Measured[];
+interface Waiting { id: number; job: LabJob | MeasureJob; group: string; done: (r: Answer) => void; fail: (e: Error) => void }
 
 /** A small worker pool. Jobs run in order of arrival, and a whole group can be dropped at once. */
 class LabPool {
@@ -11,13 +12,19 @@ class LabPool {
   private started = 0;
   private readonly limit = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
 
-  run(job: LabJob, group: string, first = false): Promise<LabResult> {
+  run(job: LabJob, group: string): Promise<LabResult>;
+  run(job: MeasureJob, group: string): Promise<Measured[]>;
+  run(job: LabJob | MeasureJob, group: string): Promise<Answer> {
     return new Promise((done, fail) => {
-      const item = { id: this.next++, job, group, done, fail };
-      if (first) this.queue.unshift(item);
-      else this.queue.push(item);
+      this.queue.push({ id: this.next++, job, group, done, fail });
       this.pump();
     });
+  }
+
+  /** Moves waiting jobs to the front, keeping their order. */
+  hurry(wanted: (job: LabJob | MeasureJob) => boolean) {
+    const urgent = this.queue.filter((w) => wanted(w.job));
+    if (urgent.length) this.queue = [...urgent, ...this.queue.filter((w) => !urgent.includes(w))];
   }
 
   drop(group: string) {

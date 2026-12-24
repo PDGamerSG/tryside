@@ -60,17 +60,23 @@ export function drapeTemplate(collider: Collider, shaped: Float32Array, template
   return out;
 }
 
+/** The shaped body's skin in every frame, without cloth or directions. */
+export function moveBody(collider: Collider, shape: BodyShape, rest: Float32Array, clip: Clip): Pick<BodyMotion, "frames" | "bodyVertexCount" | "bodyPositions"> {
+  const bones = clip.matrices.length / clip.frames / 16, bodyPositions = new Float32Array(clip.frames * rest.length);
+  for (let f = 0; f < clip.frames; f++) skin(bodyPositions, f * rest.length, rest, collider.skinIndex, collider.skinWeight, clip.matrices, f * bones * 16, shape.scale);
+  return { frames: clip.frames, bodyVertexCount: rest.length / 3, bodyPositions };
+}
+
 export function buildMotion(collider: Collider, shape: BodyShape, clip: Clip, template: GarmentTemplate): BodyMotion {
   const rest = morphed(collider, shape.morphs);
   const cloth = drapeTemplate(collider, rest, template);
   const count = rest.length / 3, bones = clip.matrices.length / clip.frames / 16;
   const arms = armParts(collider);
-  const bodyPositions = new Float32Array(clip.frames * rest.length);
+  const { bodyPositions } = moveBody(collider, shape, rest, clip);
   const bodyNormals = new Float32Array(clip.frames * rest.length);
   const garmentTargets = new Float32Array(clip.frames * cloth.length);
   for (let f = 0; f < clip.frames; f++) {
     const m = f * bones * 16;
-    skin(bodyPositions, f * rest.length, rest, collider.skinIndex, collider.skinWeight, clip.matrices, m, shape.scale);
     normals(bodyNormals, f * rest.length, bodyPositions, collider.triangles, count);
     skin(garmentTargets, f * cloth.length, cloth, template.skinIndex, template.skinWeight, clip.matrices, m, shape.scale);
   }

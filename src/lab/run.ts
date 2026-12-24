@@ -1,12 +1,12 @@
-import type { BodyMotion, GarmentTemplate, Move, Zone } from "@/contracts";
-import { armPose, carryArms } from "@/body/arms";
+import { MOVES, type BodyMeasurements, type BodyMotion, type GarmentKind, type GarmentSize, type GarmentTemplate, type Move, type Zone } from "@/contracts";
+import { armPose, carryArms, type ArmPose } from "@/body/arms";
 import { readSkeleton, type Skeleton } from "@/body/glb";
-import { buildMotion } from "@/body/motion";
+import { buildMotion, moveBody } from "@/body/motion";
 import { bodyGirths, vertexStrain, zoneStrains } from "@/body/demand";
 import { morphed, shapeBody, type BodyShape, type Collider } from "@/body/shape";
 import { getFabric } from "@/fit/fabrics";
 import { simulate } from "@/sim/solver";
-import { POSITION_UNIT, SEAT, STRAIN_UNIT, type LabJob, type LabResult } from "./protocol";
+import { POSITION_UNIT, SEAT, STRAIN_UNIT, type LabJob, type LabResult, type Measured, type MeasureJob } from "./protocol";
 
 export interface Assets {
   collider: Collider;
@@ -95,35 +95,68 @@ function clearSeat(positions: Float32Array, top: number, scale: number) {
   }
 }
 
-interface Prepared { shape: BodyShape; turns: Float32Array; motion: BodyMotion; girths: Record<Zone, Float32Array> }
-export type Memo = Map<string, Prepared>;
+interface Person { shape: BodyShape; pose: ArmPose }
+interface Prepared extends Person { turns: Float32Array; motion: BodyMotion; girths: Record<Zone, Float32Array> }
+/** Bodies and moves already worked out, so the next size does not start from nothing. */
+export interface Memo { people: Map<string, Person>; moves: Map<string, Prepared> }
+export const emptyMemo = (): Memo => ({ people: new Map(), moves: new Map() });
+
+function remember<T>(known: Map<string, T>, key: string, limit: number, make: () => T): T {
+  let hit = known.get(key);
+  if (!hit) {
+    hit = make();
+    if (known.size >= limit) known.delete(known.keys().next().value!);
+    known.set(key, hit);
+  }
+  return hit;
+}
+
+function personOf(body: BodyMeasurements, { collider, skeleton }: Omit<Assets, "template">, memo: Memo): Person {
+  return remember(memo.people, JSON.stringify(body), 3, () => {
+    const shape = shapeBody(collider, body);
+    return { shape, pose: armPose(collider, shape, skeleton) };
+  });
+}
+
+/**
+ * How tight a size gets in one move, and when. The verdict comes from how much the moving body
+ * grows, not from the cloth solver's contact forces: it can be checked by hand and never rates a
+ * bigger size tighter. The solver gives the drape and how far the hem rides up.
+ */
+function tightness(move: Move, frames: number, girths: Record<Zone, Float32Array>, size: GarmentSize, kind: GarmentKind): Measured {
+  const zones = zoneStrains(girths, size, kind);
+  const tightest = zones.reduce((a, z) => (z.peak > a.peak ? z : a), zones[0]);
+  return { move, size: size.label, frames, zones, worstFrame: tightest && tightest.peak > 0 ? tightest.frame : Math.floor(frames / 2) };
+}
+
+/** Every size in every move, without the cloth. Takes a fraction of the time of one cloth run. */
+export function measure(job: MeasureJob, assets: Omit<Assets, "template">, memo: Memo = emptyMemo()): Measured[] {
+  const { collider, skeleton } = assets, { shape, pose } = personOf(job.body, assets, memo);
+  const rest = morphed(collider, shape.morphs);
+  return MOVES.flatMap((move) => {
+    const { clip } = carryArms(skeleton, skeleton.clips[move], pose);
+    const girths = bodyGirths(collider, shape, moveBody(collider, shape, rest, clip), rest, clip);
+    return job.sizes.map((size) => tightness(move, clip.frames, girths, size, job.kind));
+  });
+}
 
 const now = () => performance.now();
 
-export function runJob(job: LabJob, assets: Assets, memo: Memo = new Map()): LabResult {
+export function runJob(job: LabJob, assets: Assets, memo: Memo = emptyMemo()): LabResult {
   const start = now();
   const fabric = getFabric(job.fabricId);
   if (!fabric) throw new Error(`Unknown fabric ${job.fabricId}`);
-  const key = JSON.stringify([job.body, assets.template.id, job.move]);
-  let known = memo.get(key);
-  if (!known) {
-    const shape = shapeBody(assets.collider, job.body);
-    const { clip, turns } = carryArms(assets.skeleton, assets.skeleton.clips[job.move], armPose(assets.collider, shape, assets.skeleton));
+  const known = remember(memo.moves, JSON.stringify([job.body, assets.template.id, job.move]), 6, () => {
+    const { shape, pose } = personOf(job.body, assets, memo);
+    const { clip, turns } = carryArms(assets.skeleton, assets.skeleton.clips[job.move], pose);
     const motion = buildMotion(assets.collider, shape, clip, assets.template);
-    known = { shape, turns, motion, girths: bodyGirths(assets.collider, shape, motion, morphed(assets.collider, shape.morphs), clip) };
-    if (memo.size > 5) memo.delete(memo.keys().next().value!);
-    memo.set(key, known);
-  }
+    return { shape, pose, turns, motion, girths: bodyGirths(assets.collider, shape, motion, morphed(assets.collider, shape.morphs), clip) };
+  });
   const cloth = simulate({ template: assets.template, size: job.size, fabric, motion: known.motion });
   const propY = propHeight(assets.collider, known.motion);
   if (job.move === "sit" && propY !== null) clearSeat(cloth.positions, propY - 0.004, known.shape.scale);
   iron(cloth.positions, assets.template, known.motion.frames);
-  // The verdict comes from how much the moving body grows, not from the cloth solver's contact
-  // forces: it can be checked by hand and never rates a bigger size tighter. The solver gives
-  // the drape and how far the hem rides up.
-  const zones = zoneStrains(known.girths, job.size, job.kind);
-  const tightest = zones.reduce((a, z) => (z.peak > a.peak ? z : a), zones[0]);
-  const summary = { move: job.move, size: job.size.label, frames: known.motion.frames, rideUpCm: cloth.rideUpCm, zones, worstFrame: tightest && tightest.peak > 0 ? tightest.frame : Math.floor(known.motion.frames / 2) };
+  const summary = { ...tightness(job.move, known.motion.frames, known.girths, job.size, job.kind), rideUpCm: cloth.rideUpCm };
   const strain = vertexStrain(assets.collider, known.girths, job.size, assets.template, known.motion.frames);
   const p = new Int16Array(cloth.positions.length), s = new Uint8Array(strain.length);
   for (let i = 0; i < p.length; i++) p[i] = Math.round(cloth.positions[i] / POSITION_UNIT);
