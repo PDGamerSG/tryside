@@ -1,10 +1,26 @@
 /* Tryside product-page widget. Usage:
-   <button data-tryside="GARMENT_ID">Test it in motion</button>
-   <script async src="https://YOUR-TRYSIDE-HOST/widget.js"></script> */
+   <button data-tryside data-kind="trousers" data-sex="f" data-fabric="rigid-denim" data-title="High-waist jean"
+     data-photo="/photos/jean.jpg" data-sizes="S: waist 70, hip 98, thigh 58; M: waist 75, hip 103, thigh 61">Test it in motion</button>
+   <script async src="https://YOUR-TRYSIDE-HOST/widget.js"></script>
+   Sizes are the garment's own girths in centimetres. data-tryside="GARMENT_ID" opens one of Tryside's own garments instead. */
 (() => {
   const origin = new URL(document.currentScript.src).origin;
-  let dialog;
-  const open = (id, from) => {
+  let dialog, garment;
+  /** The photo is fetched by the store's own page, so it needs no special headers unless it lives on another host. */
+  const read = async (button) => {
+    const { title, kind, sex, fabric, sizes, color, photo } = button.dataset;
+    const picture = photo ? await fetch(photo).then((r) => (r.ok ? r.blob() : null)).catch(() => null) : null;
+    if (photo && !picture) console.warn("Tryside: the photo in data-photo could not be loaded, so the test uses a plain colour.");
+    return { type: "tryside:garment", button: { title, kind, sex, fabric, sizes, color }, photo: picture };
+  };
+  addEventListener("message", async (e) => {
+    const frame = dialog?.querySelector("iframe");
+    if (e.origin !== origin || e.source !== frame?.contentWindow || e.data?.type !== "tryside:ready") return;
+    frame.contentWindow.postMessage(await garment, origin);
+  });
+  const open = (from) => {
+    const id = from.dataset.tryside;
+    garment = id ? null : read(from);
     if (!dialog) {
       dialog = document.createElement("dialog");
       dialog.setAttribute("aria-label", "Movement test");
@@ -22,12 +38,12 @@
       dialog.addEventListener("close", () => { frame.src = "about:blank"; });
       document.body.append(dialog);
     }
-    dialog.querySelector("iframe").src = `${origin}/widget/${encodeURIComponent(id)}`;
+    dialog.querySelector("iframe").src = `${origin}/widget/${id ? encodeURIComponent(id) : "own"}`;
     dialog.addEventListener("close", () => from.focus(), { once: true });
     dialog.showModal();
   };
   document.addEventListener("click", (e) => {
     const button = e.target.closest?.("[data-tryside]");
-    if (button) { e.preventDefault(); open(button.dataset.tryside, button); }
+    if (button) { e.preventDefault(); open(button); }
   });
 })();

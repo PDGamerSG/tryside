@@ -80,6 +80,13 @@ function TryOnFor({ garment }: { garment: Garment }) {
     fetch("/api/status").then((r) => r.json()).then((s) => setOn(s.tryon.state === "ready")).catch(() => setOn(false));
   }, []);
   useEffect(() => () => { live.current = -1; }, []);
+  // The photo is already here from another garment, so send this garment's picture before the click.
+  useEffect(() => {
+    const { photo, consent } = usePhoto.getState(), mine = live.current;
+    // Anything the shopper does meanwhile wins, or this could put an older photo back.
+    const check = () => { if (mine !== live.current) throw new Error("Dropped"); };
+    if (on && photo && consent) sendPhoto(photo.file, garment.id, check).catch(() => {});
+  }, [on, garment.id]);
   const since = phase.at === "working" ? phase.since : 0;
   useEffect(() => {
     if (!since) return;
@@ -98,28 +105,29 @@ function TryOnFor({ garment }: { garment: Garment }) {
   };
 
   const choose = async (file: File) => {
-    const check = begin();
-    setPhase({ at: "working", note: "Checking your photo", since: clock() });
+    const check = begin(), chosen = clock();
+    setPhase({ at: "working", note: "Checking your photo", since: chosen });
     try {
       const photo = await sendPhoto(await shrink(file), garment.id, check);
-      await start(photo);
+      await start(photo, chosen);
     } catch (e) {
       failed(check, e);
     }
   };
 
-  const start = (photo: Photo) => {
+  /** `since` is when the shopper acted. The time shown covers the whole wait, sending the photo included. */
+  const start = (photo: Photo, since?: number) => {
     let now = photo;
     return follow("/api/tryon", () => ({ photoId: now.id, garmentId: serverId(garment.id) }), "Putting it on you", undefined,
-      async (check) => { now = await sendPhoto(photo.file, garment.id, check); });
+      async (check) => { now = await sendPhoto(photo.file, garment.id, check); }, since);
   };
   // Clothsy wears one garment at a time, so an outfit is the next garment over the finished picture.
   const addPiece = (tryonId: string, piece: Garment) => follow("/api/outfit", () => ({ tryonId, garmentId: piece.id }), `Adding the ${piece.title.toLowerCase()}`, piece);
 
-  const follow = async (url: string, what: () => Record<string, string>, note: string, piece?: Garment, resend?: (check: () => void) => Promise<void>) => {
+  const follow = async (url: string, what: () => Record<string, string>, note: string, piece?: Garment, resend?: (check: () => void) => Promise<void>, since = clock()) => {
     const check = begin();
     // One id for the whole click: asking again after a repair must not cost a second credit.
-    const clicked = clock(), requestId = crypto.randomUUID();
+    const clicked = since, requestId = crypto.randomUUID();
     let tookMs = 0;
     setPhase({ at: "working", note, since: clicked });
     try {

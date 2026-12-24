@@ -12,7 +12,7 @@
 
 ## Inspiration
 
-A pair of jeans can match your tape measure and still be impossible to sit down in. Try-on pictures show how clothes look while you stand still. Size charts say whether the numbers match. Nobody shows what happens when you move, and size or fit is the most common reason clothes get sent back.
+A pair of jeans can match your tape measure and still be impossible to sit down in. Try-on pictures show how clothes look while you stand still. Size charts say whether the numbers match. Nobody shows what happens when you move, and size or fit is the top reason clothes bought online come back: 53% of 100 US clothing companies named it, ahead of colour at 16% ([Coresight Research, 2023](https://coresight.com/research/the-true-cost-of-apparel-returns/)). Tryside checks both.
 
 Cars get crash tests. We gave one to clothes.
 
@@ -26,12 +26,13 @@ The advice comes in 1 to 5 seconds on a laptop, before the cloth is fully drawn.
 
 Next, Clothsy AI shows the garment on your own photo. You can add a second piece and see the whole outfit.
 
-Stores add all of this to a product page with one button.
+Stores add all of this to a product page with one button and one script tag. The button carries the store's own size chart, fabric and photo.
 
 ## How we used the Clothsy AI try-on API
 
 - One photo upload is reused for every garment and outfit in the visit.
-- Both pictures are uploaded as soon as the photo is chosen, so the click starts the try-on immediately.
+- Choosing a photo uploads it and the garment side by side. On the next garment both are already there before the click.
+- The time we show counts from the shopper's action, uploads included.
 - Outfits are chained: the finished picture becomes the person photo for the next garment.
 - One idempotency key per click, so nobody is charged twice.
 - Starts are queued to stay within 12 a minute, and a few credits are always kept back.

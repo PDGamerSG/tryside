@@ -16,7 +16,7 @@ Built for HackTheFashion Global'26, Try-On Commerce track.
 - **Use a photo of any garment.** The colour and print are cut out of your picture and put on the 3D cloth. Add the size chart and every size is tested.
 - **See it on yourself.** One consented photo, reused for every garment. Each result shows how long it took and how closely its colour matches the product photo.
 - **Ask about the fit,** by typing or speaking, in English and ten Indian languages.
-- **Add it to a store** with one button and one script tag, or save ratings through the API.
+- **Add it to a store** with one button and one script tag. The button carries the store's own size chart, fabric and photo, so nothing has to be set up first. Ratings can be saved through the API.
 
 ## Run it
 
@@ -67,7 +67,8 @@ A cloth simulation draws the drape and measures how far hems ride up. It does no
 ## How Clothsy is used
 
 - **Upload once:** the photo's image id is cached and reused for every garment that visit.
-- **Early upload:** both pictures are sent as soon as the photo is chosen, before the click.
+- **Early upload:** choosing a photo sends it and the garment side by side. On the next garment both are already there before the click.
+- **Honest time:** "Ready in" counts from the moment the shopper chose the photo or pressed the button.
 - **No double charges:** one idempotency key per click.
 - **Outfits:** the next garment is worn over the finished picture.
 - **Limits respected:** starts are queued at 12 a minute, and some credits are always kept back.
