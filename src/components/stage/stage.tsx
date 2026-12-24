@@ -75,8 +75,10 @@ function Framing({ wide, tall }: { wide: boolean; tall: number }) {
     if (wide) {
       // The home page has captions under the figure, so aim lower to lift it clear of them.
       const d = (width / height < 0.62 ? 5.2 : 4.75) * Math.max(1, tall / 165);
-      camera.position.set(d * 0.5, 1.2, d * 0.9);
-      camera.lookAt(0, 0.62 * Math.max(1, tall / 165), 0);
+      // Seen well from the side, so sitting reads at a glance. She faces the headline, and the near leg covers the crease behind the far knee.
+      const z = -0.16 * (tall / 165);
+      camera.position.set(d * 0.89, 1.2, z + d * 0.515);
+      camera.lookAt(0, 0.62 * Math.max(1, tall / 165), z);
     } else {
       const { position, target } = frameFigure(width / height, tall, shift);
       camera.position.set(...position);
@@ -87,6 +89,23 @@ function Framing({ wide, tall }: { wide: boolean; tall: number }) {
     if (camera instanceof PerspectiveCamera) camera.setViewOffset(width, height, -shift * width, 0, width, height);
     camera.updateProjectionMatrix();
   }, [camera, controls, width, height, wide, tall]);
+  return null;
+}
+
+/**
+ * The panel fills a phone's width, so it must not hold the page still: a swipe up or down scrolls,
+ * a sideways drag turns the person, a pinch zooms. With a mouse, the wheel zooms only with Ctrl or Cmd.
+ */
+function LetPageScroll() {
+  const el = useThree((s) => (s.controls as unknown as { domElement: HTMLElement | null } | null)?.domElement);
+  useEffect(() => {
+    if (!el) return;
+    // The controls set this to "none" when they connect.
+    el.style.touchAction = "pan-y";
+    const wheel = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) e.stopImmediatePropagation(); };
+    el.addEventListener("wheel", wheel, { capture: true, passive: true });
+    return () => el.removeEventListener("wheel", wheel, { capture: true });
+  }, [el]);
   return null;
 }
 
@@ -107,7 +126,7 @@ export default function Stage({ controls = true, wide = false, onDrawn }: { cont
       <Framing wide={wide} tall={body.heightCm} />
       {/* A lookbook rig: the key comes from well beside the camera, so folds cast shade. A strong rim lifts the figure off the backdrop.
           On the home page that shadow would be cut off at the edge of the canvas, so there the key stays by the camera. */}
-      <directionalLight position={wide ? [2, 3.2, 3.8] : [-2, 3.5, 3]} intensity={3.2} color="#fff6ea" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={5}
+      <directionalLight position={wide ? [3.7, 3.2, 2.2] : [-2, 3.5, 3]} intensity={3.2} color="#fff6ea" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={5}
         shadow-camera-left={-1.6} shadow-camera-right={1.6} shadow-camera-top={2.4} shadow-camera-bottom={-0.6} />
       <directionalLight position={[-2.6, 2.6, -2.8]} intensity={1.7} color="#fffaf0" />
       <directionalLight position={[2.2, 1.8, -3]} intensity={0.8} color="#fffaf0" />
@@ -132,6 +151,7 @@ export default function Stage({ controls = true, wide = false, onDrawn }: { cont
         </Suspense>
       )}
       {controls && <OrbitControls makeDefault enablePan={false} minDistance={1.4} maxDistance={6} maxPolarAngle={Math.PI * 0.54} />}
+      {controls && <LetPageScroll />}
     </Canvas>
   );
 }
