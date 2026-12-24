@@ -651,6 +651,7 @@ bpy.ops.export_scene.gltf(
     export_morph=True, export_morph_normal=False, export_morph_animation=False,
     export_skins=True, export_attributes=True, export_image_format="WEBP", export_image_quality=86, export_tangents=False,
 )
+# The movement test loads the skeleton from its own small file. Run tools/lab/rig.mts after this.
 print("GLB", os.path.getsize(f"{public}/models/{sex}.glb") // 1024, "KB")
 
 i0, i1 = TIGHTS

@@ -1,6 +1,8 @@
 # Tryside
 
-**The crash test for clothes.** Most virtual try-ons show one still photo. Clothes fail when you move: trousers pinch when you sit, shirts ride up when you reach.
+**The crash test for clothes.** Try it at [tryside.vercel.app](https://tryside.vercel.app).
+
+Most virtual try-ons show one still photo. Clothes fail when you move: trousers pinch when you sit, shirts ride up when you reach.
 
 Tryside puts a garment on a realistic 3D person with your measurements, runs five everyday moves in every size, and tells you which one to buy. The [Clothsy AI try-on API](https://clothsyai.fabricvton.com/docs/api) then shows the garment on your own photo.
 

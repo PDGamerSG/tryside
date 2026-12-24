@@ -6,6 +6,10 @@
 
 **Track:** Try-On Commerce
 
+**Live site:** https://tryside.vercel.app
+
+**Code:** https://github.com/PDGamerSG/tryside
+
 ## Inspiration
 
 A pair of jeans can match your tape measure and still be impossible to sit down in. Try-on pictures show how clothes look while you stand still. Size charts say whether the numbers match. Nobody shows what happens when you move, and size or fit is the most common reason clothes get sent back.
@@ -50,6 +54,7 @@ Ratings are estimates and have not yet been compared with real people in real cl
 
 - [ ] Clothsy key in `.env.local`, real try-ons run, real latency and colour results added above
 - [ ] Remove any service from "How we built it" that was not switched on
-- [ ] Deployed link
+- [x] Deployed link
+- [ ] Clothsy key added on the host too, then deployed again
 - [ ] Demo video, 1 to 3 minutes, public on YouTube
 - [ ] Try-on photo of a consenting adult

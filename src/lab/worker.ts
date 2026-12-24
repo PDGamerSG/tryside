@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import type { GarmentTemplate } from "@/contracts";
-import { templatePath } from "@/lib/catalog";
 import type { Collider } from "@/body/shape";
+import { labFiles } from "./files";
 import type { FromWorker, ToWorker } from "./protocol";
 import { readSkeleton, runJob, type Assets, type Memo } from "./run";
 
@@ -24,11 +24,11 @@ function load<T>(url: string, read: (r: Response) => Promise<T>): Promise<T> {
 
 scope.onmessage = async ({ data: { id, job } }: MessageEvent<ToWorker>) => {
   try {
-    const sex = job.body.sex;
+    const url = labFiles(job, job.body.sex);
     const [collider, skeleton, template] = await Promise.all([
-      load(`/models/${sex}.collider.json`, (r) => r.json() as Promise<Collider>),
-      load(`/models/${sex}.glb`, async (r) => readSkeleton(await r.arrayBuffer())),
-      load(templatePath(job, sex), (r) => r.json() as Promise<GarmentTemplate>),
+      load(url.collider, (r) => r.json() as Promise<Collider>),
+      load(url.rig, async (r) => readSkeleton(await r.arrayBuffer())),
+      load(url.template, (r) => r.json() as Promise<GarmentTemplate>),
     ]);
     const result = runJob(job, { collider, skeleton, template } satisfies Assets, memo);
     scope.postMessage({ id, result } satisfies FromWorker, [result.positions.buffer, result.strain.buffer]);
