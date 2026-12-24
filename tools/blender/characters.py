@@ -384,6 +384,22 @@ def refine(tris, uv, co, normal, layers, flat=None):
     return new, uvs, np.concatenate([co, mid - bulge * drop]), np.concatenate([normal, n]), grow
 
 
+def round_edges(co, tris, where, rounds=14):
+    """Takes the corners off a garment's cut edges, which are coarse in the source. Only edges in `where` move."""
+    e = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), 1)
+    e, times = np.unique(e, axis=0, return_counts=True)
+    e = e[times == 1]
+    e = np.concatenate([e, e[:, ::-1]])
+    count = np.bincount(e[:, 0], minlength=len(co))
+    move = (count == 2) & where
+    out = co.copy()
+    for _ in range(rounds):
+        around = np.zeros_like(out)
+        np.add.at(around, e[:, 0], out[e[:, 1]])
+        out[move] += (around[move] / 2 - out[move]) * 0.5
+    return out
+
+
 def linear(c):
     return np.where(c <= 0.04045, c / 12.92, ((np.maximum(c, 0) + 0.055) / 1.055) ** 2.4)
 

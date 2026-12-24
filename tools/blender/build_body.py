@@ -12,7 +12,7 @@ from tryside_body import *  # noqa: E402,F403
 import moves  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 from mathutils.kdtree import KDTree  # noqa: E402
-from characters import Avatar, Fit, bake_colour, covered, linear, normals, refine, seam_tint, smooth  # noqa: E402
+from characters import Avatar, Fit, bake_colour, covered, linear, normals, refine, round_edges, seam_tint, smooth  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1:]
 sex, public = args[0], args[1]
@@ -153,6 +153,8 @@ def piece(name, source, tris, mat, crop=None, co=None, extra=None, normal=None, 
     layers = [weights[pick], *(d[pick] for d in morphs.values()), np.ones((len(pick), 3)) if tint is None else tint[pick]]
     if fine:
         corners, uv, point, shade, layers = refine(corners, uv, point, shade, layers, None if flat is None else flat[pick])
+    if name == "base_top" and sex == "f":
+        point = round_edges(point, corners, point[:, 2] > 1.17)
     me = bpy.data.meshes.new(name)
     me.from_pydata(point.tolist(), [], corners.tolist())
     if len(me.polygons) != len(uv):
@@ -259,9 +261,12 @@ for name, (source, *boxes) in cast["parts"].items():
             snug = np.array(hit) + np.array(away) * 0.009
             co[i] = co[i] * (1 - t[i]) + snug * t[i]
     if name == "base_top" and sex == "f":
-        # Raised arms swell the shoulders, so thin straps need more air than the rest.
-        high = co[:, 2] > 1.27
-        co[high] = fit.lift(places[source], 0.013)[high]
+        # It was cut for other shoulders. Straps and armholes follow hers: enough air for raised arms, no loose loops.
+        for i in np.nonzero(co[:, 2] > 1.17)[0]:
+            hit, away, _, _ = fit.tree.find_nearest(Vector(co[i]))
+            gap = (Vector(co[i]) - hit).length
+            t = float(smooth((co[i, 2] - 1.17) / 0.08))
+            co[i] = co[i] * (1 - t) + (np.array(hit) + np.array(away) * float(np.clip(gap, 0.012, 0.016))) * t
     if name == "base_top":
         # Tucked in: below the waistband line the shirt lies flat on the body, with no folds left to stick out.
         t = smooth((1.185 - co[:, 2]) / 0.06) * (np.abs(co[:, 0]) < 0.24)
