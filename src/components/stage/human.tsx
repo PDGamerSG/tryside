@@ -8,10 +8,10 @@ import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { BodySex, GarmentKind, GarmentTemplate, Move } from "@/contracts";
 import type { BodyShape } from "@/body/shape";
 import { armTurner } from "./armTurner";
-import { openEdges } from "./cloth";
+import { openEdges } from "./edges";
 
 /** For each vertex, the distance to the nearest of the points, or infinity beyond reach. */
-function distances(pos: BufferAttribute | InterleavedBufferAttribute, points: ArrayLike<number>, reach: number): Float32Array {
+export function distances(pos: BufferAttribute | InterleavedBufferAttribute, points: ArrayLike<number>, reach: number): Float32Array {
   const grid = new Map<string, number[]>(), slot = (x: number) => Math.floor(x / reach);
   for (let i = 0; i < points.length; i += 3) {
     const k = `${slot(points[i])},${slot(points[i + 1])},${slot(points[i + 2])}`;
@@ -30,11 +30,11 @@ function distances(pos: BufferAttribute | InterleavedBufferAttribute, points: Ar
 }
 
 /** For each vertex, whether any of the points lies within reach. */
-const near = (pos: BufferAttribute | InterleavedBufferAttribute, points: ArrayLike<number>, reach: number) =>
+export const near = (pos: BufferAttribute | InterleavedBufferAttribute, points: ArrayLike<number>, reach: number) =>
   Uint8Array.from(distances(pos, points, reach), (d) => +(d < reach));
 
 /** Moves a mesh's surface inward by a per-vertex depth, so layers above it never get poked through. */
-function sink(mesh: SkinnedMesh, depth: (v: number) => number) {
+export function sink(mesh: SkinnedMesh, depth: (v: number) => number) {
   const from = mesh.geometry.getAttribute("position"), normal = mesh.geometry.getAttribute("normal");
   const pos = new BufferAttribute(new Float32Array(from.count * 3), 3);
   for (let v = 0; v < from.count; v++) {
@@ -57,7 +57,7 @@ function cut(mesh: SkinnedMesh, keepIf: (y: number) => boolean) {
 }
 
 /** Drops triangles whose corners are all hidden, so cloth can never be cut by the skin beneath it. */
-function dropHidden(mesh: SkinnedMesh, hidden: ArrayLike<number>) {
+export function dropHidden(mesh: SkinnedMesh, hidden: ArrayLike<number>) {
   const index = mesh.geometry.getIndex()!, keep: number[] = [];
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
@@ -234,6 +234,4 @@ export function Human({ sex, kind, template, shape, turns, move, fps, frame }: P
 }
 
 // Exactly at the clip's end the mixer wraps to the start, which would flash one wrong frame.
-const mixerEnd = (clips: { name: string; duration: number }[], move: Move) => (clips.find((c) => c.name === move)?.duration ?? 1) - 1e-4;
-
-useGLTF.preload(asset("/models/f.glb"));
+export const mixerEnd = (clips: { name: string; duration: number }[], move: Move) => (clips.find((c) => c.name === move)?.duration ?? 1) - 1e-4;

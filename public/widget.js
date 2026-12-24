@@ -27,12 +27,12 @@
     if (!dialog) {
       dialog = document.createElement("dialog");
       dialog.setAttribute("aria-label", "Movement test");
-      dialog.style.cssText = "width:min(96vw,1320px);height:min(94dvh,900px);max-width:none;max-height:none;padding:0;border:0;border-radius:20px;overflow:hidden;background:#ffcf12";
+      dialog.style.cssText = "width:min(96vw,1320px);height:min(94dvh,900px);max-width:none;max-height:none;padding:0;border:0;border-radius:3px;overflow:hidden;background:#9fc3de";
       const close = document.createElement("button");
       close.type = "button";
       close.setAttribute("aria-label", "Close");
       close.textContent = "×";
-      close.style.cssText = "position:absolute;z-index:1;top:12px;right:12px;width:44px;height:44px;border:0;border-radius:50%;background:#000;color:#fff;font:24px/1 system-ui;cursor:pointer";
+      close.style.cssText = "position:absolute;z-index:1;top:12px;right:12px;width:44px;height:44px;border:0;border-radius:3px;background:#101b3b;color:#fff;font:24px/1 system-ui;cursor:pointer";
       close.onclick = () => dialog.close();
       const frame = document.createElement("iframe");
       frame.title = "Tryside movement test";

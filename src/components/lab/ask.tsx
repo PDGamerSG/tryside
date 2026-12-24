@@ -70,22 +70,22 @@ export function Ask() {
   const shown = reply?.of === report ? reply.reply : null;
   return (
     <section aria-labelledby="ask-h">
-      <h2 id="ask-h" className="text-xl">Ask about this fit</h2>
+      <h2 id="ask-h" className="text-2xl">Ask about this fit</h2>
       <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void send({ text: text.trim() }); }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Which size can I sit in all day?" aria-label="Your question" className="h-12 min-w-0 flex-1 rounded-full bg-chalk px-5" />
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Which size can I sit in all day?" aria-label="Your question" className="h-12 min-w-0 flex-1 rounded-sm bg-mist px-5" />
         <button className="btn btn-ink" disabled={busy || !text.trim()}>Ask</button>
       </form>
       {voice && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button className="btn btn-line" aria-pressed={recording} disabled={busy} onClick={record}>{recording ? "Stop and send" : "Speak instead"}</button>
-          <select value={language} aria-label="Language" onChange={(e) => setLanguage(e.target.value as keyof typeof LANGUAGES)} className="h-12 rounded-full bg-chalk px-4 font-semibold">
+          <select value={language} aria-label="Language" onChange={(e) => setLanguage(e.target.value as keyof typeof LANGUAGES)} className="h-12 rounded-sm bg-mist px-4 font-semibold">
             {Object.entries(LANGUAGES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </div>
       )}
       <div aria-live="polite" className="mt-3 space-y-1">
         {busy && <p className="text-quiet">Checking the report…</p>}
-        {problem && <p className="font-semibold text-fail">{problem}</p>}
+        {problem && <p className="font-semibold text-strain">{problem}</p>}
         {!busy && shown && <><p className="text-quiet">{shown.question}</p><p className="text-lg font-semibold">{shown.answer}</p></>}
       </div>
     </section>

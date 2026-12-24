@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three";
+import type { Move } from "@/contracts";
 
 /** Fingertips in the reach move, as a share of body height, and the space around the feet and elbows in metres. */
 export const REACH = 1.21;
@@ -51,4 +52,24 @@ export function frameFigure(aspect: number, heightCm: number, shift = 0): Framed
   }
   place(aim, far);
   return { position: camera.position.toArray(), target: [0, aim, 0] };
+}
+
+/**
+ * Highest and lowest points of the body through each move, as shares of standing height, at 0, 25, 50, 75 and
+ * 100% of the move. Read off the skeleton of both bodies, with the hands counted in.
+ */
+const TOPS: Record<Move, number[]> = { walk: [1, 1, 1, 1, 1], sit: [1, 0.78, 0.76, 0.8, 1], reach: [1, 1.19, 1.2, 1.19, 1], bend: [1, 0.68, 0.62, 0.72, 1], climb: [1, 1.08, 1.12, 1.08, 1] };
+/** Metres the body spreads to each side and forwards. */
+const SPREAD: Record<Move, number> = { walk: 0.42, sit: 0.36, reach: 0.4, bend: 0.5, climb: 0.45 };
+
+export interface CloseUp { aspect: number; move: Move; at: number; tall: number; wide: number; room: { left: number; right: number; top: number; bottom: number } }
+
+/** Where to aim and how far to stand so the body fills the free part of the panel at this moment of the move. */
+export function closeUp({ aspect, move, at, tall, wide, room }: CloseUp): { x: number; y: number; distance: number } {
+  const tops = TOPS[move], k = Math.min(3.999, Math.max(0, at) * 4), i = Math.floor(k), t = k - i, ease = t * t * (3 - 2 * t);
+  // Shorter people keep the same camera, so they look shorter.
+  const top = Math.max(1.65, tall) * (tops[i] + (tops[i + 1] - tops[i]) * ease) + 0.04, low = -0.07;
+  const free = { x: 1 - room.left - room.right, y: 1 - room.top - room.bottom }, half = Math.tan((FOV * Math.PI) / 360);
+  const high = (top - low) / 2 / (half * free.y * FILL), across = (wide / 2 + SPREAD[move]) / (half * aspect * free.x * FILL);
+  return { x: 0, y: (top + low) / 2, distance: Math.max(high, across) + 0.12 };
 }

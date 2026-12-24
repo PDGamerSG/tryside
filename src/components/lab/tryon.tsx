@@ -64,7 +64,7 @@ const VERDICT = {
 export function TryOn() {
   const garment = useLab((s) => s.garment);
   // A new garment starts clean, and unmounting drops any answer still on its way.
-  if (garment?.id === NO_PHOTO) return <section aria-labelledby="you-h"><h2 id="you-h" className="text-xl">See it on you</h2><p className="mt-3 rounded-xl bg-chalk p-4 text-quiet">There is no photo of this garment we can use, so it can&apos;t be put on yours. The movement test above still works.</p></section>;
+  if (garment?.id === NO_PHOTO) return <section aria-labelledby="you-h"><h2 id="you-h" className="text-2xl">See it on you</h2><p className="mt-3 bg-mist p-4 text-quiet">There is no photo of this garment we can use, so it can&apos;t be put on yours. The movement test above still works.</p></section>;
   return garment ? <TryOnFor key={garment.id} garment={garment} /> : null;
 }
 
@@ -160,14 +160,14 @@ function TryOnFor({ garment }: { garment: Garment }) {
 
   return (
     <section aria-labelledby="you-h">
-      <h2 id="you-h" className="text-xl">See it on you</h2>
-      {on === false && <p className="mt-3 rounded-xl bg-chalk p-4 text-quiet">Photo try-on is switched off on this server. The movement test above still works.</p>}
+      <h2 id="you-h" className="text-2xl">See it on you</h2>
+      {on === false && <p className="mt-3 bg-mist p-4 text-quiet">Photo try-on is switched off on this server. The movement test above still works.</p>}
       {on !== false && phase.at !== "done" && (
         <div className="mt-3 space-y-4">
           <p className="text-quiet">Add a full-length photo. Clothsy AI puts this garment on you.</p>
           <label className="flex items-start gap-3">
-            <input type="checkbox" checked={consent} disabled={phase.at === "working"} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-black" />
-            <span>I am 18 or over, this is a photo of me, and I agree to it being sent to Clothsy AI to make this picture. <a href="/privacy" className="underline underline-offset-4">How photos are used</a></span>
+            <input type="checkbox" checked={consent} disabled={phase.at === "working"} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-ink" />
+            <span>I am 18 or over, this is a photo of me, and I agree to it being sent to Clothsy AI to make this picture. <a href="/privacy" className="link">How photos are used</a></span>
           </label>
           <input ref={input} type="file" accept="image/jpeg,image/png" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void choose(f); }} />
           <div className="flex flex-wrap gap-3">
@@ -176,14 +176,14 @@ function TryOnFor({ garment }: { garment: Garment }) {
           </div>
           <div aria-live="polite">
             {phase.at === "working" && <p className="font-semibold">{phase.note}, {Math.floor(seconds)} s. The movement test keeps running meanwhile.</p>}
-            {phase.at === "failed" && <p className="font-semibold text-fail">{phase.message}</p>}
+            {phase.at === "failed" && <p className="font-semibold text-strain">{phase.message}</p>}
           </div>
         </div>
       )}
       {phase.at === "done" && phase.view.resultUrl && (
         <figure className="mt-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, and optimising would strip the AI label in the file */}
-          <img src={phase.view.resultUrl} alt={`AI-generated preview of you wearing the ${worn.map((g) => g.title).join(" and the ")}`} className="w-full rounded-xl bg-chalk" />
+          <img src={phase.view.resultUrl} alt={`AI-generated preview of you wearing the ${worn.map((g) => g.title).join(" and the ")}`} className="w-full bg-mist" />
           <figcaption className="mt-2 text-quiet">
             {phase.view.testServer ? "Test server picture, not a real try-on." : "AI-generated try-on by Clothsy AI. Real fit, colour and drape may differ."}
             {` Ready in ${(phase.tookMs / 1000).toFixed(1)} s.`}

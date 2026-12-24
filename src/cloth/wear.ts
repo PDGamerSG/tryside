@@ -26,6 +26,8 @@ const NAMES: Record<string, string> = {
 export const wearId = (g: Pick<Garment, "kind" | "cut">, sex: BodySex) => NAMES[`${g.kind}${g.cut ? `-${g.cut}` : ""}-${sex}`];
 export const wearFile = (id: string) => asset(`/wear/${id}.bin`);
 export const wearPicture = (id: string, part: "color" | "relief") => asset(`/wear/${id}-${part}.webp`);
+/** Garments with a picture of their colour. The dress is one plain satin, so it needs none. */
+export const HAS_COLOR = new Set(["jean-f", "slim-jean-f", "shirt-f", "tee-f", "trouser-m", "shirt-m", "tee-m"]);
 /** Garments whose folds come as a picture as well as in the mesh. */
 export const HAS_RELIEF = new Set(["jean-f", "slim-jean-f", "shirt-f", "tee-f", "shirt-m", "tee-m"]);
 
@@ -65,6 +67,25 @@ export function follow(w: Wear, p: Float32Array, n: Float32Array, out: Float32Ar
       z += ez * t + (nx * ey - ny * ex) * u;
     }
     out[i] = x; out[i + 1] = y; out[i + 2] = z;
+  }
+}
+
+/**
+ * Evens out the sheet's normals over their neighbours. A fold stands off the sheet along its normal, so where the
+ * sheet is crumpled, raw normals would scatter the garment's points and tear its hem into spikes.
+ */
+export function calmNormals(edges: ArrayLike<number>, n: Float32Array, spare: Float32Array, rounds = 3) {
+  for (let r = 0; r < rounds; r++) {
+    spare.set(n);
+    for (let e = 0; e < edges.length; e += 2) {
+      const a = edges[e] * 3, b = edges[e + 1] * 3;
+      n[a] += spare[b]; n[a + 1] += spare[b + 1]; n[a + 2] += spare[b + 2];
+      n[b] += spare[a]; n[b + 1] += spare[a + 1]; n[b + 2] += spare[a + 2];
+    }
+    for (let i = 0; i < n.length; i += 3) {
+      const l = 1 / (Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1);
+      n[i] *= l; n[i + 1] *= l; n[i + 2] *= l;
+    }
   }
 }
 

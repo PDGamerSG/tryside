@@ -18,7 +18,10 @@ export interface MeasureJob {
 }
 
 /** What is known about a run before the cloth has been worked out: everything but the hem. */
-export type Measured = Omit<SimResult, "positions" | "strain" | "rideUpCm">;
+export type Measured = Omit<SimResult, "positions" | "strain" | "rideUpCm"> & {
+  /** How far the tightest place is stretched in each frame. */
+  trace: number[];
+};
 
 /** Positions are tenths of a millimetre and strain is 1/500, so a full size run stays small in memory. */
 export interface LabResult {
@@ -29,7 +32,7 @@ export interface LabResult {
   vertices: number;
   positions: Int16Array;
   strain: Uint8Array;
-  summary: Omit<SimResult, "positions" | "strain">;
+  summary: Measured & Pick<SimResult, "rideUpCm">;
   shape: BodyShape;
   /** Turns of the upper arms in each frame, radians, that fit the shared move to this body. See `carryArms`. */
   turns: Float32Array;

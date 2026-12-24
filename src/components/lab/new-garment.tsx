@@ -81,15 +81,15 @@ export function NewGarment() {
 
   if (garment) return <Lab garment={garment} note={typical ? "Based on a typical size chart, not this garment's own. Treat the sizes as a rough guide." : undefined} />;
 
-  const step = "border-t-2 border-ink pt-5";
-  const pill = (on: boolean) => clsx("min-h-11 rounded-full px-4 font-semibold", on ? "bg-ink text-paper" : "shadow-[inset_0_0_0_2px_#000] hover:bg-black/5");
+  const step = "border-t-[1.5px] border-ink pt-5";
+  const pill = (on: boolean) => clsx("min-h-11 rounded-sm px-4 font-semibold", on ? "bg-ink text-paper" : "shadow-[inset_0_0_0_1.5px_var(--color-ink)] hover:bg-ink/8");
   return (
     <div className="mx-auto max-w-[60rem] px-5 pb-24 pt-8 sm:px-8">
       <h1 className="text-[clamp(2.5rem,6vw,4.75rem)] leading-[0.94]">Test your own garment</h1>
       <p className="mt-5 max-w-[56ch] text-lg">Add one photo and the size chart. The colour and print go onto the 3D cloth, and every size is tested on your measurements.</p>
-      <div className="mt-10 space-y-10 rounded-3xl bg-paper p-5 sm:p-9">
+      <div className="mt-10 space-y-10 bg-paper p-5 sm:p-9">
         <section className="grid gap-5 sm:grid-cols-[14rem_1fr]">
-          <button onClick={() => input.current?.click()} className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-chalk font-semibold hover:bg-black/10">
+          <button onClick={() => input.current?.click()} className="relative aspect-[4/5] overflow-hidden bg-mist font-semibold hover:bg-rule">
             {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
             {cut ? <img src={cut.printUrl} alt="Your garment, cut out" className="size-full object-contain" /> : "Choose a photo"}
           </button>
@@ -104,11 +104,11 @@ export function NewGarment() {
         <section className={clsx(step, "space-y-5")}>
           <h2 className="text-2xl">What is it?</h2>
           <label className="block"><span className="block text-quiet">Name</span>
-            <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className="mt-1 h-12 w-full max-w-md rounded-xl bg-chalk px-4 text-lg" /></label>
+            <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className="mt-1 h-12 w-full max-w-md bg-mist px-4 text-lg" /></label>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Kind">{KINDS.map((k) => <button key={k.id} aria-pressed={kind === k.id} className={pill(kind === k.id)} onClick={() => { setKind(k.id); if (k.id === "dress") setSex("f"); if (typical) setRows([]); }}>{k.label}</button>)}</div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Body">{(["f", "m"] as const).map((s) => <button key={s} aria-pressed={sex === s} disabled={s === "m" && kind === "dress"} className={clsx(pill(sex === s), "disabled:opacity-35")} onClick={() => setSex(s)}>{s === "f" ? "Women's body" : "Men's body"}</button>)}</div>
           <label className="block"><span className="block text-quiet">Fabric</span>
-            <select value={fabricId} onChange={(e) => setFabric(e.target.value)} className="mt-1 block h-12 w-full max-w-md rounded-xl bg-chalk px-3 text-lg">{FABRICS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label>
+            <select value={fabricId} onChange={(e) => setFabric(e.target.value)} className="mt-1 block h-12 w-full max-w-md bg-mist px-3 text-lg">{FABRICS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></label>
         </section>
 
         <section className={clsx(step, "space-y-4")}>
@@ -116,7 +116,7 @@ export function NewGarment() {
           <p className="max-w-[60ch] text-quiet">Use the garment&apos;s own measurements all the way round, in centimetres. If the chart gives widths laid flat, double them.</p>
           {reader && (
             <div className="space-y-3">
-              <textarea value={chart} onChange={(e) => setChart(e.target.value)} rows={4} placeholder="Paste the size chart text here" aria-label="Size chart text" className="w-full rounded-xl bg-chalk p-4" />
+              <textarea value={chart} onChange={(e) => setChart(e.target.value)} rows={4} placeholder="Paste the size chart text here" aria-label="Size chart text" className="w-full bg-mist p-4" />
               <button className="btn btn-line" disabled={!cut || Boolean(busy)} onClick={read}>Read it for me</button>
             </div>
           )}
@@ -126,9 +126,9 @@ export function NewGarment() {
                 <thead><tr className="text-left text-quiet"><th className="font-semibold">Size</th>{zones.map((z) => <th key={z} className="font-semibold">{ZONE[z]}</th>)}<th><span className="sr-only">Remove</span></th></tr></thead>
                 <tbody>{rows.map((r, i) => (
                   <tr key={i}>
-                    <td><input value={r.label} maxLength={8} aria-label={`Size ${i + 1} name`} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} className="h-11 w-20 rounded-lg bg-chalk px-3 font-bold" /></td>
-                    {zones.map((z) => <td key={z}><input type="number" inputMode="decimal" min={20} max={250} step={0.5} value={r.girths[z] ?? ""} aria-label={`${r.label || "Size"} ${ZONE[z]}`} onChange={(e) => { setTypical(false); setRows(rows.map((x, k) => (k === i ? { ...x, girths: { ...x.girths, [z]: e.target.value === "" ? undefined : Number(e.target.value) } } : x))); }} className="h-11 w-full min-w-20 rounded-lg bg-chalk px-3" /></td>)}
-                    <td><button aria-label={`Remove size ${r.label}`} onClick={() => setRows(rows.filter((_, k) => k !== i))} className="size-11 rounded-full text-xl hover:bg-chalk">×</button></td>
+                    <td><input value={r.label} maxLength={8} aria-label={`Size ${i + 1} name`} onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} className="h-11 w-20 bg-mist px-3 font-bold" /></td>
+                    {zones.map((z) => <td key={z}><input type="number" inputMode="decimal" min={20} max={250} step={0.5} value={r.girths[z] ?? ""} aria-label={`${r.label || "Size"} ${ZONE[z]}`} onChange={(e) => { setTypical(false); setRows(rows.map((x, k) => (k === i ? { ...x, girths: { ...x.girths, [z]: e.target.value === "" ? undefined : Number(e.target.value) } } : x))); }} className="h-11 w-full min-w-20 bg-mist px-3" /></td>)}
+                    <td><button aria-label={`Remove size ${r.label}`} onClick={() => setRows(rows.filter((_, k) => k !== i))} className="size-11 rounded-sm text-xl hover:bg-mist">×</button></td>
                   </tr>
                 ))}</tbody>
               </table>

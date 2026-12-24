@@ -14,17 +14,18 @@ const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 const plain = (h: string, depth = 1): Dye => (_, g) => hex(h).map((c) => c * (1 + (g - 1) * depth)) as Rgb;
 
 /** These packs print a logo or a pattern on the cloth. Only their shading is used. */
-const BLANK = new Set(["tee-f", "tee-m", "dress-f"]);
+const BLANK = new Set(["tee-f", "tee-m"]);
+
+/** The packs' own shadows include those under a shirt that is not there, so only part of them is kept. */
+const LIGHTEST = 0.72;
 
 const DYES: Record<string, Dye> = {
   // Photographed denim. A little deeper than the photo, so the figure reads against a pale studio.
   "jean-f": (c) => { const l = luma(c); return mix(c, [l * 0.9, l * 1.0, l * 1.14], 0.45).map((v) => v ** 1.12 * 0.92) as Rgb; },
   // The same denim, overdyed black. The stitching stays a shade lighter.
   "slim-jean-f": (c) => { const l = luma(c); return mix(hex("#0e1116"), hex("#4a5160"), step(0.12, 0.95, l)); },
-  // The pack's dark shirt with red stripes becomes a pale blue one with white stripes and pearl buttons.
-  "shirt-f": (c) => { const red = Math.max(0, c[0] - (c[1] + c[2]) / 2), l = luma(c); return mix(hex("#86aee0"), hex("#fbfbfd"), Math.max(step(0.05, 0.3, red), step(0.35, 0.7, l))); },
+  "shirt-f": plain("#efc6c1", 0.85),
   "tee-f": plain("#f2f0ea"),
-  "dress-f": plain("#0f5a48"),
   "trouser-m": plain("#474b55", 0.9),
   "shirt-m": plain("#e3d6bb", 0.85),
   "tee-m": plain("#1f3152"),
@@ -48,7 +49,7 @@ for (const f of readdirSync(raw).filter((x) => x.endsWith(".json"))) {
   for (let i = 0; i < w * h; i++) {
     const c: Rgb = [photo[i * 3] / 255, photo[i * 3 + 1] / 255, photo[i * 3 + 2] / 255];
     const grain = maps.diffuse && !BLANK.has(id) ? Math.min(1.25, Math.max(0.72, luma(c) / Math.max(0.05, soft[i] / 255))) : 1;
-    const done = dye(c, grain), dark = shade ? 0.45 + 0.55 * (shade[i] / 255) : 1;
+    const done = dye(c, grain), dark = shade ? LIGHTEST + (1 - LIGHTEST) * (shade[i] / 255) : 1;
     for (let k = 0; k < 3; k++) paint[i * 3 + k] = Math.round(255 * Math.min(1, done[k] * dark));
   }
   const color = await sharp(paint, { raw: { width: w, height: h, channels: 3 } }).webp({ quality: 82 }).toFile(`${out}/${id}-color.webp`);

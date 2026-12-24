@@ -4,12 +4,16 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, FileLoader, MeshPhysicalMaterial, SRGBColorSpace, TextureLoader, type Texture } from "three";
 import type { BodySex, Fabric, Garment, GarmentTemplate } from "@/contracts";
-import { follow, HAS_RELIEF, readWear, smoothNormals, wearFile, wearId, wearPicture } from "@/cloth/wear";
+import { calmNormals, follow, HAS_COLOR, HAS_RELIEF, readWear, smoothNormals, wearFile, wearId, wearPicture } from "@/cloth/wear";
 import { POSITION_UNIT, STRAIN_UNIT, type LabResult } from "@/lab/protocol";
 import { strainLevel } from "@/lib/strain";
 import { printTexture } from "./patterns";
+import { Rings, type Drape } from "./rings";
 
-interface Props { garment: Garment; sex: BodySex; template: GarmentTemplate; result: LabResult; fabric: Fabric; heat: boolean; frame: RefObject<number> }
+/** How stretch is shown: rings on the cloth, colour over it, or nothing. */
+export type Marks = "rings" | "heat" | "none";
+
+interface Props { garment: Garment; sex: BodySex; template: GarmentTemplate; result: LabResult; fabric: Fabric; marks: Marks; frame: RefObject<number> }
 
 /** How each cloth meets the light. */
 const FINISH: Record<string, { roughness: number; sheen: number; sheenRoughness: number; specular: number; relief: number }> = {
@@ -22,14 +26,14 @@ const FINISH: Record<string, { roughness: number; sheen: number; sheenRoughness:
 const PLAIN = { roughness: 0.9, sheen: 0.35, sheenRoughness: 0.75, specular: 0.25, relief: 1.1 };
 
 /** A real garment riding on the sheet of cloth that the test simulates. */
-export function GarmentMesh({ garment, sex, template, result, fabric, heat, frame }: Props) {
-  const id = wearId(garment, sex), own = !garment.imageUrl;
+export function GarmentMesh({ garment, sex, template, result, fabric, marks, frame }: Props) {
+  const id = wearId(garment, sex), painted = !!garment.imageUrl && HAS_COLOR.has(id);
   const file = useLoader(FileLoader, wearFile(id), (l) => l.setResponseType("arraybuffer")) as ArrayBuffer;
-  const pictures = useLoader(TextureLoader, [...(own ? [] : [wearPicture(id, "color")]), ...(HAS_RELIEF.has(id) ? [wearPicture(id, "relief")] : [])]) as Texture[];
-  const color = own ? null : pictures[0], relief = HAS_RELIEF.has(id) ? pictures[own ? 0 : 1] : null;
-  const amount = useRef(heat ? 1 : 0);
+  const pictures = useLoader(TextureLoader, [...(painted ? [wearPicture(id, "color")] : []), ...(HAS_RELIEF.has(id) ? [wearPicture(id, "relief")] : [])]) as Texture[];
+  const color = painted ? pictures[0] : null, relief = HAS_RELIEF.has(id) ? pictures[painted ? 1 : 0] : null;
+  const amount = useRef(marks === "heat" ? 1 : 0);
 
-  const { geometry, sheet, wear, points, normals } = useMemo(() => {
+  const { geometry, sheet, wear, drape, spare } = useMemo(() => {
     const wear = readWear(file, template.triangles), corners = wear.at.length;
     const sheet = new BufferGeometry();
     sheet.setIndex(template.triangles);
@@ -50,7 +54,7 @@ export function GarmentMesh({ garment, sex, template, result, fabric, heat, fram
     geometry.setAttribute("flat2", new BufferAttribute(flat, 2));
     geometry.setAttribute("facing", new BufferAttribute(facing, 1));
     geometry.setAttribute("level", new BufferAttribute(new Float32Array(corners), 1));
-    return { geometry, sheet, wear, points: new Float32Array(wear.on.length), normals: new Float32Array(wear.on.length) };
+    return { geometry, sheet, wear, drape: { points: new Float32Array(wear.on.length), normals: new Float32Array(wear.on.length), strain: new Float32Array(wear.on.length / 3), sheet: sheet.getAttribute("position").array as Float32Array } satisfies Drape as Drape, spare: new Float32Array(template.positions.length) };
   }, [file, template]);
 
   const { material, uniforms } = useMemo(() => {
@@ -109,26 +113,38 @@ export function GarmentMesh({ garment, sex, template, result, fabric, heat, fram
   useEffect(() => () => { geometry.dispose(); sheet.dispose(); }, [geometry, sheet]);
 
   useFrame((_, dt) => {
-    amount.current += ((heat ? 1 : 0) - amount.current) * Math.min(1, dt * 8);
+    amount.current += ((marks === "heat" ? 1 : 0) - amount.current) * Math.min(1, dt * 8);
     uniforms.heatAmount.value = amount.current;
     const position = sheet.getAttribute("position") as BufferAttribute, p = position.array as Float32Array, n = result.vertices;
     if (position.count !== n) return;
     const f = Math.min(frame.current, result.frames - 1), a = Math.floor(f), b = Math.min(a + 1, result.frames - 1), t = f - a;
     for (let i = 0, ia = a * n * 3, ib = b * n * 3; i < n * 3; i++) p[i] = (result.positions[ia + i] * (1 - t) + result.positions[ib + i] * t) * POSITION_UNIT;
     sheet.computeVertexNormals();
-    follow(wear, p, sheet.getAttribute("normal").array as Float32Array, points);
+    const out = sheet.getAttribute("normal").array as Float32Array;
+    calmNormals(template.edges, out, spare);
+    const { points, normals, strain: pulled } = drape;
+    follow(wear, p, out, points);
     smoothNormals(wear, points, normals);
     const at = geometry.getAttribute("position"), up = geometry.getAttribute("normal"), level = geometry.getAttribute("level");
     const x = at.array, u = up.array, l = level.array, { on, share } = wear;
     const strain = (v: number) => (result.strain[a * n + v] * (1 - t) + result.strain[b * n + v] * t) * STRAIN_UNIT;
+    for (let i = 0; i < pulled.length; i++) {
+      const q = i * 3, s = share[i * 2], r = share[i * 2 + 1];
+      pulled[i] = strain(on[q]) * (1 - s - r) + strain(on[q + 1]) * s + strain(on[q + 2]) * r;
+    }
     for (let c = 0; c < wear.at.length; c++) {
-      const i = wear.at[c], o = c * 3, q = i * 3, s = share[i * 2], r = share[i * 2 + 1];
+      const i = wear.at[c], o = c * 3, q = i * 3;
       x[o] = points[q]; x[o + 1] = points[q + 1]; x[o + 2] = points[q + 2];
       u[o] = normals[q]; u[o + 1] = normals[q + 1]; u[o + 2] = normals[q + 2];
-      l[c] = strainLevel(strain(on[q]) * (1 - s - r) + strain(on[q + 1]) * s + strain(on[q + 2]) * r, fabric.comfortStretch, fabric.maxStretch);
+      l[c] = strainLevel(pulled[i], fabric.comfortStretch, fabric.maxStretch);
     }
     at.needsUpdate = up.needsUpdate = level.needsUpdate = true;
   });
 
-  return <mesh geometry={geometry} material={material} castShadow receiveShadow frustumCulled={false} />;
+  return (
+    <>
+      <mesh geometry={geometry} material={material} castShadow receiveShadow frustumCulled={false} />
+      <Rings wear={wear} template={template} drape={drape} fabric={fabric} color={garment.color} show={marks === "rings"} />
+    </>
+  );
 }

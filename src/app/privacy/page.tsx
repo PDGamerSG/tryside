@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Privacy" };
 export default function Privacy() {
   return (
     <>
-      <div className="bg-signal"><Header /></div>
+      <div className="bg-ground"><Header /></div>
       <main className="mx-auto max-w-[44rem] space-y-6 px-5 py-16 text-lg sm:px-8">
         <h1 className="text-5xl">What happens to your photo</h1>
         <p>Your photo is made smaller in your browser before it leaves your device. That also removes location data stored by the camera.</p>

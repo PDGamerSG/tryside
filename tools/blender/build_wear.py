@@ -28,9 +28,9 @@ WEAR = {
     "f": {
         "jean-f": ("trousers-f", SYSTEM + "male_casualsuit03", "bottom", 2),
         "slim-jean-f": ("trousers-slim-f", SYSTEM + "female_casualsuit01", "bottom", 2),
-        "shirt-f": ("shirt-f", SYSTEM + "female_elegantsuit01", "top", 2),
+        "shirt-f": ("shirt-f", SYSTEM + "male_casualsuit01", "top", 1),
         "tee-f": ("tee-f", SYSTEM + "female_casualsuit01", "top", 2),
-        "dress-f": ("dress-f", "dress01/clothes/toigo_camisole_dress_with_full_skirt", "all", 1),
+        "dress-f": ("dress-f", None, "all", 2),
     },
     "m": {
         "trouser-m": ("trousers-m", SYSTEM + "male_elegantsuit01", "bottom", 2),
@@ -121,8 +121,68 @@ def smooth_field(values, pairs, rounds, fixed=None):
     return v
 
 
+def write(ident, template, tri_id, bary, off, at, uvs, index):
+    head = json.dumps(dict(id=ident, template=template, points=len(tri_id), corners=len(at), indices=len(index))).encode()
+    head += b" " * (-(len(head) + 4) % 4)
+    q16 = lambda a: np.round(np.clip(a, 0, 1) * 65535).astype("<u2").tobytes()  # noqa: E731
+    blob = struct.pack("<I", len(head)) + head
+    for part_bytes in (tri_id.astype("<u2").tobytes(), q16(bary), np.round(np.clip(off, -0.32, 0.32) * 1e5).astype("<i2").tobytes(),
+                       at.astype("<u2").tobytes(), q16(uvs), index.astype("<u2").tobytes()):
+        blob += part_bytes
+    os.makedirs(f"{public}/wear", exist_ok=True)
+    open(f"{public}/wear/{ident}.bin", "wb").write(blob)
+    print("WEAR", ident, "points", len(tri_id), "corners", len(at), "tris", len(index) // 3, "KB", len(blob) // 1024)
+
+
+def sewn(ident, template):
+    """A dress cut from the sheet itself: a waist seam, bound edges and soft gores that open towards the hem."""
+    t = json.load(open(f"{public}/garments/{template}.json"))
+    tp, tt = np.array(t["positions"]).reshape(-1, 3), np.array(t["triangles"]).reshape(-1, 3)
+    n = len(tp)
+    split = {}
+
+    def between(a, b):
+        return split.setdefault((min(a, b), max(a, b)), n + len(split))
+
+    fine, tri_id, bary = [], np.zeros(n + len(t["edges"]) // 2 + 9, int), np.zeros((n + len(t["edges"]) // 2 + 9, 2))
+    place = ((0, 0), (1, 0), (0, 1), (0.5, 0), (0.5, 0.5), (0, 0.5))
+    for i, (a, b, c) in enumerate(tt):
+        six = (a, b, c, between(a, b), between(b, c), between(c, a))
+        for v, sr in zip(six, place):
+            tri_id[v], bary[v] = i, sr
+        a, b, c, x, y, z = six
+        fine += [(a, x, z), (x, b, y), (z, y, c), (x, y, z)]
+    count = n + len(split)
+    tri_id, bary, fine = tri_id[:count], bary[:count], np.array(fine)
+    corner = tp[tt[tri_id]]
+    p = corner[:, 0] * (1 - bary.sum(axis=1))[:, None] + corner[:, 1] * bary[:, :1] + corner[:, 2] * bary[:, 1:]
+    uses = {}
+    for f in fine:
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            e = (min(f[a], f[b]), max(f[a], f[b]))
+            uses[e] = uses.get(e, 0) + 1
+    rim = np.unique([v for e, c in uses.items() if c == 1 for v in e])
+    waist, hem = t["seam"]["tapes"]["waist"] + 0.012, p[:, 1].min()
+    turn = np.arctan2(p[:, 0], p[:, 2])
+    fall = np.clip((waist - 0.03 - p[:, 1]) / (waist - 0.03 - hem), 0, 1)
+    # Eleven gores of uneven width, so the folds do not read as a machine's.
+    wave = np.sin(11 * turn + 0.9 * np.sin(2 * turn + 0.4) + 0.5 * np.sin(5 * turn))
+    lift = 0.0025 + 0.017 * fall ** 1.25 * np.clip(0.5 + 0.62 * wave, 0, 1.1) ** 1.5
+    lift += 0.0022 * np.exp(-((p[:, 1] - waist) / 0.0045) ** 2)
+    edge = np.min(np.linalg.norm(p[:, None] - p[rim][None], axis=2), axis=1)
+    lift += np.where(p[:, 1] > waist, 0.0016 * np.exp(-((edge - 0.004) / 0.004) ** 2), 0)
+    off = np.zeros((count, 3))
+    off[:, 2] = lift
+    lo_, hi_ = p.min(axis=0), p.max(axis=0)
+    uvs = np.stack([(p[:, 0] - lo_[0]) / (hi_[0] - lo_[0]), (p[:, 1] - lo_[1]) / (hi_[1] - lo_[1])], axis=1)
+    write(ident, template, tri_id, bary, off, np.arange(count), uvs, fine.ravel())
+
+
 for ident, (template, pack, want, rounds) in WEAR.items():
     if only and ident not in only:
+        continue
+    if pack is None:
+        sewn(ident, template)
         continue
     folder = f"{PACKS}/{pack}"
     co, part, obj_path = fitted(folder)
@@ -157,22 +217,53 @@ for ident, (template, pack, want, rounds) in WEAR.items():
         np.add.at(tn, tt[:, k], n)
     tn /= np.linalg.norm(tn, axis=1, keepdims=True)
 
-    # The sheet and the garment were cut to different heights. Meet at the waist and the hem.
+    # The sheet and the garment were cut to different heights. Meet at the waist and the hem, all the way
+    # round: a jean dips at the front and a skirt hem waves, but the sheet they are pinned to has straight edges.
     lo, hi = tp[:, 2].min(), tp[:, 2].max()
+    open_edges = {}
+    for f in faces:
+        ring = [slot[a] for a, _ in f]
+        for i, a in enumerate(ring):
+            e = (min(a, ring[i - 1]), max(a, ring[i - 1]))
+            open_edges[e] = open_edges.get(e, 0) + 1
+    border = np.unique([v for e, c in open_edges.items() if c == 1 for v in e])
+    trunk = ~((part == 1) | (part == 2))
+    bins = np.linspace(-np.pi, np.pi, 49)[:-1]
+
+    def level(points, pick):
+        """Height of an edge in each direction around the body."""
+        q = co[points]
+        turn = np.arctan2(q[:, 0], -(q[:, 1] - 0.0))
+        out = np.array([pick(q[np.abs((turn - b + np.pi) % (2 * np.pi) - np.pi) < 0.2][:, 2], initial=np.nan) if (np.abs((turn - b + np.pi) % (2 * np.pi) - np.pi) < 0.2).any() else np.nan for b in bins])
+        good = np.isfinite(out)
+        out = np.interp(bins, bins[good], out[good], period=2 * np.pi)
+        for _ in range(3):
+            out = (np.roll(out, 1) + 2 * out + np.roll(out, -1)) / 4
+        return lambda c: np.interp(np.arctan2(c[:, 0], -c[:, 1]), bins, out, period=2 * np.pi)
+
+    hi_of, lo_of = lambda z, initial: z.max(), lambda z, initial: z.min()
     z = co[:, 2].copy()
-    legs = (part == 3) | (part == 4)
     if want == "bottom":
-        top, hem = np.percentile(z, 99.7), z.min()
+        belt = border[co[border, 2] > crotch + 0.1]
+        top = level(belt if len(belt) > 8 else np.nonzero(z > z.max() - 0.03)[0], hi_of)(co)
+        hem = z.min()
         up = z > crotch
-        z[up] = crotch + (z[up] - crotch) * (hi + 0.001 - crotch) / (top - crotch)
+        z[up] = crotch + (z[up] - crotch) * (hi - crotch) / (top[up] - crotch)
         z[~up] = crotch + (z[~up] - crotch) * (crotch - lo) / (crotch - hem)
     else:
-        trunk = ~((part == 1) | (part == 2))
-        hem, waist = z[trunk].min(), h.leg_joint[2] + 0.16
+        waist = h.leg_joint[2] + (0.3 if ident == "shirt-f" else 0.24)
+        rim = border[trunk[border] & (co[border, 2] < waist)]
+        hem = level(rim, lo_of)(co) if len(rim) > 8 else np.full(len(z), z[trunk].min())
         below = trunk & (z < waist)
-        z[below] = waist + (z[below] - waist) * (waist - lo) / (waist - hem)
+        z[below] = waist + (z[below] - waist) * (waist - lo) / (waist - hem[below])
+        if len(rim) > 8:
+            # This one was modelled tucked in, so it ends in a tangle at the belt. Cut it straight above that.
+            cut_at = min(float(np.max(hem)) + {"tee-m": 0.03, "tee-f": 0.08}.get(ident, 0.05), waist - 0.08)
+            print("CUT", ident, round(float(np.max(hem)), 3), round(cut_at, 3), round(waist, 3), round(lo, 3))
+            z = co[:, 2].copy()
+            z[below] = waist + (z[below] - waist) * (waist - lo) / (waist - cut_at)
     moved = co.copy()
-    moved[:, 2] = z
+    moved[:, 2] = z if want != "bottom" else np.clip(z, lo, hi)
 
     me = bpy.data.meshes.new(ident)
     me.from_pydata(moved.tolist(), [], [[slot[a] for a, _ in f] for f in faces])
@@ -185,6 +276,12 @@ for ident, (template, pack, want, rounds) in WEAR.items():
     bm = bmesh.new()
     bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    if want == "top":
+        middle = [f for f in bm.faces if abs(f.calc_center_median().x) < 0.24 and f.calc_center_median().z < lo + 0.3]
+        geom = {g for f in middle for g in (f, *f.verts, *f.edges)}
+        bmesh.ops.bisect_plane(bm, geom=list(geom), plane_co=(0, 0, lo), plane_no=(0, 0, -1), clear_outer=True, dist=0.0002)
+        # Whatever is left loose under the cut was the tucked-in part.
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     lay = bm.verts.layers.int.new("part")
     src = bpy.data.objects.new(ident, me)
     bpy.context.scene.collection.objects.link(src)
@@ -196,6 +293,13 @@ for ident, (template, pack, want, rounds) in WEAR.items():
     fine = src.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     fine.calc_loop_triangles()
     p = np.array([v.co for v in fine.vertices])
+    if want == "top":
+        # The sheet's own hem is not quite level. Bend the garment's straight one to follow it.
+        q = tp[t["hem"]]
+        turn = np.arctan2(q[:, 0], -q[:, 1])
+        order = np.argsort(turn)
+        line = np.interp(np.arctan2(p[:, 0], -p[:, 1]), turn[order], q[order, 2], period=2 * np.pi)
+        p[:, 2] += (line + 0.0008 - lo) * np.clip(1 - (p[:, 2] - lo) / 0.12, 0, 1) * (np.abs(p[:, 0]) < 0.24)
     from mathutils.kdtree import KDTree
     near = KDTree(len(moved))
     for i, c in enumerate(moved):
@@ -234,12 +338,60 @@ for ident, (template, pack, want, rounds) in WEAR.items():
         if c == 1:
             rim[a] = rim[b] = True
 
+    def rings(ids, step=0.01):
+        """Middle of the sheet at each height."""
+        v = tp[np.unique(tt[ids])]
+        zs = np.arange(v[:, 2].min(), v[:, 2].max() + step, step)
+        mid = []
+        for zz in zs:
+            near_z = v[np.abs(v[:, 2] - zz) < 0.02]
+            mid.append((near_z[:, :2].min(axis=0) + near_z[:, :2].max(axis=0)) / 2 if len(near_z) else mid[-1])
+        return zs, np.array(mid)
+
+    axes = {r: rings(ids) for r, (_, ids) in sheets.items() if r in (0, 3, 4)}
+    if want == "bottom":
+        # Both legs and the seat are one sheet. Above the crotch the middle is the body's own.
+        axes[0] = (np.array([crotch, hi]), np.array([[0, 0.0], [0, 0.0]]))
+    whole = BVHTree.FromPolygons(tp.tolist(), tt.tolist())
+    legs_apart = {side: np.nonzero((tp[tt][:, :, 0] * side > -0.004).all(axis=1))[0] for side in (1, -1)}
+    leg_tree = {side: BVHTree.FromPolygons(tp.tolist(), tt[ids].tolist()) for side, ids in legs_apart.items()}
+    chest = max(tp[rim_z, 2].max() for rim_z in [np.arange(len(tp))]) - 0.32 if want != "bottom" else hi
+
+    def across(c, r):
+        """The place on the sheet straight out from the middle of the trunk or leg, or None."""
+        height_at = min(max(c[2], lo + 0.0006), hi - 0.0006)
+        if want == "bottom" and height_at < crotch - 0.03:
+            side = 1 if c[0] > 0 else -1
+            zs, mid = axes.get(3 if side > 0 else 4, axes[0])
+            tree, ids = leg_tree[side], legs_apart[side]
+        elif want == "bottom" and height_at < crotch + 0.03:
+            return None
+        elif r in (1, 2) or (want == "top" and height_at > chest):
+            return None
+        else:
+            zs, mid = axes[0]
+            tree, ids = whole, None
+        o_ = np.array([np.interp(height_at, zs, mid[:, 0]), np.interp(height_at, zs, mid[:, 1])])
+        d = c[:2] - o_
+        length = np.linalg.norm(d)
+        if length < 1e-4:
+            return None
+        hit, _, f, _ = tree.ray_cast((o_[0], o_[1], height_at), (d[0] / length, d[1] / length, 0))
+        if hit is None:
+            return None
+        return np.array(hit), f if ids is None else ids[f]
+
     tri_id, bary, off = np.zeros(len(p), int), np.zeros((len(p), 2)), np.zeros((len(p), 3))
-    height, past = np.zeros(len(p)), np.zeros(len(p))
+    height, past, pinned = np.zeros(len(p)), np.zeros(len(p)), np.zeros(len(p), bool)
     for i, c in enumerate(p):
-        tree, ids = sheets.get(fpart[i], sheets[0])
-        q, _, f, _ = tree.find_nearest(c)
-        f = ids[f]
+        found = across(c, fpart[i])
+        if found:
+            q, f = found
+            pinned[i] = True
+        else:
+            tree, ids = sheets.get(fpart[i], sheets[0])
+            q, _, f, _ = tree.find_nearest(c)
+            f = ids[f]
         a, b, d = tp[tt[f]]
         m = np.stack([b - a, d - a], axis=1)
         s, r = np.linalg.lstsq(m, np.array(q) - a, rcond=None)[0]
@@ -254,19 +406,57 @@ for ident, (template, pack, want, rounds) in WEAR.items():
         tri_id[i], bary[i] = f, (s, r)
         off[i] = (v @ tx, v @ by, v @ nn)
         height[i] = v @ nn
-        past[i] = np.linalg.norm(v - nn * (v @ nn))
+        past[i] = 0 if pinned[i] else np.linalg.norm(v - nn * (v @ nn))
+    # Two ways of finding the sheet meet at the crotch and under the chest. Even out the step between them.
+    def on_sheet(i):
+        a, b, d = tp[tt[tri_id[i]]]
+        return a + (b - a) * bary[i, 0] + (d - a) * bary[i, 1]
+
+    seam_at, reach = (crotch, 0.045) if want == "bottom" else (chest, 0.05)
+    share = np.exp(-((p[:, 2] - seam_at) / reach) ** 2) * (past < 0.004)
+    if want == "top":
+        share *= np.isin(fpart, (0, 3, 4))
+    spot = np.array([on_sheet(i) for i in range(len(p))])
+    n_near = np.maximum(np.bincount(pairs.ravel(), minlength=len(p)), 1)[:, None]
+    for _ in range(40):
+        around = np.zeros_like(spot)
+        np.add.at(around, pairs[:, 0], spot[pairs[:, 1]])
+        np.add.at(around, pairs[:, 1], spot[pairs[:, 0]])
+        spot += (around / n_near - spot) * (0.6 * share)[:, None]
+    for i in np.nonzero(share > 0.02)[0]:
+        if want == "bottom" and p[i, 2] < crotch + 0.01:
+            side = 1 if p[i, 0] > 0 else -1
+            tree, ids = leg_tree[side], legs_apart[side]
+        else:
+            tree, ids = sheets.get(fpart[i], sheets[0]) if want != "bottom" else (whole, np.arange(len(tt)))
+        q, _, f, _ = tree.find_nearest(spot[i])
+        f = ids[f]
+        a, b, d = tp[tt[f]]
+        s, r = np.linalg.lstsq(np.stack([b - a, d - a], axis=1), np.array(q) - a, rcond=None)[0]
+        tri_id[i], bary[i] = f, (np.clip(s, 0, 1), np.clip(r, 0, 1))
+    # Folds of the garment as it was modelled: how far each point stands off its own smoothed shape.
+    fn = np.array([v.normal for v in fine.vertices])
+    calm = smooth_field(p, pairs, 40)
+    own = ((p - calm) * fn).sum(axis=1)
     # Only the fine relief is the garment's own. How loosely it hangs is for the test to say.
-    low = smooth_field(height, pairs, 60)
-    relief = np.clip(height - low, -0.012, 0.02)
+    relief = own
+    relief = np.clip(relief, -0.01, 0.03)
     if want == "bottom":
-        # A waistband is drawn in to the body, however wide it was modelled. Without a picture of its folds, a trouser only has ripples.
-        relief *= 0.25 if ident == "trouser-m" else 0.8
-        off[:, :2] *= np.minimum(1, 0.005 / np.maximum(past, 1e-6))[:, None]
-        past = np.zeros(len(p))
+        # Without a picture of its folds, a trouser only has ripples. The top edge is one clean line.
+        relief *= 0.2 if ident == "trouser-m" else 0.8
+        relief *= np.clip((hi - 0.003 - p[:, 2]) / 0.02, 0, 1)
+    if want == "top":
+        # Below the waist the garment lies on the sheet, and its hem is the sheet's own clean edge.
+        lower = np.isin(fpart, (0, 3, 4)) & (p[:, 2] < lo + 0.14)
+        past[lower] = 0
+        relief *= np.where(np.isin(fpart, (0, 3, 4)), np.clip((p[:, 2] - lo - 0.002) / 0.03, 0, 1), 1)
+        relief = np.clip(relief, -0.008, 0.02)
     mix = np.clip(past / 0.012, 0, 1)
     off[:, 2] = (0.0025 + relief) * (1 - mix) + np.clip(height, -0.004, 0.03) * mix
-    if want != "bottom":
-        off[:, :2] *= np.clip(past / 0.004, 0, 1)[:, None]
+    off[:, :2] *= np.clip(past / 0.004, 0, 1)[:, None]
+    if want == "bottom":
+        off[:, :2] = 0
+    print("PINNED", ident, int(pinned.sum()), "of", len(p))
 
     # Points where the picture is cut open appear once for each side of the cut.
     layer = fine.uv_layers.active.data
@@ -284,15 +474,7 @@ for ident, (template, pack, want, rounds) in WEAR.items():
     lo_uv, hi_uv = uvs.min(axis=0), uvs.max(axis=0)
     uvs = (uvs - lo_uv) / (hi_uv - lo_uv)
     assert len(at) < 65536, (ident, len(at))
-    head = json.dumps(dict(id=ident, template=template, points=len(p), corners=len(at), indices=len(index))).encode()
-    head += b" " * (-(len(head) + 4) % 4)
-    q16 = lambda a: np.round(np.clip(a, 0, 1) * 65535).astype("<u2").tobytes()  # noqa: E731
-    blob = struct.pack("<I", len(head)) + head
-    for part_bytes in (tri_id.astype("<u2").tobytes(), q16(bary), np.round(np.clip(off, -0.32, 0.32) * 1e5).astype("<i2").tobytes(),
-                       at.astype("<u2").tobytes(), q16(uvs), index.astype("<u2").tobytes()):
-        blob += part_bytes
-    os.makedirs(f"{public}/wear", exist_ok=True)
-    open(f"{public}/wear/{ident}.bin", "wb").write(blob)
+    write(ident, template, tri_id, bary, off, at, uvs, index)
     mat = {}
     for line in open(first(f"{folder}/*.mhmat")):
         w = line.split()
@@ -300,4 +482,3 @@ for ident, (template, pack, want, rounds) in WEAR.items():
             mat[w[0].replace("mapTexture", "").replace("Texture", "")] = f"{folder}/{w[1]}"
     os.makedirs(raw, exist_ok=True)
     json.dump(dict(id=ident, box=[*lo_uv.tolist(), *hi_uv.tolist()], maps=mat), open(f"{raw}/{ident}.json", "w"))
-    print("WEAR", ident, "points", len(p), "corners", len(at), "tris", len(index) // 3, "KB", len(blob) // 1024, "past", (past > 0.012).sum(), "box", lo_uv.round(2), hi_uv.round(2))

@@ -17,7 +17,7 @@ export default async function TestPage({ params }: Props) {
   const garment = getGarment((await params).id);
   if (!garment) notFound();
   return (
-    <div className="bg-signal [--bar:4rem]">
+    <div className="bg-ground [--bar:4rem]">
       <PreloadTest garment={garment} />
       <Header full />
       <main><Lab garment={garment} /></main>

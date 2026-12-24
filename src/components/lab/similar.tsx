@@ -28,18 +28,18 @@ export function Similar() {
   const worst = data?.trouble?.[0];
   return (
     <section aria-labelledby="like-h">
-      <h2 id="like-h" className="text-xl">Bodies close to yours</h2>
+      <h2 id="like-h" className="text-2xl">Bodies close to yours</h2>
       {!data ? (
         <>
           <p className="mt-2 text-quiet">See where this kind of garment got tight in other tests. We store your test under a broad size range, not your exact numbers.</p>
           <button className="btn btn-line mt-3" disabled={busy} onClick={compare}>{busy ? "Comparing…" : "Compare"}</button>
         </>
-      ) : data.error ? <p className="mt-2 font-semibold text-fail">{data.error}</p> : !data.enough ? (
+      ) : data.error ? <p className="mt-2 font-semibold text-strain">{data.error}</p> : !data.enough ? (
         <p className="mt-2 text-quiet">Only {data.samples} {data.samples === 1 ? "test" : "tests"} so far on bodies in your range. That is too few to say anything useful.</p>
       ) : (
         <div className="mt-2 space-y-2">
           <p>{worst ? `In ${Math.round(worst.share * 100)}% of ${data.samples} tests, this cut got too tight at the ${ZONE_LABEL[worst.zone]} when ${DOING[worst.move]}.` : `No tight spots in ${data.samples} tests.`}</p>
-          {data.better.filter((b) => b.garmentId !== garment.id).slice(0, 2).map((b) => <p key={b.garmentId}><Link className="font-semibold underline underline-offset-4" href={`/test/${b.garmentId}`}>{b.title}</Link> moves better in this range.</p>)}
+          {data.better.filter((b) => b.garmentId !== garment.id).slice(0, 2).map((b) => <p key={b.garmentId}><Link className="font-semibold link" href={`/test/${b.garmentId}`}>{b.title}</Link> moves better in this range.</p>)}
         </div>
       )}
     </section>

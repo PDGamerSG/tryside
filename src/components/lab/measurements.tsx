@@ -31,8 +31,8 @@ export function Measurements() {
   return (
     <section aria-labelledby="body-h">
       <div className="flex items-baseline justify-between">
-        <h2 id="body-h" className="text-xl">Your measurements</h2>
-        <button onClick={() => setInches(!inches)} className="-m-2 p-2 text-[0.95rem] font-semibold underline underline-offset-4">{inches ? "Use centimetres" : "Use inches"}</button>
+        <h2 id="body-h" className="text-2xl">Your measurements</h2>
+        <button onClick={() => setInches(!inches)} className="link -m-2 p-2 text-[0.95rem]">{inches ? "Use centimetres" : "Use inches"}</button>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4">
         {FIELDS.map((x) => {
@@ -42,9 +42,9 @@ export function Measurements() {
             <label key={x.id} className="block">
               <span className="flex items-baseline justify-between">
                 <span className="text-[0.95rem] text-quiet">{x.label}</span>
-                <span className="text-lg font-bold">{inches ? (cm / IN).toFixed(1) : Math.round(cm)} <span className="text-sm font-medium text-quiet">{inches ? "in" : "cm"}</span></span>
+                <span className="text-lg font-semibold">{inches ? (cm / IN).toFixed(1) : Math.round(cm)} <span className="text-sm font-medium text-quiet">{inches ? "in" : "cm"}</span></span>
               </span>
-              <input type="range" min={lo} max={hi} step={1} value={cm} onChange={(e) => change(x.id, Number(e.target.value))} className="mt-1 h-8 w-full accent-black" />
+              <input type="range" min={lo} max={hi} step={1} value={cm} onChange={(e) => change(x.id, Number(e.target.value))} className="rule-slider" />
             </label>
           );
         })}

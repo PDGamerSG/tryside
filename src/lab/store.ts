@@ -4,6 +4,8 @@ import { MOVES, type BodyMeasurements, type FitReport, type Garment, type Move }
 import { getFabric } from "@/fit/fabrics";
 import { decidingSize, earlyAnswer, type EarlyAnswer } from "@/fit/early";
 import { buildReport } from "@/fit/rate";
+import type { Finish } from "@/components/stage/dummy";
+import type { Marks } from "@/components/stage/garment";
 import { DEFAULT_BODY } from "./defaults";
 import { labPool } from "./pool";
 import type { LabResult, Measured } from "./protocol";
@@ -22,13 +24,19 @@ interface LabState {
   error: string | null;
   playing: boolean;
   slow: boolean;
-  heat: boolean;
+  /** How stretch is drawn on the cloth. */
+  marks: Marks;
+  /** A second size to stand beside the first, or none. */
+  against: string | null;
+  /** A lifelike person instead of the test dummy. */
+  person: boolean;
+  finish: Finish;
   frame: number;
   /** Starts testing every size. `first` is the size and move to show, and so to work out, before the rest. */
-  open: (garment: Garment, body?: BodyMeasurements, first?: { size: string; move: Move }) => void;
+  open: (garment: Garment, body?: BodyMeasurements, first?: { size: string; move: Move; against?: string }) => void;
   setBody: (body: BodyMeasurements) => void;
   select: (size: string, move: Move) => void;
-  set: (part: Partial<Pick<LabState, "playing" | "slow" | "heat" | "frame">>) => void;
+  set: (part: Partial<Pick<LabState, "playing" | "slow" | "marks" | "frame" | "against" | "person" | "finish">>) => void;
 }
 
 export const key = (size: string, move: Move) => `${size}/${move}`;
@@ -38,14 +46,14 @@ if (typeof Worker !== "undefined") labPool().warm();
 
 export const useLab = create<LabState>((set, get) => {
   const start = () => {
-    const { garment, body, size, move } = get();
+    const { garment, body, size, move, against } = get();
     if (!garment) return;
     const group = String(++run);
     labPool().drop(String(run - 1));
     set({ results: {}, measured: {}, early: null, report: null, error: null });
     const jobs = garment.sizes.flatMap((s) => MOVES.map((m) => ({ s, m })));
     // What the shopper is looking at comes first, then the rest of that size.
-    const rank = (j: (typeof jobs)[number]) => (j.s.label === size ? 0 : 2) + (j.m === move ? 0 : 1);
+    const rank = (j: (typeof jobs)[number]) => (j.s.label === size ? 0 : j.s.label === against ? 0.5 : 2) + (j.m === move ? 0 : 1);
     jobs.sort((a, b) => rank(a) - rank(b));
     const fabric = getFabric(garment.fabricId)!;
     const known = () => {
@@ -94,20 +102,29 @@ export const useLab = create<LabState>((set, get) => {
     error: null,
     playing: true,
     slow: false,
-    heat: true,
+    marks: "rings",
+    against: null,
+    person: false,
+    finish: "bone",
     frame: 0,
     open: (garment, body, first) => {
       const sex = garment.sex === "unisex" ? get().body.sex : garment.sex;
       const mid = garment.sizes[Math.floor((garment.sizes.length - 1) / 2)].label;
-      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: 0 });
+      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: 0, against: first?.against ?? null });
       start();
     },
     setBody: (body) => { set({ body }); start(); },
     select: (size, move) => {
       set({ size, move, frame: 0, playing: true });
-      if (!get().results[key(size, move)]) labPool().hurry((j) => "move" in j && j.move === move && j.size.label === size);
+      const { against, results } = get();
+      const missing = [size, against].filter((x) => x && !results[key(x, move)]);
+      if (missing.length) labPool().hurry((j) => "move" in j && j.move === move && missing.includes(j.size.label));
     },
-    set: (part) => set(part),
+    set: (part) => {
+      set(part);
+      const { against, move, results } = get();
+      if (part.against && !results[key(part.against, move)]) labPool().hurry((j) => "move" in j && j.move === move && j.size.label === against);
+    },
   };
 });
 
