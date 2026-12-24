@@ -262,11 +262,14 @@ for name, (source, *boxes) in cast["parts"].items():
             co[i] = co[i] * (1 - t[i]) + snug * t[i]
     if name == "base_top" and sex == "f":
         # It was cut for other shoulders. Straps and armholes follow hers: enough air for raised arms, no loose loops.
+        # On top of the shoulder a strap is seen from the side, where any air under it shows, so it lies closer there.
         for i in np.nonzero(co[:, 2] > 1.17)[0]:
             hit, away, _, _ = fit.tree.find_nearest(Vector(co[i]))
             gap = (Vector(co[i]) - hit).length
             t = float(smooth((co[i, 2] - 1.17) / 0.08))
-            co[i] = co[i] * (1 - t) + (np.array(hit) + np.array(away) * float(np.clip(gap, 0.012, 0.016))) * t
+            on_top = float(smooth((co[i, 2] - 1.3) / 0.06))
+            air = np.clip(gap, 0.012 - 0.004 * on_top, 0.016 - 0.007 * on_top)
+            co[i] = co[i] * (1 - t) + (np.array(hit) + np.array(away) * float(air)) * t
     if name == "base_top":
         # Tucked in: below the waistband line the shirt lies flat on the body, with no folds left to stick out.
         t = smooth((1.185 - co[:, 2]) / 0.06) * (np.abs(co[:, 0]) < 0.24)
@@ -480,8 +483,24 @@ def one_trunk():
     print("TORSO", len(used), "v", len(tris), "f, rim without skin below", int((~held[used]).sum()))
 
 
+def close_nape():
+    """Her head and body come from two characters whose necks only just meet. Slide the edge of the head down over the body."""
+    at = places[face.name]
+    _, weld = np.unique(at.round(5), axis=0, return_inverse=True)
+    weld = weld.ravel()
+    t = weld[face.tris[head]]
+    e, times = np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0, return_counts=True)
+    under = BVHTree.FromPolygons(own.tolist(), skin.tris[body].tolist())
+    for i in np.nonzero(np.isin(weld, e[times == 1]))[0]:
+        if under.find_nearest(Vector(at[i]), 0.005)[0] is None:
+            continue
+        hit, away, _, _ = under.find_nearest(Vector(at[i]) - Vector((0, 0, 0.01)))
+        at[i] = np.array(hit) + np.array(away) * 0.0006
+
+
 if sex == "f":
     one_trunk()
+    close_nape()
 piece("head", face.name, head, material("head", *look_of(face, "head", fix=clean_neck if sex == "f" else None, shine=(0.7, 0.8))), flat=hair_near | (places[face.name][:, 2] < fit.dst["Neck"][2] + 0.03),
       extra={"blink": smile["AU_45_Blink"]}, normal=blended_normals(face, head, places[face.name]))
 piece("body", skin.name, body, material("body", *look_of(skin, "body", fix=undershirt if sex == "m" else no_print, shine=(0.7, 0.8))),

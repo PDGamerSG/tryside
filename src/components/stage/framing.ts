@@ -11,6 +11,15 @@ const FILL = 0.94;
 
 export const FOV = 26;
 
+/** Right edge of the longest garment title laid over the panel, with a gap, pixels. */
+const TITLE_EDGE = 285;
+/** From the middle of the body to a raised hand, as a share of the panel's height. */
+const HAND = 0.19;
+
+/** Moves the figure beside the title so nothing written covers a raised hand. A share of the panel's width. */
+export const besideTitle = (width: number, height: number) =>
+  Math.min(0.2, Math.max(0.09, (TITLE_EDGE + HAND * height - width / 2) / width));
+
 export interface Framed { position: [number, number, number]; target: [number, number, number] }
 
 /**

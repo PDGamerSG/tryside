@@ -179,7 +179,7 @@ export function Human({ sex, kind, template, shape, move, fps, frame }: Props) {
       const shallow = (v: number) => edge[v] - cloth[v] < 0.0005 ? 0.003 * (1 - edge[v] / 0.022) : 0.003 + 0.008 * Math.min(1, edge[v] / 0.03);
       const dressed = base ? near(pos, source(base).getAttribute("position").array, 0.028) : null;
       // Skin under both layers has to clear the base layer, which has itself moved in.
-      sink(m, (v) => (dressed?.[v] && under[v] ? 0.032 : under[v] && !opening[v] ? 0.024 : touching[v] ? shallow(v) : dressed?.[v] ? 0.01 : 0));
+      sink(m, (v) => (dressed?.[v] && under[v] ? 0.032 : under[v] && !opening[v] ? 0.024 : touching[v] ? shallow(v) : dressed?.[v] ? 0.004 : 0));
       // The model marks the skin each base layer covers. Trousers never lift off, so what they cover can go too.
       const marks = base && m.geometry.getAttribute(base === "base_top" ? "_under_top" : "_under_bottom");
       dropHidden(m, Uint8Array.from({ length: pos.count }, (_, v) => +((!!marks && marks.getX(v) > 0.5) || (kind === "trousers" && !!under[v] && !opening[v]))));

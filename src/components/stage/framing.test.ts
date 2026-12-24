@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { readSkeleton } from "@/body/glb";
-import { FOV, REACH, frameFigure } from "./framing";
+import { FOV, REACH, besideTitle, frameFigure } from "./framing";
 
 /** Highest drawn point at rest and in the reach move, fingertips included, metres. */
 function heights(sex: "f" | "m") {
@@ -44,8 +44,8 @@ describe("framing", () => {
     expect(top / rest).toBeLessThan(REACH);
   });
 
-  it.each([[839, 615], [839, 800], [1100, 700], [375, 420], [375, 640], [700, 500]])("fits raised hands and feet in a %i by %i panel", (width, height) => {
-    for (const cm of [145, 165, 176, 200]) for (const shift of [0, 0.09]) {
+  it.each([[839, 615], [839, 800], [1100, 700], [375, 420], [375, 640], [700, 500], [624, 595], [528, 455]])("fits raised hands and feet in a %i by %i panel", (width, height) => {
+    for (const cm of [145, 165, 176, 200]) for (const shift of [0, 0.09, besideTitle(width, height)]) {
       const { position, target } = frameFigure(width / height, cm, shift);
       const camera = new PerspectiveCamera(FOV, width / height, 0.1, 30);
       camera.position.set(...position);
