@@ -155,6 +155,15 @@ def piece(name, source, tris, mat, crop=None, co=None, extra=None, normal=None, 
         corners, uv, point, shade, layers = refine(corners, uv, point, shade, layers, None if flat is None else flat[pick])
     if name == "base_top" and sex == "f":
         point = round_edges(point, corners, point[:, 2] > 1.17)
+        # The source tank has a lining at its edges. Fitted this close it lies in the cloth itself and flickers, so it goes,
+        # and so do the few thin triangles that rounding folds over.
+        x, y, z = (point[corners[:, i]] for i in range(3))
+        face_n = np.cross(y - x, z - x)
+        face_n /= np.maximum(np.linalg.norm(face_n, axis=1, keepdims=True), 1e-12)
+        out = np.array([fit.tree.find_nearest(Vector(c))[1] for c in (x + y + z) / 3])
+        ok = ((face_n * out).sum(1) > 0.2) | (z[:, 2] < 1.17)
+        corners, uv = corners[ok], uv[ok]
+        print("LINING", int((~ok).sum()), "of", len(ok))
     me = bpy.data.meshes.new(name)
     me.from_pydata(point.tolist(), [], corners.tolist())
     if len(me.polygons) != len(uv):
@@ -330,12 +339,15 @@ def clean_neck(px):
 
 
 def even_tank(px):
-    """Removes the shadows painted into the tank's folds and under the ponytail. The page casts real ones."""
+    """Removes the shadows painted into the tank's folds and under the ponytail, and the bright scraps at its armholes.
+
+    The page casts real shadows.
+    """
     n = len(px)
     box = np.s_[int(0.2 * n):, int(0.32 * n):int(0.68 * n)]
     grey = np.median(px[int(0.3 * n):int(0.42 * n), int(0.42 * n):int(0.58 * n)].reshape(-1, 3), 0)
     px = px.copy()
-    px[box] = np.maximum(px[box], grey * 0.78)
+    px[box] = np.clip(px[box], grey * 0.78, grey * 1.12)
     return px
 
 
@@ -386,6 +398,37 @@ def encoded(c):
 rims = {}
 
 
+def close_nape():
+    """Her head and body come from two characters whose necks only just meet. Slide the edge of the head down over the body.
+
+    There it moves like the body does, or the two would part again when she bends her neck.
+    """
+    at = places[face.name]
+    _, weld = np.unique(at.round(5), axis=0, return_inverse=True)
+    weld = weld.ravel()
+    t = weld[face.tris[head]]
+    e, times = np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0, return_counts=True)
+    under = BVHTree.FromPolygons(own.tolist(), skin.tris[body].tolist())
+    ids = np.unique(skin.tris[body])
+    points = KDTree(len(ids))
+    for i in ids:
+        points.insert(own[i], int(i))
+    points.balance()
+    (mine, my_shapes), (theirs, their_shapes) = bones[face.name], bones[skin.name]
+    for i in np.nonzero(np.isin(weld, e[times == 1]))[0]:
+        if under.find_nearest(Vector(at[i]), 0.005)[0] is None:
+            continue
+        hit, away, _, _ = under.find_nearest(Vector(at[i]) - Vector((0, 0, 0.014)))
+        at[i] = np.array(hit) + np.array(away) * 0.0006
+        by = points.find_n(hit, 4)
+        w = np.array([1 / max(q[2], 1e-4) for q in by])
+        w /= w.sum()
+        by = [q[1] for q in by]
+        mine[i] = w @ theirs[by]
+        for k, d in my_shapes.items():
+            d[i] = w @ their_shapes[k][by]
+
+
 def one_trunk():
     """Her chest, shoulders and upper arms as one continuous skin.
 
@@ -423,8 +466,19 @@ def one_trunk():
     ])
     used, small = np.unique(tris, return_inverse=True)
     small = small.reshape(-1, 3)
+    e = np.sort(np.concatenate([quads[:, [i, (i + 1) % 4]] for i in range(4)]), 1)
+    e, times = np.unique(e, axis=0, return_counts=True)
+    edge = KDTree(int((times == 1).sum()) * 3)
+    for i, (p, q) in enumerate(e[times == 1]):
+        for k in range(3):
+            edge.insert(h.co[p] + (h.co[q] - h.co[p]) * k / 3, i * 3 + k)
+    edge.balance()
+    # The sleeve of skin ends above the elbow. Its rim dips just into the forearm, or the outline of the arm shows a step.
+    shape = h.co.copy()
+    for v in used[arm[used] > 0.45]:
+        shape[v] -= n[v] * 0.003 * max(0, 1 - edge.find(h.co[v])[2] / 0.025)
     me = bpy.data.meshes.new("torso")
-    me.from_pydata(h.co[used].tolist(), [], small.tolist())
+    me.from_pydata(shape[used].tolist(), [], small.tolist())
     me.uv_layers.new(name="UVMap").data.foreach_set("uv", ((uv - lo) / span).astype(np.float32).ravel())
     me.shade_smooth()
     me.normals_split_custom_set_from_vertices(n[used].tolist())
@@ -436,22 +490,15 @@ def one_trunk():
     o = bpy.data.objects.new("torso", me)
     bpy.context.scene.collection.objects.link(o)
     attach(o, h.weights[used])
-    add_morphs(o, h.co[used], {k: np.where(np.abs(d[used]) < 5e-5, 0, d[used]) for k, d in h.morphs.items()})
+    add_morphs(o, shape[used], {k: np.where(np.abs(d[used]) < 5e-5, 0, d[used]) for k, d in h.morphs.items()})
 
     # What the trunk replaces goes. The rims that stay slip under its edge, deeper the further in they reach,
     # so they overlap without a gap or a flicker.
-    e = np.sort(np.concatenate([quads[:, [i, (i + 1) % 4]] for i in range(4)]), 1)
-    e, times = np.unique(e, axis=0, return_counts=True)
-    edge = KDTree(int((times == 1).sum()) * 3)
-    for i, (p, q) in enumerate(e[times == 1]):
-        for k in range(3):
-            edge.insert(h.co[p] + (h.co[q] - h.co[p]) * k / 3, i * 3 + k)
-    edge.balance()
     trunk = BVHTree.FromPolygons(h.co.tolist(), quads.tolist())
 
     def tuck(co, a, chosen):
         rims[a.name] = np.zeros(len(co))
-        ids = np.unique(a.tris[chosen])
+        ids, along = np.unique(a.tris[chosen]), along_arm(co)
         deep = np.zeros(len(co))
         for i in ids:
             hit, away, _, dist = trunk.find_nearest(Vector(co[i]), 0.05)
@@ -461,7 +508,7 @@ def one_trunk():
             if rim > 0.002:
                 deep[i] = rim
                 rims[a.name][i] = 1
-                co[i] = np.array(hit) - np.array(away) * (0.0004 + 0.004 * min(1, rim / 0.03))
+                co[i] = np.array(hit) - np.array(away) * (0.0004 + (0.002 if along[i] > 0.45 else 0.004) * min(1, rim / 0.03))
             else:
                 t = float(smooth(1 - dist / 0.03))
                 back, up, _, _ = fit.tree.find_nearest(Vector(co[i]))
@@ -471,52 +518,35 @@ def one_trunk():
 
     body = tuck(own, skin, body)
     head = tuck(at, face, head)
+    close_nape()
     # Near its rim the trunk fades out on the page, over skin of the same colour, so no line is left to see.
-    # Where nothing lies beneath, it stays solid.
-    rest = np.concatenate([own[skin.tris[body]], at[face.tris[head]]]).reshape(-1, 3)
+    # Where nothing lies beneath, it stays solid. The page takes away skin that the straps cover, so that counts as nothing.
+    name, cloth, co = parts["base_top"]
+    left = skin.tris[body]
+    left = left[~covered(own, normals(own, left), left, co, avatars[name].tris[cloth])[left].all(1)]
+    rest = np.concatenate([own[left], at[face.tris[head]]]).reshape(-1, 3)
     rest = BVHTree.FromPolygons(rest.tolist(), np.arange(len(rest)).reshape(-1, 3).tolist())
     held = np.zeros(len(h.co), bool)
     held[used] = [rest.find_nearest(Vector(c), 0.0045)[0] is not None for c in h.co[used]]
     held[quads[~held[quads].all(1)]] = False
     fade = np.array([min(1, edge.find(h.co[v])[2] / 0.028) if held[v] else 1 for v in used])
+    # Seen edge-on, a rim that fades while it stands off the skin shows what is behind her. So it settles into the skin as it fades.
+    settle = np.zeros((len(used), 3))
+    for i in np.nonzero(fade < 1)[0]:
+        hit = rest.find_nearest(Vector(shape[used[i]]))[0]
+        settle[i] = (np.array(hit) - n[used[i]] * 0.0012 - shape[used[i]]) * min(1, 2 * (1 - fade[i]))
+    for data in (me.vertices, *(k.data for k in me.shape_keys.key_blocks)):
+        at_rest = np.empty(len(used) * 3)
+        data.foreach_get("co", at_rest)
+        data.foreach_set("co", at_rest + settle.ravel())
+    # Beside the neck she is always seen at a slant, so there the settled rim stays solid.
+    fade[beside[used]] = 1
     me.attributes.new("_fade", "FLOAT", "POINT").data.foreach_set("value", fade.astype(np.float32))
     print("TORSO", len(used), "v", len(tris), "f, rim without skin below", int((~held[used]).sum()))
 
 
-def close_nape():
-    """Her head and body come from two characters whose necks only just meet. Slide the edge of the head down over the body.
-
-    There it moves like the body does, or the two would part again when she bends her neck.
-    """
-    at = places[face.name]
-    _, weld = np.unique(at.round(5), axis=0, return_inverse=True)
-    weld = weld.ravel()
-    t = weld[face.tris[head]]
-    e, times = np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0, return_counts=True)
-    under = BVHTree.FromPolygons(own.tolist(), skin.tris[body].tolist())
-    ids = np.unique(skin.tris[body])
-    points = KDTree(len(ids))
-    for i in ids:
-        points.insert(own[i], int(i))
-    points.balance()
-    (mine, my_shapes), (theirs, their_shapes) = bones[face.name], bones[skin.name]
-    for i in np.nonzero(np.isin(weld, e[times == 1]))[0]:
-        if under.find_nearest(Vector(at[i]), 0.005)[0] is None:
-            continue
-        hit, away, _, _ = under.find_nearest(Vector(at[i]) - Vector((0, 0, 0.014)))
-        at[i] = np.array(hit) + np.array(away) * 0.0006
-        by = points.find_n(hit, 4)
-        w = np.array([1 / max(q[2], 1e-4) for q in by])
-        w /= w.sum()
-        by = [q[1] for q in by]
-        mine[i] = w @ theirs[by]
-        for k, d in my_shapes.items():
-            d[i] = w @ their_shapes[k][by]
-
-
 if sex == "f":
     one_trunk()
-    close_nape()
 piece("head", face.name, head, material("head", *look_of(face, "head", fix=clean_neck if sex == "f" else None, shine=(0.7, 0.8))), flat=hair_near | (places[face.name][:, 2] < fit.dst["Neck"][2] + 0.03),
       extra={"blink": smile["AU_45_Blink"]}, normal=blended_normals(face, head, places[face.name]))
 piece("body", skin.name, body, material("body", *look_of(skin, "body", fix=undershirt if sex == "m" else no_print, shine=(0.7, 0.8))),

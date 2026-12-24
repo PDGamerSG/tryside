@@ -2,7 +2,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
-import { AnimationMixer, BufferAttribute, Color, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, ShaderChunk, type SkinnedMesh, Vector3 } from "three";
+import { AnimationMixer, BufferAttribute, Color, DoubleSide, type InterleavedBufferAttribute, type Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, type Object3D, ShaderChunk, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { BodySex, GarmentKind, GarmentTemplate, Move } from "@/contracts";
 import type { BodyShape } from "@/body/shape";
@@ -148,6 +148,8 @@ export function Human({ sex, kind, template, shape, turns, move, fps, frame }: P
         else if (/hair|brows|lashes/.test(m.name)) Object.assign(next, { transparent: false, alphaTest: m.name === "hair" ? 0.35 : 0.3, alphaToCoverage: true, side: 2, roughness: m.name === "hair_core" ? 0.7 : 0.55 });
         m.material = next;
       }
+      // Three draws only the far side of a surface into shadows. Necks and collars are open, so theirs would have holes.
+      (m.material as MeshStandardMaterial).shadowSide = DoubleSide;
     });
     return { root, meshes, mixer: new AnimationMixer(root) };
   }, [gltf]);
