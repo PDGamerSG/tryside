@@ -6,6 +6,8 @@
 
 **Track:** Try-On Commerce
 
+**Start here:** https://tryside.onrender.com/judge, three things to try in three minutes
+
 **Live site:** https://tryside.onrender.com
 
 **Code:** https://github.com/PDGamerSG/tryside
@@ -41,7 +43,7 @@ Stores add all of this to a product page with one button and one script tag. The
 
 ## How we built it
 
-The dummy is reshaped until a virtual tape measure matches yours. We tried game characters first, and they looked like game characters. A shop mannequin keeps your eye on the garment, and nobody has to look at a copy of themselves. A line on the skin at each tape position gets longer as the body bends. We compare that with each size's real circumference and the fabric's stretch. A cloth simulation in web workers moves a plain sheet, and a modelled garment with collar, pockets and folds is pinned to it by up to 21,000 points. Next.js, three.js and the Clothsy SDK. Reading size charts with Claude, movement statistics in Neo4j and speech in Indian languages with Sarvam are built and tested too, and switch on when their keys are added.
+The dummy is reshaped until a virtual tape measure matches yours. We tried game characters first, and they looked like game characters. A shop mannequin keeps your eye on the garment, and nobody has to look at a copy of themselves. A line on the skin at each tape position gets longer as the body bends. We compare that with each size's real circumference and the fabric's stretch. A cloth simulation in web workers moves a plain sheet, and a modelled garment with collar, pockets and folds is pinned to it by up to 21,000 points. Built with Next.js, three.js and the Clothsy SDK.
 
 ## What went wrong
 
@@ -57,9 +59,18 @@ We did compare the moving body with published measurements. When our female dumm
 
 ---
 
+# If no real try-on has run by the deadline
+
+Nothing in the text above may promise what a visitor cannot see. Leave out the paragraph that starts "Then Clothsy AI shows the garment", and use this in place of "How we used the Clothsy AI try-on API":
+
+> ## How we used the Clothsy AI try-on API
+>
+> The integration is built, and tested against a stand-in for the API. No real try-on has run yet, so we show none and claim no speed or accuracy. The code reuses one photo upload for every garment, sends one idempotency key per click, queues starts within 12 a minute, keeps a few credits back, chains outfits, and checks each picture's colour against the product photo. Each of these has a test.
+
+If Claude, Neo4j or Sarvam are switched on by then, add one sentence for each that a visitor can really use.
+
 # Before submitting
 
-- [ ] If no real try-on has run by then, take out every sentence that says Clothsy shows the garment on you
 - [ ] Clothsy key in `.env.local`, real try-ons run, real latency and colour results added above
 - [ ] Remove any service from "How we built it" that was not switched on
 - [x] Deployed link

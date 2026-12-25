@@ -19,3 +19,10 @@ export const usualBody = (sex: BodySex, chest: number, heightCm: number): BodyMe
   girths: sex === "f" ? { bust: Math.round(chest), waist: Math.round(74 + (chest - 92) * 0.9), hip: Math.round(100 + (chest - 92) * 0.9) } : { bust: Math.round(chest), waist: Math.round(chest - 14), hip: Math.round(100 + (chest - 100) * 0.7) },
 });
 export const USUAL = CHEST;
+
+const LETTERS: Record<string, string> = { xsmall: "XS", extrasmall: "XS", small: "S", medium: "M", large: "L", xlarge: "XL", extralarge: "XL", "2xl": "XXL", xxlarge: "XXL" };
+const letterOf = (label: string) => { const plain = label.toLowerCase().replace(/[^a-z0-9]/g, ""); return LETTERS[plain] ?? plain.toUpperCase(); };
+/** The garment's own name for a letter: "Medium" for M. Undefined when it is not sold in it. */
+export const sizeFor = (sizes: { label: string }[], letter: string) => sizes.find((s) => letterOf(s.label) === letter)?.label;
+/** Whether a garment is sold by letter at all, and not by number or in one size. */
+export const byLetter = (sizes: { label: string }[]) => sizes.some((s) => ["XS", "S", "M", "L", "XL", "XXL"].includes(letterOf(s.label)));

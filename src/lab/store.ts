@@ -7,7 +7,7 @@ import { buildReport } from "@/fit/rate";
 import type { Finish } from "@/components/stage/dummy";
 import type { Marks } from "@/components/stage/garment";
 import { CHART_ZONES } from "@/lib/typical";
-import { DEFAULT_BODY } from "./defaults";
+import { DEFAULT_BODY, sizeFor } from "./defaults";
 import { advisedPair } from "./pair";
 import { labPool } from "./pool";
 import type { LabResult, Measured } from "./protocol";
@@ -38,8 +38,8 @@ interface LabState {
   unseen: boolean;
   /** Steps of an eighth of a circle the view has been turned by hand. */
   turned: number;
-  /** Whose measurements these are: our sample's, worked out from a usual size such as "M", or the shopper's own. */
-  whose: { kind: "sample" | "own" } | { kind: "usual"; size: string };
+  /** Whose measurements these are: our sample's, worked out from a usual size such as "M", or the shopper's own. A usual size is still known after they correct a measurement. */
+  whose: { kind: "sample" } | { kind: "own"; size?: string } | { kind: "usual"; size: string };
   /** Who chose the sizes on the stage. While nobody has, the stage follows the advice. */
   held: false | "opening" | "picked";
   /** The shopper chose the move, so new advice brings its sizes but leaves the move. */
@@ -74,8 +74,9 @@ if (typeof Worker !== "undefined") labPool().warm();
 
 export const useLab = create<LabState>((set, get) => {
   const start = () => {
-    const { garment, body, size, move, against } = get();
+    const { garment, body, size, move, against, whose } = get(), letter = whose.kind === "sample" ? undefined : whose.size;
     if (!garment) return;
+    const usual = letter && sizeFor(garment.sizes, letter);
     const group = String(++run);
     labPool().drop(String(run - 1));
     set({ results: {}, measured: {}, early: null, report: null, error: null });
@@ -88,7 +89,7 @@ export const useLab = create<LabState>((set, get) => {
       const { measured, results } = get();
       return Object.entries(measured).map(([k, r]) => ({ ...r, rideUpCm: results[k]?.summary.rideUpCm }));
     };
-    const early = () => earlyAnswer(garment, body, fabric, known());
+    const early = () => earlyAnswer(garment, body, fabric, known(), usual);
     let settled = false;
     /** Brings the advised size onto the stage, once for each test. */
     const settle = (answer: EarlyAnswer | null) => {
@@ -112,7 +113,7 @@ export const useLab = create<LabState>((set, get) => {
         const answer = early();
         set({ early: answer });
         settle(answer);
-        const wait = answer ? null : decidingSize(garment, body, fabric, known());
+        const wait = answer ? null : decidingSize(garment, body, fabric, known(), usual);
         if (wait) labPool().hurry((j) => "move" in j && j.size.label === wait);
       })
       .catch((e: Error) => group === String(run) && set({ error: e.message }));
@@ -126,7 +127,7 @@ export const useLab = create<LabState>((set, get) => {
           const wide = Object.values(results);
           set({
             results,
-            report: all ? buildReport(garment, body, fabric, wide.map((x) => ({ ...x.summary, positions: EMPTY, strain: EMPTY }))) : null,
+            report: all ? buildReport(garment, body, fabric, wide.map((x) => ({ ...x.summary, positions: EMPTY, strain: EMPTY })), usual) : null,
           });
           if (!all && !get().early) set({ early: early() });
           settle(get().report ?? get().early);
@@ -144,7 +145,8 @@ export const useLab = create<LabState>((set, get) => {
     early: null,
     report: null,
     error: null,
-    playing: !calm(),
+    // As the server draws it. Someone who asked for less motion gets it paused as soon as the page is theirs, just below.
+    playing: true,
     slow: false,
     marks: "rings",
     against: null,
@@ -169,7 +171,7 @@ export const useLab = create<LabState>((set, get) => {
       const { whose, held } = get();
       // Another usual size is a new question. Another height or waist is the same one, asked again.
       const again = !usual || (whose.kind === "usual" && whose.size === usual);
-      set({ body, whose: usual ? { kind: "usual", size: usual } : { kind: "own" }, held: held === "picked" && again ? "picked" : false });
+      set({ body, whose: usual ? { kind: "usual", size: usual } : { kind: "own", size: whose.kind === "sample" ? undefined : whose.size }, held: held === "picked" && again ? "picked" : false });
       start();
     },
     select: (size, move) => {
@@ -185,5 +187,7 @@ export const useLab = create<LabState>((set, get) => {
     },
   };
 });
+
+if (calm()) useLab.setState({ playing: false });
 
 const EMPTY = new Float32Array(0);

@@ -3,7 +3,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getFabric } from "@/fit/fabrics";
-import { rateSize } from "@/fit/rate";
+import { rateSize, snugLimit } from "@/fit/rate";
 import { Stage } from "@/components/stage/lazy";
 import { key, useLab } from "@/lab/store";
 import { getGarment } from "@/lib/catalog";
@@ -12,7 +12,7 @@ import { Ring } from "./ring";
 
 const WIDE = "(min-width: 1024px)";
 const listen = (f: () => void) => { const m = window.matchMedia(WIDE); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
-const ROOM = { wide: { left: 0.4, right: 0.02, top: 0.07, bottom: 0.16, turn: 0.85 }, phone: { left: 0.02, right: 0.02, top: 0.02, bottom: 0.2, turn: 0.85 } };
+const ROOM = { wide: { left: 0.4, right: 0.02, top: 0.06, bottom: 0.19, turn: 0.85 }, phone: { left: 0.02, right: 0.02, top: 0.24, bottom: 0.02, turn: 0.85 } };
 const SMALL = "M", LARGE = "L";
 /** Middle frame of the sitting move. */
 const OPENING = 45;
@@ -42,9 +42,10 @@ export function HeroStage() {
     if (!r || !size || !garment) return null;
     return rateSize(garment, size, body, getFabric(garment.fabricId)!, [{ ...r, rideUpCm: 0 }]).moves[0];
   };
+  const limit = garment ? +(snugLimit(getFabric(garment.fabricId)!) * 100).toFixed(1) : 0;
   return (
     <div className="relative flex min-h-[calc(100svh-4rem)] flex-col lg:min-h-0 lg:flex-1">
-      <div className="relative order-2 h-[62svh] [--color-strain:#a51d00] min-h-96 lg:absolute lg:inset-0 lg:h-auto">
+      <div className="relative order-2 mt-4 h-[46svh] overflow-x-clip lg:mt-0 [--color-strain:#a51d00] min-h-80 lg:absolute lg:inset-0 lg:h-auto">
         {/* The seated moment as a picture, so the page never opens empty. The live test takes over where it leaves off. */}
         <div className={clsx("absolute inset-0 transition-opacity duration-150", live && "opacity-0")}>
           <picture>
@@ -54,13 +55,14 @@ export function HeroStage() {
           </picture>
         </div>
         <div className={clsx("absolute inset-0 transition-opacity duration-300", live ? "opacity-100" : "opacity-0")}><Stage of="rigid-jean-f" labels={names} controls={false} room={wide ? ROOM.wide : ROOM.phone} onDrawn={onDrawn} /></div>
-        <div className="absolute inset-x-0 bottom-3 h-20 lg:bottom-7">
+        <div className="absolute inset-x-0 top-0 h-22 lg:bottom-7 lg:top-auto">
           {[SMALL, LARGE].map((label, i) => {
             const v = says(label), easy = v?.verdict === "good";
             return (
-              <p key={label} ref={(el) => { names.current[i] = el; }} className={clsx("absolute bottom-0 -translate-x-1/2 text-center", i ? "left-[76%] lg:left-[86%]" : "left-[26%] lg:left-[58%]")}>
+              <p key={label} ref={(el) => { names.current[i] = el; }} className={clsx("absolute bottom-0 -translate-x-1/2 whitespace-nowrap text-center", i ? "left-[calc(50%+max(14.7svh,6.4rem))] lg:left-[88%]" : "left-[calc(50%-max(8.3svh,3.6rem))] lg:left-[58%]")}>
                 <span className="display block text-4xl lg:text-5xl">{label}</span>
-                <span className="mt-1 inline-flex min-h-7 items-center gap-2 whitespace-nowrap text-base font-semibold lg:text-lg">{v && <><Ring verdict={v.verdict} />{easy ? "sits freely" : `pulls at the ${v.tightestZone ? ZONE_LABEL[v.tightestZone] : "seam"}`}</>}</span>
+                <span className="mt-1 flex min-h-7 justify-center items-center gap-2 whitespace-nowrap text-base font-semibold lg:text-lg">{v && <><Ring verdict={v.verdict} />{easy ? "sits freely" : `${v.verdict === "snug" ? "is snug" : "pulls"} at the ${v.tightestZone ? ZONE_LABEL[v.tightestZone] : "seam"}`}</>}</span>
+                <span className="block min-h-[1.25em] text-[0.85rem] font-medium leading-tight lg:text-base">{v && (v.tightestZone ? `${(v.peakStrain * 100).toFixed(1)}% stretch, limit ${limit}%` : "No stretch needed")}</span>
               </p>
             );
           })}
@@ -78,9 +80,10 @@ export function HeroStage() {
         <p className="mt-5 max-w-[34ch] text-lg font-medium lg:mt-7 lg:text-xl">Photos show clothes standing still. Tryside tests every size while your body moves.</p>
         <div className="pointer-events-auto mt-6 flex flex-wrap items-center gap-x-7 gap-y-3 lg:mt-8">
           <Link href="/test/rigid-jean-f" className="btn btn-ink">Test my size</Link>
-          <Link href="/test/new" className="link flex min-h-11 items-center">Use a photo of my own garment</Link>
+          <Link href="/test/new" className="link hidden min-h-11 items-center lg:flex">Use a photo of my own garment</Link>
         </div>
       </div>
+      <Link href="/test/new" className="link order-3 mx-5 my-4 flex min-h-11 items-center self-start sm:mx-8 lg:hidden">Use a photo of my own garment</Link>
     </div>
   );
 }

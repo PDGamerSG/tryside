@@ -17,14 +17,14 @@ const MOST_OPEN = 8;
  * size with its open hems at rest and at their worst, and speaks only if all cases agree. One hem
  * rising alone can change which move a sentence names, so those cases count as well.
  */
-export function earlyAnswer(garment: Garment, body: BodyMeasurements, fabric: Fabric, runs: Pending[]): EarlyAnswer | null {
+export function earlyAnswer(garment: Garment, body: BodyMeasurements, fabric: Fabric, runs: Pending[], usual?: string): EarlyAnswer | null {
   const open = garment.sizes.map((s) => s.label).filter((label) => runs.some((r) => r.size === label && r.rideUpCm === undefined));
   if (!runs.length || open.length > MOST_OPEN) return null;
   const cases: ((r: Pending) => boolean)[] = Array.from({ length: 1 << open.length }, (_, mask) => (r) => Boolean(mask & (1 << open.indexOf(r.size))));
   for (const alone of runs) if (alone.rideUpCm === undefined) cases.push((r) => r === alone);
   let answer: EarlyAnswer | null = null;
   for (const rises of cases) {
-    const { recommended, reasons } = buildReport(garment, body, fabric, runs.map((r) => ({ ...r, rideUpCm: r.rideUpCm ?? (rises(r) ? MOST_RIDE : 0) })));
+    const { recommended, reasons } = buildReport(garment, body, fabric, runs.map((r) => ({ ...r, rideUpCm: r.rideUpCm ?? (rises(r) ? MOST_RIDE : 0) })), usual);
     if (answer && answer.recommended !== recommended) return null;
     answer = { recommended, reasons: answer ? answer.reasons.filter((x) => reasons.includes(x)) : reasons };
   }
@@ -35,6 +35,6 @@ export function earlyAnswer(garment: Garment, body: BodyMeasurements, fabric: Fa
 }
 
 /** The size the advice hangs on while it is still open, so its cloth can be worked out first. */
-export function decidingSize(garment: Garment, body: BodyMeasurements, fabric: Fabric, runs: Pending[]): string | null {
-  return buildReport(garment, body, fabric, runs.map((r) => ({ ...r, rideUpCm: r.rideUpCm ?? 0 }))).recommended;
+export function decidingSize(garment: Garment, body: BodyMeasurements, fabric: Fabric, runs: Pending[], usual?: string): string | null {
+  return buildReport(garment, body, fabric, runs.map((r) => ({ ...r, rideUpCm: r.rideUpCm ?? 0 })), usual).recommended;
 }

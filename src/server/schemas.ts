@@ -41,6 +41,7 @@ export const Report = z
           score: z.number().min(0).max(100),
           verdict,
           baggy: z.boolean(),
+          waistMayPull: z.boolean().optional(),
         }),
       )
       .min(1)

@@ -160,6 +160,8 @@ export interface SizeRating {
   verdict: Verdict;
   /** True when the garment is far larger than the body. */
   baggy: boolean;
+  /** True when the waistband may feel tight sitting down, which our body does not show. */
+  waistMayPull?: boolean;
 }
 
 export interface FitReport {

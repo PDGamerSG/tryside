@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Garment } from "@/contracts";
 import { getFabric } from "@/fit/fabrics";
 import { Stage } from "@/components/stage/lazy";
+import { snugWaist } from "@/fit/waist";
 import { EXAGGERATED } from "@/lib/strain";
 import { ZONE_LABEL } from "@/lib/words";
 import { key, useLab } from "@/lab/store";
@@ -27,7 +28,7 @@ export function Lab(props: { garment: Garment; note?: string; store?: boolean })
 }
 
 function Test({ garment, note, store = false }: { garment: Garment; note?: string; store?: boolean }) {
-  const { open, results, size, against, move, marks } = useLab();
+  const { open, results, size, against, move, marks, body } = useLab();
   useEffect(() => {
     // Our sample body meets the pair of sizes that tells most. Two dummies need a wide screen.
     const sample = useLab.getState().whose.kind === "sample" && garment.opening;
@@ -72,7 +73,7 @@ function Test({ garment, note, store = false }: { garment: Garment; note?: strin
               const r = rating(label, move);
               return (
                 <p key={i} ref={(el) => { names.current[i] = el; }} className={clsx("absolute bottom-0 left-1/2 -translate-x-1/2 truncate leading-8", against && "max-w-[calc(50%-1.5rem)]")}>
-                  <span className="display mr-1.5 text-2xl">{label}</span>{r && SAYS[r.verdict]}{r?.tightestZone && r.verdict !== "good" && <span className={clsx(against && "max-sm:hidden")}> at the {ZONE_LABEL[r.tightestZone]}</span>}
+                  <span className="display mr-1.5 text-2xl">{label}</span>{r && SAYS[r.verdict]}{r?.verdict === "good" && move === "sit" && snugWaist({ ...garment, fabricId: cloth }, label, body) && <span className={clsx(against && "max-sm:hidden")}>, waistband may pull</span>}{r?.tightestZone && r.verdict !== "good" && <span className={clsx(against && "max-sm:hidden")}> at the {ZONE_LABEL[r.tightestZone]}</span>}
                 </p>
               );
             })}
