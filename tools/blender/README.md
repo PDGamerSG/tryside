@@ -21,6 +21,14 @@ pnpm tsx tools/wear/pictures.mts /tmp/wear
 pnpm tsx tools/lab/rig.mts
 ```
 
+6. Lay the clothes flat and photograph them for the shop and for the try-on:
+
+```bash
+pnpm tsx tools/pictures/lay.mts /tmp/lay
+blender -b -P tools/blender/flat_lay.py -- /tmp/lay /tmp/flat
+pnpm tsx tools/pictures/pack.mts /tmp/flat
+```
+
 Run `pictures.mts` after every `build_wear.py`. Both crop to the same part of the source picture, so an old picture on a new garment shows its seams in the wrong place.
 
 There are two bodies. The MakeHuman one is measured, simulated and collided with. `build_dummy.py` finishes it as a shop mannequin with a closed, calm face, and that is what visitors see first. `characters.py` warps a Rocketbox game character onto it, joint by joint and then surface to surface, and gives it the same bones and tape-measure morphs. So the people can be swapped without changing a single rating. The woman's chest, shoulders and upper arms are the measuring body's own skin with the character's colours baked onto it, because her source characters have gaps there.

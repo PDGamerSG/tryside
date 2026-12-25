@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { useLab } from "@/lab/store";
 import { call, repairing } from "@/lib/call";
 import { GARMENTS } from "@/lib/catalog";
+import { recorded } from "@/lib/recorded";
 import { useRoomForPhoto } from "./wide";
 import { NO_PHOTO, ensureOwn, sendOwn, serverId } from "@/lib/own";
 
@@ -94,7 +95,7 @@ function TryOnFor({ garment }: { garment: Garment }) {
   const [seconds, setSeconds] = useState(0);
   const [worn, setWorn] = useState<Garment[]>([garment]);
   const input = useRef<HTMLInputElement>(null), beside = useRoomForPhoto(), result = useRef<HTMLHeadingElement>(null);
-  const live = useRef(0);
+  const live = useRef(0), example = recorded(garment.id);
 
   useEffect(() => {
     fetch("/api/status").then((r) => r.json()).then((s) => setOn(s.tryon.state === "ready")).catch(() => setOn(false));
@@ -183,7 +184,14 @@ function TryOnFor({ garment }: { garment: Garment }) {
     <section aria-labelledby="you-h">
       <h2 id="you-h" ref={result} tabIndex={-1} className="text-2xl outline-none">See it on you</h2>
       <p className="sr-only" role="status">{phase.at === "done" ? "Your picture is ready." : phase.at === "working" ? phase.note : ""}</p>
-      {on === false && <p className="mt-3 bg-mist p-4 text-quiet">Photo try-on is switched off on this server. The movement test above still works.</p>}
+      {example && phase.at !== "done" && (
+        <figure className="mt-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- optimising would strip the AI label in the file */}
+          <img src={example.src} width={example.width} height={example.height} loading="lazy" alt={`AI-generated picture of someone wearing the ${garment.title}`} className="max-h-[34rem] w-full bg-mist object-cover object-top" />
+          <figcaption className="mt-2 text-quiet">Recorded on {example.date}, on someone who agreed to be shown. AI-generated try-on by Clothsy AI, ready in {example.seconds} s.</figcaption>
+        </figure>
+      )}
+      {on === false && <p className="mt-3 bg-mist p-4 text-quiet">{example ? "Trying it on your own photo is switched off right now." : "Photo try-on is switched off on this server."} The movement test above still works.</p>}
       {on !== false && phase.at !== "done" && (
         <div className="mt-3 space-y-4">
           <p className="text-quiet">Add a full-length photo. Clothsy AI puts this garment on you, and the picture stands beside the test.</p>
