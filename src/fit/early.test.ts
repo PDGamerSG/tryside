@@ -60,3 +60,9 @@ it("never opens with a sentence about another size", () => {
     if (answer?.recommended) expect(answer.reasons[0], g.id).toMatch(new RegExp(`^${answer.recommended} `));
   }
 });
+
+it("names the closest size at once when nothing fits", () => {
+  const answer = early(runs({ S: 0.3, M: 0.2, L: 0.1 }));
+  expect(answer?.recommended).toBeNull();
+  expect(answer?.reasons[1]).toMatch(/^L comes closest/);
+});

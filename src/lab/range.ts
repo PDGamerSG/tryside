@@ -12,7 +12,7 @@ export function hipRange(locate: (path: string) => string): HipRange[] {
   const jean = getGarment("rigid-jean-f")!, url = personFiles("f"), rig = readFileSync(locate(url.rig));
   const assets = { collider: JSON.parse(readFileSync(locate(url.collider), "utf8")) as Collider, skeleton: readSkeleton(rig.buffer.slice(rig.byteOffset, rig.byteOffset + rig.byteLength) as ArrayBuffer) };
   const top = jean.sizes.map((s) => ({ size: s.label, standing: 0, sitting: 0, stretch: 0 }));
-  for (let hip = 82; hip <= 125; hip++) {
+  for (let hip = 82; hip <= 135; hip++) {
     const chest = 92 + (hip - 100) / 0.9, body = { sex: "f" as const, heightCm: 165, girths: { bust: chest, waist: 74 + (chest - 92) * 0.9, hip } };
     for (const r of measure({ body, kind: jean.kind, sizes: jean.sizes }, assets)) {
       if (r.move !== "sit") continue;

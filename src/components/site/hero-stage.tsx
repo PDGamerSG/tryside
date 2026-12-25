@@ -45,7 +45,7 @@ export function HeroStage() {
   const limit = garment ? +(snugLimit(getFabric(garment.fabricId)!) * 100).toFixed(1) : 0;
   return (
     <div className="relative flex min-h-[calc(100svh-4rem)] flex-col lg:min-h-0 lg:flex-1">
-      <div className="relative order-2 mt-4 h-[46svh] lg:mt-0 [--color-strain:#a51d00] min-h-80 lg:absolute lg:inset-0 lg:h-auto">
+      <div className="relative order-2 mt-4 h-[46svh] overflow-x-clip lg:mt-0 [--color-strain:#a51d00] min-h-80 lg:absolute lg:inset-0 lg:h-auto">
         {/* The seated moment as a picture, so the page never opens empty. The live test takes over where it leaves off. */}
         <div className={clsx("absolute inset-0 transition-opacity duration-150", live && "opacity-0")}>
           <picture>
@@ -59,10 +59,10 @@ export function HeroStage() {
           {[SMALL, LARGE].map((label, i) => {
             const v = says(label), easy = v?.verdict === "good";
             return (
-              <p key={label} ref={(el) => { names.current[i] = el; }} className={clsx("absolute bottom-0 -translate-x-1/2 whitespace-nowrap text-center", i ? "left-[76%] lg:left-[86%]" : "left-[26%] lg:left-[58%]")}>
+              <p key={label} ref={(el) => { names.current[i] = el; }} className={clsx("absolute bottom-0 -translate-x-1/2 whitespace-nowrap text-center", i ? "left-[calc(50%+max(14.7svh,6.4rem))] lg:left-[88%]" : "left-[calc(50%-max(8.3svh,3.6rem))] lg:left-[58%]")}>
                 <span className="display block text-4xl lg:text-5xl">{label}</span>
-                <span className="mt-1 inline-flex min-h-7 items-center gap-2 whitespace-nowrap text-base font-semibold lg:text-lg">{v && <><Ring verdict={v.verdict} />{easy ? "sits freely" : `pulls at the ${v.tightestZone ? ZONE_LABEL[v.tightestZone] : "seam"}`}</>}</span>
-                <span className="block text-[0.85rem] font-medium leading-tight lg:text-base">{v && (easy ? "No stretch needed" : `${(v.peakStrain * 100).toFixed(1)}% stretch, past its ${limit}% limit`)}</span>
+                <span className="mt-1 flex min-h-7 justify-center items-center gap-2 whitespace-nowrap text-base font-semibold lg:text-lg">{v && <><Ring verdict={v.verdict} />{easy ? "sits freely" : `${v.verdict === "snug" ? "is snug" : "pulls"} at the ${v.tightestZone ? ZONE_LABEL[v.tightestZone] : "seam"}`}</>}</span>
+                <span className="block min-h-[1.25em] text-[0.85rem] font-medium leading-tight lg:text-base">{v && (v.tightestZone ? `${(v.peakStrain * 100).toFixed(1)}% stretch, limit ${limit}%` : "No stretch needed")}</span>
               </p>
             );
           })}

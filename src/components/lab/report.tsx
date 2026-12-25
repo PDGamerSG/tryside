@@ -2,8 +2,10 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { useEffect } from "react";
-import { MOVES, type BodyMeasurements, type Garment, type GarmentKind } from "@/contracts";
+import { MOVES, type GarmentKind } from "@/contracts";
 import { getFabric } from "@/fit/fabrics";
+import { byLetter, sizeFor } from "@/lab/defaults";
+import { lead, snugWaist } from "@/fit/waist";
 import { buildReport, NONE_FIT, snugLimit, WHEN } from "@/fit/rate";
 import { Ring } from "@/components/site/ring";
 import { key, useLab } from "@/lab/store";
@@ -26,13 +28,16 @@ export function Verdict({ made, brief = false }: { made: string; brief?: boolean
   // The report's own sentence about the smaller size comes late, because it may name its hem. The move on the stage is known at once.
   const smaller = down && (answer?.reasons.slice(1).find((r) => r.startsWith(`${down} `)) ?? (bad && `${down} ${bad}${seen?.tightestZone ? ` at the ${ZONE_LABEL[seen.tightestZone]}` : ""} ${WHEN[move]}.`));
   const waist = !!best && snugWaist(garment, best, body);
-  // A size that is not their usual letter needs a reason they can check with a tape measure.
-  const letter = whose.kind === "usual" && best && best !== whose.size ? garment.sizes.find((x) => x.label === whose.size) : undefined;
-  const at = letter && (["hip", "bust", "waist"] as const).filter((z) => letter.girths[z] && body.girths[z]).sort((x, y) => body.girths[y]! / letter.girths[y]! - body.girths[x]! / letter.girths[x]!)[0];
-  const differs = letter && at && `You usually wear ${letter.label}. Here ${letter.label} measures ${Math.round(letter.girths[at]!)} cm at the ${ZONE_LABEL[at]}, and a usual ${letter.label} body about ${Math.round(body.girths[at]!)}, before it moves.`;
+  const first = answer ? lead(garment, body, answer) : "", said = waist && first !== answer?.reasons[0];
+  // A size that is not their usual letter needs a reason: where that one fails, and by how much.
+  const letter = whose.kind === "sample" ? undefined : whose.size, own = letter && sizeFor(garment.sizes, letter), fabric = getFabric(garment.fabricId)!;
+  const worst = own && best && own !== best ? MOVES.map((m) => rating(own, m)).filter((r) => r !== null).sort((a, b) => b.peakStrain - a.peakStrain)[0] : undefined;
+  const cm = worst?.tightestZone && garment.sizes.find((x) => x.label === own)?.girths[worst.tightestZone];
+  const differs = worst && cm && worst.peakStrain > fabric.comfortStretch ? `You usually wear ${letter}. Here ${own} is ${Math.round(cm)} cm at the ${ZONE_LABEL[worst.tightestZone!]}, and would have to stretch ${percent(worst.peakStrain)} ${WHEN[worst.move]}. ${fabric.label} is easy up to ${percent(fabric.comfortStretch)}.`
+    : whose.kind === "usual" && best && !own ? (byLetter(garment.sizes) ? `It is not sold in ${letter}. ${best} is the closest that works.` : "It is not sold by letter, so this goes by its measurements.") : null;
   // How far the cloth has to stretch does not depend on the fabric, so another fabric can be judged from the same runs.
   const runs = Object.values(measured).map((r) => ({ ...r, rideUpCm: 0 }));
-  const other = none && runs.length === total ? CLOTHS[garment.kind].filter((id) => id !== garment.fabricId).map((id) => ({ id, size: buildReport(garment, body, getFabric(id)!, runs, whose.kind === "usual" ? whose.size : undefined).recommended })).find((x) => x.size) : undefined;
+  const other = none && runs.length === total ? CLOTHS[garment.kind].filter((id) => id !== garment.fabricId).map((id) => ({ id, size: buildReport(garment, body, getFabric(id)!, runs, own || undefined).recommended })).find((x) => x.size) : undefined;
   return (
     <section aria-label="Size advice" aria-live="polite" className="min-h-[10.5rem]">
       {error ? (
@@ -43,9 +48,9 @@ export function Verdict({ made, brief = false }: { made: string; brief?: boolean
           <h2 className={clsx("[font-variation-settings:'wdth'_110]", best ? "text-[4.25rem]" : "text-5xl")}>{best ? `${whose.kind === "own" ? "Get" : "Size"} ${best}` : none ? "None of these fits" : "Not sure"}</h2>
           {whose.kind === "sample" && <p className="mt-3">For our sample body: {about}. Set yours below.</p>}
           {whose.kind === "usual" && <p className="mt-3">Estimated for someone who usually wears {whose.size}{brief ? "" : `: ${about}`}. A tape measure makes it surer.</p>}
-          <p className={clsx("text-lg font-semibold leading-snug", whose.kind === "own" ? "mt-3" : "mt-1")}>{none ? answer.reasons[1] ?? answer.reasons[0] : waist && answer.reasons[0] === freely(best!) ? `${best} moves freely, but its waistband may feel tight when you sit.` : answer.reasons[0]}{brief && smaller && ` ${smaller}`}</p>
+          <p className={clsx("text-lg font-semibold leading-snug", whose.kind === "own" ? "mt-3" : "mt-1")}>{none ? answer.reasons[1] ?? answer.reasons[0] : first}{brief && smaller && ` ${smaller}`}</p>
           {differs && <p className="mt-2">{differs}</p>}
-          {waist && <p className="mt-2 text-quiet">Real waists grow by 1% to 8% when people sit, and our dummy&apos;s does not.</p>}
+          {waist && <p className="mt-2 text-quiet">{!said && `The waistband of ${best} may feel tight when you sit. `}Real waists grow by 1% to 8% when people sit, and our dummy&apos;s does not.</p>}
           {other && <button className="btn btn-line mt-3 min-h-11 text-left" onClick={() => setFabric(other.id)}>In {getFabric(other.id)!.label.toLowerCase()}, {other.size} would work</button>}
         </>
       ) : (
@@ -56,14 +61,6 @@ export function Verdict({ made, brief = false }: { made: string; brief?: boolean
       )}
     </section>
   );
-}
-
-const freely = (label: string) => `${label} moves freely in every move we tested.`;
-
-/** Whether a waistband would have to stretch past comfort if this waist grew as much as the widest study found. */
-function snugWaist(garment: Garment, label: string, body: BodyMeasurements) {
-  const cloth = garment.sizes.find((s) => s.label === label)?.girths.waist, skin = body.girths.waist;
-  return !!cloth && !!skin && (garment.kind === "trousers" || garment.kind === "dress") && (skin * 1.08 + 0.6) / cloth - 1 > getFabric(garment.fabricId)!.comfortStretch;
 }
 
 const percent = (x: number) => `${(x * 100).toFixed(1).replace(".0", "")}%`;

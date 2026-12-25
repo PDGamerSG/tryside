@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: "Three things to try in three minutes
 /** For someone who has to understand Tryside quickly. The try-on step is listed only once there is a real one to see. */
 export default function Judge() {
   const steps = [
-    { title: "Buy a pair of jeans", text: "On the store page, press “Can I sit down in it?”, tap the size you usually wear, then press Choose. The store selects that size for you.", href: "/stores/demo", link: "Open the store page" },
-    { title: "Watch one size fail", text: "M and L sit down side by side. Red rings show where M pulls. Try Climb, or another fabric under “Same cut, other fabric”.", href: "/test/rigid-jean-f", link: "Open the test" },
+    { title: "Buy a pair of jeans", text: "On the store page, press “Can I sit down in it?” and tap the size you usually wear, for example M. This jean runs small, so we often advise the next size up. Press Choose, and the store selects the size we advised.", href: "/stores/demo", link: "Open the store page" },
+    { title: "Watch one size fail", text: "M sits down, and red rings show where it pulls. L stands beside it, or on a phone behind “Compare L”. Then try Climb, or another fabric under “Same cut, other fabric”.", href: "/test/rigid-jean-f", link: "Open the test" },
     ...(recorded("rigid-jean-f") ? [{ title: "See how it looks", text: "The same page shows a real try-on by Clothsy AI, recorded with its time. The picture is the same for every size, which is why the test exists.", href: "/test/rigid-jean-f", link: "Open the try-on" }] : []),
     { title: "See where we are wrong", text: "Our moving body next to published measurements of real ones, with the gaps, and what nobody has tested yet.", href: "/accuracy", link: "Open the accuracy page" },
   ];

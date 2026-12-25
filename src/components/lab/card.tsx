@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { getFabric } from "@/fit/fabrics";
 import { NONE_FIT } from "@/fit/rate";
+import { lead, snugWaist } from "@/fit/waist";
 import { useLab } from "@/lab/store";
 import { VERDICT_WORD } from "@/lib/words";
 import { useRating } from "./rate";
@@ -48,7 +49,7 @@ export function SaveCard({ made }: { made: string }) {
     const cloth = garment.fabricId === made ? "" : `, if it were ${getFabric(garment.fabricId)!.label.toLowerCase()}`;
     let y = write(garment.title + cloth, 72, 120, `760 44px ${page}`);
     y = write(answer.recommended ? `${whose.kind === "own" ? "Get" : "Size"} ${answer.recommended}` : answer.reasons[0] === NONE_FIT ? "None fits" : "Not sure", 72, y + 86, `760 132px ${page}`);
-    const from = write(answer.reasons[0] ?? "", 72, y - 64, `600 36px ${text}`);
+    const from = write(lead(garment, body, answer), 72, y - 64, `600 36px ${text}`);
     const stage = document.querySelector<HTMLCanvasElement>("#stage canvas");
     if (stage?.width) {
       // Where the figure is: everything solid. Its shadow on the floor is half clear, and the rest of the stage is empty.
@@ -69,7 +70,7 @@ export function SaveCard({ made }: { made: string }) {
       g.beginPath(); g.ellipse(x, 1160, rx, ry, 0, 0, Math.PI * 2); g.strokeStyle = bad ? "#a51d00" : ink; g.lineWidth = line; g.setLineDash(r?.verdict === "fail" ? [24, 11] : []); g.stroke(); g.setLineDash([]);
       g.textAlign = "center";
       write(label, x, 1222, `760 ${label === answer.recommended ? 48 : 34}px ${page}`);
-      write(r ? VERDICT_WORD[r.verdict] : "", x, 1254, `600 23px ${text}`, bad ? "#a51d00" : ink);
+      write(r ? (move === "sit" && r.verdict === "good" && snugWaist(garment, label, body) ? "Waist?" : VERDICT_WORD[r.verdict]) : "", x, 1254, `600 23px ${text}`, bad ? "#a51d00" : ink);
       g.textAlign = "left";
     });
     write(`${{ walk: "Walking", sit: "Sitting", reach: "Reaching", bend: "Bending", climb: "Climbing" }[move]}, on a body of ${Math.round(body.heightCm)} cm. An estimate by Tryside, ${location.host}`, 72, 1314, `500 24px ${text}`);

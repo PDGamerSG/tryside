@@ -1,3 +1,4 @@
+import { snugWaist } from "./waist";
 import {
   MOVES,
   type BodyMeasurements, type Confidence, type Fabric, type FitReport, type Garment, type GarmentKind,
@@ -126,7 +127,7 @@ export function rateSize(
     ? Math.round(0.6 * Math.min(...scores) + (0.4 * scores.reduce((a, b) => a + b, 0)) / scores.length)
     : 0;
   const verdict = moves.reduce<Verdict>((worst, m) => (RANK[m.verdict] > RANK[worst] ? m.verdict : worst), moves.length ? "good" : "fail");
-  return { size: size.label, moves, score, verdict, baggy: isBaggy(garment, size, body) };
+  return { size: size.label, moves, score, verdict, baggy: isBaggy(garment, size, body), ...(snugWaist(garment, size.label, body) && { waistMayPull: true }) };
 }
 
 /** The move that decided the size's verdict, in words. */
@@ -189,7 +190,9 @@ export function buildReport(
     if (!loose) {
       // Several sizes can be so small that all score nothing. The one that has to stretch least is the closest.
       const most = (s: SizeRating) => Math.max(...s.moves.map((m) => m.peakStrain));
-      const best = [...tested].sort((a, b) => b.score - a.score || most(a) - most(b))[0];
+      // A rising hem has nothing to do with being too small, so it is left out. That also makes the closest size known at once.
+      const still = results.map((r) => (Number.isFinite(r.rideUpCm) ? { ...r, rideUpCm: 0 } : r));
+      const best = tested.map((s) => rateSize(garment, chart.get(s.size)!, body, fabric, still)).sort((a, b) => b.score - a.score || most(a) - most(b))[0];
       return notSure(NONE_FIT, describe(best, body.sex).replace(`${best.size} `, `${best.size} comes closest, but it `));
     }
     if (loose === tested[0]) return notSure(`Even ${loose.size}, the smallest size, is much larger than your measurements.`);

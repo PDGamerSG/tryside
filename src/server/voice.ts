@@ -123,6 +123,7 @@ export function factsFrom(report: FitReport): Fact[] {
   ];
   for (const s of report.sizes) {
     lines.push(`Size ${s.size} overall ${VERDICT_TEXT[s.verdict]}${s.baggy ? " and is baggy" : ""}.`);
+    if (s.waistMayPull) lines.push(`The waistband of size ${s.size} may feel tight when sitting down.`);
     for (const m of s.moves) {
       const where = m.tightestZone && m.verdict !== "good" ? ` at the ${ZONE_TEXT[m.tightestZone]}` : "";
       const ride = m.rideUpCm >= 1 ? ` The hem rises ${Math.round(m.rideUpCm)} cm.` : "";
