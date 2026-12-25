@@ -130,7 +130,7 @@ export const useLab = create<LabState>((set, get) => {
     open: (garment, body, first) => {
       const sex = garment.sex === "unisex" ? get().body.sex : garment.sex;
       const mid = garment.sizes[Math.floor((garment.sizes.length - 1) / 2)].label;
-      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? (calm() ? restFrame(first?.move ?? (garment.kind === "trousers" ? "sit" : "reach")) : 0), against: first?.against ?? null });
+      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), mine: body || get().body.sex === sex ? get().mine : false, size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? (calm() ? restFrame(first?.move ?? (garment.kind === "trousers" ? "sit" : "reach")) : 0), against: first?.against ?? null });
       start();
     },
     setFabric: (fabricId) => { const { garment } = get(); if (garment && fabricId !== garment.fabricId) { set({ garment: { ...garment, fabricId } }); start(); } },

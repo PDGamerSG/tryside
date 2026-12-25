@@ -1,44 +1,63 @@
 "use client";
-import clsx from "clsx";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import type { TryOnView } from "@/server/tryon";
+import { getFabric } from "@/fit/fabrics";
+import { useLab } from "@/lab/store";
+import { call } from "@/lib/call";
 import { COLOUR, clock, useLook, usePhoto } from "./tryon";
 
-/** The photo try-on beside the moving dummy: how it looks next to how it moves. Wide screens only. On a phone the picture is in the page below. */
-export function Look() {
-  const { phase } = useLook(), { photo } = usePhoto();
-  const before = useMemo(() => (photo ? URL.createObjectURL(photo.file) : null), [photo]);
-  useEffect(() => () => { if (before) URL.revokeObjectURL(before); }, [before]);
+/** The photo try-on beside the moving dummy: how it looks next to how it moves. In a small window the picture is in the side panel instead. */
+export function Look({ made }: { made: string }) {
+  const { phase } = useLook(), { photo } = usePhoto(), whatIf = useLab((l) => !!l.garment && l.garment.fabricId !== made);
+  const [before, setBefore] = useState<string | null>(null);
+  useEffect(() => {
+    if (!photo) return;
+    const url = URL.createObjectURL(photo.file);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address has to be made and given back in the same place
+    setBefore(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
   const [split, setSplit] = useState(100), [seconds, setSeconds] = useState(0);
   const since = phase.at === "working" ? phase.since : 0, view = phase.at === "done" ? phase.view : null;
-  const loaded = view?.resultUrl ?? null, [seen, setSeen] = useState<string | null>(null);
+  /** The link to a finished picture runs out. One fresh one is asked for before giving up. */
+  const [fresh, setFresh] = useState<{ id: string; url: string | null } | null>(null);
+  const link = view && (fresh?.id === view.id ? fresh.url : view.resultUrl), lost = !!view && fresh?.id === view.id && !fresh.url;
+  const [seen, setSeen] = useState<{ url: string; shape: number } | null>(null), shown = !!link && seen?.url === link;
   useEffect(() => {
     if (!since) return;
     const t = setInterval(() => setSeconds((clock() - since) / 1000), 200);
     return () => clearInterval(t);
   }, [since]);
-  if (phase.at === "idle" || phase.at === "failed" || (!before && !loaded)) return null;
-  const shown = loaded && seen === loaded;
+  const renew = async () => {
+    if (!view) return;
+    const url = fresh?.id === view.id ? null : await call<TryOnView>(`/api/tryon/${view.id}`).then((v) => (v.resultUrl !== link ? v.resultUrl : null)).catch(() => null);
+    setFresh({ id: view.id, url });
+  };
+  if (phase.at === "idle" || phase.at === "failed") return null;
   return (
     <figure className="flex h-full flex-col">
       <h2 className="text-2xl">How it looks</h2>
-      <div className="relative mt-3 min-h-0 flex-1 overflow-hidden bg-ink/10">
-        {/* eslint-disable-next-line @next/next/no-img-element -- the shopper's own photo, kept in this browser */}
-        {before && <img src={before} alt="Your photo" className={clsx("absolute inset-0 size-full object-contain transition-opacity", !shown && "opacity-80")} />}
-        {loaded && (
-          // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, and optimising would strip the AI label in the file
-          <img src={loaded} alt="AI-generated picture of you wearing it" onLoad={() => { setSeen(loaded); setSplit(100); }} className="absolute inset-0 size-full object-contain transition-[clip-path] duration-700 ease-out"
-            style={{ clipPath: shown ? `inset(0 0 ${100 - split}% 0)` : "inset(0 0 100% 0)", transitionDuration: split === 100 ? undefined : "0ms" }} />
-        )}
-        {!shown && <p className="absolute inset-x-0 bottom-0 bg-ink px-4 py-3 font-semibold text-paper" role="status">{phase.at === "working" ? `${phase.note}, ${Math.floor(seconds)} s` : "Loading the picture"}</p>}
-        {shown && split < 100 && <span className="pointer-events-none absolute inset-x-0 h-0.5 bg-ink" style={{ top: `${split}%` }} />}
+      <div className="relative mt-3 grid min-h-0 flex-1 place-items-center bg-ink/10 [container-type:size]">
+        {/* Both pictures share one box in the shape of the result, so they line up when they are compared. */}
+        <div className="relative overflow-hidden" style={shown ? { aspectRatio: seen.shape, width: `min(100cqw, ${100 * seen.shape}cqh)` } : { width: "100%", height: "100%" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the shopper's own photo, kept in this browser */}
+          {before && <img src={before} alt="Your photo" className="absolute inset-0 size-full object-contain" style={{ opacity: shown ? 1 : 0.8 }} />}
+          {link && (
+            // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, and optimising would strip the AI label in the file
+            <img src={link} alt="AI-generated picture of you wearing it" onLoad={(e) => { setSeen({ url: link, shape: e.currentTarget.naturalWidth / Math.max(1, e.currentTarget.naturalHeight) }); setSplit(100); }} onError={renew}
+              className="absolute inset-0 size-full bg-ground-deep object-contain transition-[clip-path] duration-700 ease-out" style={{ clipPath: `inset(0 0 ${shown ? 100 - split : 100}% 0)`, transitionDuration: split === 100 ? undefined : "0ms" }} />
+          )}
+          {shown && split < 100 && <span className="pointer-events-none absolute inset-x-0 h-0.5 bg-ink" style={{ top: `${split}%` }} />}
+        </div>
+        {!shown && <p className="absolute inset-x-0 bottom-0 bg-ink px-4 py-3 font-semibold text-paper">{phase.at === "working" ? <>{phase.note}<span aria-hidden>, {Math.floor(seconds)} s</span></> : lost ? "The picture was made, but its link no longer opens." : "Loading the picture"}</p>}
       </div>
-      {shown && (
+      {shown && before && (
         <label className="mt-1 flex items-center gap-3 text-[0.9rem] font-semibold">Before
-          <input type="range" min={0} max={100} value={split} onChange={(e) => setSplit(Number(e.target.value))} aria-label="Compare with your own photo" className="rule-slider" />After
+          <input type="range" min={0} max={100} value={split} onChange={(e) => setSplit(Number(e.target.value))} aria-label="Compare with your own photo" aria-valuetext={split === 100 ? "All of the new picture" : split === 0 ? "All of your own photo" : `${split}% of the new picture, from the top`} className="rule-slider" />After
         </label>
       )}
-      <figcaption className="text-[0.85rem] font-medium leading-snug">
-        {phase.at === "done" ? <>{phase.view.testServer ? "Test server picture, not a real try-on." : "AI-generated by Clothsy AI."} Ready in {(phase.tookMs / 1000).toFixed(1)} s. {phase.view.verify && `${COLOUR[phase.view.verify.verdict]}.`} It looks the same in every size.</> : "Clothsy AI is dressing you. The test goes on meanwhile."}
+      <figcaption className="mt-1 text-[0.85rem] font-medium leading-snug">
+        {phase.at === "done" ? <>{phase.view.testServer ? "Test server picture, not a real try-on." : "AI-generated by Clothsy AI."} Ready in {(phase.tookMs / 1000).toFixed(1)} s. {phase.view.verify && `${COLOUR[phase.view.verify.verdict]}.`} {whatIf ? `The photo shows it in ${getFabric(made)?.label.toLowerCase()}.` : "It looks the same in every size."}</> : "Clothsy AI is dressing you. The test goes on meanwhile."}
       </figcaption>
     </figure>
   );

@@ -8,7 +8,7 @@ import { key, useLab } from "@/lab/store";
 import { MOVE_LABEL, VERDICT_WORD, ZONE_LABEL } from "@/lib/words";
 import { useRating } from "./rate";
 
-export function Verdict() {
+export function Verdict({ made }: { made: string }) {
   const { garment, body, early, report, error, results, mine } = useLab();
   if (!garment) return null;
   const answer = report ?? early, total = garment.sizes.length * MOVES.length, done = Object.keys(results).length;
@@ -19,6 +19,7 @@ export function Verdict() {
         <p className="font-semibold text-strain">The test stopped: {error}. Move a slider to run it again.</p>
       ) : answer ? (
         <>
+          {garment.fabricId !== made && <p className="mb-2 border-l-4 border-ink bg-mist px-3 py-2 font-semibold">If it were {getFabric(garment.fabricId)!.label.toLowerCase()}. It is sold in {getFabric(made)!.label.toLowerCase()}.</p>}
           <h2 className="text-[4.25rem] [font-variation-settings:'wdth'_110]">{answer.recommended ? `${mine ? "Get" : "Size"} ${answer.recommended}` : "Not sure"}</h2>
           {!mine && <p className="mt-3">For our sample body: {about}. Set yours below.</p>}
           <p className={clsx("text-lg font-semibold leading-snug", mine ? "mt-3" : "mt-1")}>{answer.reasons[0]}</p>

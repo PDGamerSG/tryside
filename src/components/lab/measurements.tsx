@@ -57,7 +57,7 @@ export function Measurements() {
           {SAMPLE_BODIES[body.sex].map((b) => {
             const on = !mine && b.heightCm === body.heightCm && b.girths.hip === body.girths.hip;
             return (
-              <button key={b.heightCm} aria-pressed={on} onClick={() => setBody(b, false)} className={clsx("min-h-13 rounded-sm px-1 text-[0.85rem] font-semibold leading-tight", on ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>
+              <button key={b.heightCm} aria-pressed={on} onClick={() => { clearTimeout(timer.current); setBody(b, false); }} className={clsx("min-h-13 rounded-sm px-1 text-[0.85rem] font-semibold leading-tight", on ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>
                 {inches ? `${Math.round(b.heightCm / IN)} in` : `${b.heightCm} cm`}<br /><span className="font-medium">hip {inches ? Math.round((b.girths.hip ?? 0) / IN) : b.girths.hip}</span>
               </button>
             );

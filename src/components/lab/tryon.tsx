@@ -1,4 +1,5 @@
 "use client";
+import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import type { Garment } from "@/contracts";
 import type { TryOnView } from "@/server/tryon";
@@ -6,6 +7,7 @@ import { create } from "zustand";
 import { useLab } from "@/lab/store";
 import { call, repairing } from "@/lib/call";
 import { GARMENTS } from "@/lib/catalog";
+import { useRoomForPhoto } from "./wide";
 import { NO_PHOTO, ensureOwn, sendOwn, serverId } from "@/lib/own";
 
 type Phase =
@@ -37,6 +39,20 @@ const lostGarment = (id: string) => {
   const again = () => sendOwn(id);
   return id.startsWith("own_") ? { GARMENT_NOT_FOUND: again, GARMENT_EXPIRED: again } : undefined;
 };
+
+/** Asks again after a dropped connection. A finished picture is kept as it is, without its colour check. */
+async function patiently(ask: () => Promise<TryOnView>, check: () => void, last: TryOnView): Promise<TryOnView> {
+  for (let tries = 0; ; tries++) {
+    try { return await ask(); } catch (e) {
+      check();
+      if (last.status === "success") return { ...last, verifyStatus: "unavailable" };
+      // fetch reports a lost connection as a TypeError. Anything else is the server's own answer.
+      if (!(e instanceof TypeError) || tries >= 5) throw e;
+      await new Promise((ok) => setTimeout(ok, 1000 * 2 ** tries));
+      check();
+    }
+  }
+}
 
 /** `check` throws once the shopper has moved on, so an abandoned click neither sends a photo nor spends a credit. */
 async function sendPhoto(file: Blob, garmentId: string, check: () => void) {
@@ -77,7 +93,7 @@ function TryOnFor({ garment }: { garment: Garment }) {
   const phase = useLook((l) => l.phase), setPhase = (phase: Phase) => useLook.setState({ phase });
   const [seconds, setSeconds] = useState(0);
   const [worn, setWorn] = useState<Garment[]>([garment]);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null), beside = useRoomForPhoto(), result = useRef<HTMLHeadingElement>(null);
   const live = useRef(0);
 
   useEffect(() => {
@@ -88,6 +104,8 @@ function TryOnFor({ garment }: { garment: Garment }) {
   useEffect(() => {
     if (on && !garment.id.startsWith("own_")) fetch("/api/garment/ready", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ garmentId: garment.id }) }).catch(() => {});
   }, [on, garment.id]);
+  // The button that was pressed has gone, so the keyboard's place moves to the result. Not on a mouse click elsewhere.
+  useEffect(() => { if (phase.at === "done" && document.activeElement === document.body) result.current?.focus({ preventScroll: true }); }, [phase.at]);
   const since = phase.at === "working" ? phase.since : 0;
   useEffect(() => {
     if (!since) return;
@@ -146,7 +164,8 @@ function TryOnFor({ garment }: { garment: Garment }) {
       while (view.status === "pending" || view.verifyStatus === "running" || view.verifyStatus === "waiting") {
         if (view.status === "failed") break;
         if (view.status === "success") setPhase({ at: "done", view, tookMs: (tookMs ||= clock() - clicked) });
-        view = await call<TryOnView>(`/api/tryon/${id}?wait=20`);
+        // The picture is paid for. A lost connection must not throw it away, or ask for it a second time.
+        view = await patiently(() => call<TryOnView>(`/api/tryon/${id}?wait=20`), check, view);
         check();
         if (view.status === "success" && view.verifyStatus !== "running" && view.verifyStatus !== "waiting") break;
       }
@@ -162,7 +181,8 @@ function TryOnFor({ garment }: { garment: Garment }) {
 
   return (
     <section aria-labelledby="you-h">
-      <h2 id="you-h" className="text-2xl">See it on you</h2>
+      <h2 id="you-h" ref={result} tabIndex={-1} className="text-2xl outline-none">See it on you</h2>
+      <p className="sr-only" role="status">{phase.at === "done" ? "Your picture is ready." : phase.at === "working" ? phase.note : ""}</p>
       {on === false && <p className="mt-3 bg-mist p-4 text-quiet">Photo try-on is switched off on this server. The movement test above still works.</p>}
       {on !== false && phase.at !== "done" && (
         <div className="mt-3 space-y-4">
@@ -176,16 +196,16 @@ function TryOnFor({ garment }: { garment: Garment }) {
             {photo && <button className="btn btn-ink" disabled={!consent || phase.at === "working"} onClick={() => start(photo)}>Try this one on me</button>}
             <button className={photo ? "btn btn-line" : "btn btn-ink"} disabled={!consent || on === null || phase.at === "working"} onClick={() => input.current?.click()}>{photo ? "Use another photo" : "Choose a photo"}</button>
           </div>
-          <div aria-live="polite">
-            {phase.at === "working" && <p className="font-semibold">{phase.note}, {Math.floor(seconds)} s. The movement test keeps running meanwhile.</p>}
-            {phase.at === "failed" && <p className="font-semibold text-strain">{phase.message}</p>}
+          <div>
+            {phase.at === "working" && <p className="font-semibold">{phase.note}<span aria-hidden>, {Math.floor(seconds)} s</span>. The movement test keeps running meanwhile.</p>}
+            {phase.at === "failed" && <p role="alert" className="font-semibold text-strain">{phase.message}</p>}
           </div>
         </div>
       )}
       {phase.at === "done" && phase.view.resultUrl && (
         <figure className="mt-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, and optimising would strip the AI label in the file */}
-          <img src={phase.view.resultUrl} alt={`AI-generated preview of you wearing the ${worn.map((g) => g.title).join(" and the ")}`} className="w-full bg-mist lg:hidden" />
+          <img src={phase.view.resultUrl} alt={`AI-generated preview of you wearing the ${worn.map((g) => g.title).join(" and the ")}`} className={clsx("w-full bg-mist", beside && "hidden")} />
           <figcaption className="mt-2 text-quiet">
             {phase.view.testServer ? "Test server picture, not a real try-on." : "AI-generated try-on by Clothsy AI. Real fit, colour and drape may differ."}
             {` Ready in ${(phase.tookMs / 1000).toFixed(1)} s.`}

@@ -31,26 +31,36 @@ export function SaveCard({ made }: { made: string }) {
     const c = document.createElement("canvas"), g = c.getContext("2d")!, page = getComputedStyle(document.querySelector("h1")!).fontFamily, text = getComputedStyle(document.body).fontFamily;
     c.width = W; c.height = H;
     await document.fonts.ready;
-    const ink = "#101b3b", write = (words: string, x: number, y: number, font: string, colour = ink, wide = W - 144) => {
+    const ink = "#101b3b", write = (words: string, x: number, y: number, font: string, colour = ink, most = 2, wide = W - 144) => {
       g.font = font; g.fillStyle = colour;
-      let line = "", at = y;
-      const high = Number(/([\d.]+)px/.exec(font)![1]) * 1.16;
+      const high = Number(/([\d.]+)px/.exec(font)![1]) * 1.16, lines: string[] = [];
       for (const word of words.split(" ")) {
-        if (line && g.measureText(`${line} ${word}`).width > wide) { g.fillText(line, x, at); line = word; at += high; } else line = line ? `${line} ${word}` : word;
+        const last = lines.at(-1);
+        if (last !== undefined && g.measureText(`${last} ${word}`).width <= wide) lines[lines.length - 1] = `${last} ${word}`;
+        else lines.push(word);
       }
-      g.fillText(line, x, at);
-      return at + high;
+      if (lines.length > most) { lines.length = most; while (g.measureText(`${lines[most - 1]}…`).width > wide) lines[most - 1] = lines[most - 1].slice(0, -1); lines[most - 1] += "…"; }
+      lines.forEach((l, i) => g.fillText(l, x, y + i * high));
+      return y + lines.length * high;
     };
     g.fillStyle = "#9fc3de"; g.fillRect(0, 0, W, H);
     const cloth = garment.fabricId === made ? "" : `, if it were ${getFabric(garment.fabricId)!.label.toLowerCase()}`;
     let y = write(garment.title + cloth, 72, 120, `760 44px ${page}`);
     y = write(answer.recommended ? `${mine ? "Get" : "Size"} ${answer.recommended}` : "Not sure", 72, y + 86, `760 132px ${page}`);
-    write(answer.reasons[0] ?? "", 72, y - 64, `600 36px ${text}`);
+    const from = write(answer.reasons[0] ?? "", 72, y - 64, `600 36px ${text}`);
     const stage = document.querySelector<HTMLCanvasElement>("#stage canvas");
     if (stage?.width) {
       // Where the figure is: everything solid. Its shadow on the floor is half clear, and the rest of the stage is empty.
-      const box = solid(stage), high = (box.bottom - box.top) * 1.06, tall = 700, wide = (high * W) / tall, middle = (box.left + box.right) / 2;
-      g.drawImage(stage, middle - wide / 2, box.top - high * 0.02, wide, high, 0, 404, W, tall);
+      const box = solid(stage), high = (box.bottom - box.top) * 1.06, top = Math.max(390, from - 10), tall = 1106 - top, wide = (high * W) / tall, middle = (box.left + box.right) / 2;
+      g.drawImage(stage, middle - wide / 2, box.top - high * 0.02, wide, high, 0, top, W, tall);
+      if (against) {
+        // Two dummies stand about this share of the figure's width either side of the middle.
+        const off = ((box.right - box.left) / wide) * W * 0.27;
+        g.textAlign = "center";
+        write(size, W / 2 - off, top + 40, `760 40px ${page}`);
+        write(against, W / 2 + off, top + 40, `760 40px ${page}`);
+        g.textAlign = "left";
+      }
     }
     const row = garment.sizes.map((s) => ({ label: s.label, r: rating(s.label, move) })), step = (W - 144) / row.length;
     row.forEach(({ label, r }, i) => {
