@@ -33,6 +33,8 @@ interface LabState {
 
 export const key = (size: string, move: Move) => `${size}/${move}`;
 let run = 0;
+// Only pages with a test load this file, and the test starts as soon as they are ready.
+if (typeof Worker !== "undefined") labPool().warm();
 
 export const useLab = create<LabState>((set, get) => {
   const start = () => {

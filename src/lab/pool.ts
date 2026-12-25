@@ -21,6 +21,11 @@ class LabPool {
     });
   }
 
+  /** Gets the workers' script while the page is still setting itself up. */
+  warm() {
+    while (this.started < this.limit) this.idle.push(this.spawn());
+  }
+
   /** Moves waiting jobs to the front, keeping their order. */
   hurry(wanted: (job: LabJob | MeasureJob) => boolean) {
     const urgent = this.queue.filter((w) => wanted(w.job));
@@ -52,7 +57,16 @@ class LabPool {
       this.pump();
     };
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => settle((w) => ("result" in data ? w.done(data.result) : w.fail(new Error(data.error))));
-    worker.onerror = (e) => settle((w) => w.fail(new Error(e.message || "The movement test stopped")));
+    // The worker answers its own errors, so this one never started. It is dropped, or it would swallow jobs for good.
+    worker.onerror = (e) => {
+      const item = this.busy.get(worker);
+      this.busy.delete(worker);
+      this.idle = this.idle.filter((w) => w !== worker);
+      this.started--;
+      worker.terminate();
+      item?.fail(new Error(e.message || "The movement test stopped"));
+      this.pump();
+    };
     return worker;
   }
 }

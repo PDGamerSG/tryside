@@ -11,7 +11,7 @@ import { MAX_INPUT_BYTES, toCleanJpeg } from "./photo";
 interface Own { garment: Garment; photo: Buffer }
 
 const OWN_LIFE_MS = 30 * 60_000;
-const own = () => singleton("own-garments", () => new TtlStore<Own>(OWN_LIFE_MS, 100));
+const own = () => singleton("own-garments", () => new TtlStore<Own>(OWN_LIFE_MS, 50));
 
 /** Keeps a shopper's own garment photo in memory for half an hour, so it can be tried on like a product. */
 export async function addOwnGarment(photo: Buffer, about: Pick<Garment, "title" | "kind" | "color" | "fabricId">): Promise<string> {

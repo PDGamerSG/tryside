@@ -12,7 +12,7 @@
 
 ## Inspiration
 
-A pair of jeans can match your tape measure and still be impossible to sit down in. Try-on pictures show how clothes look while you stand still. Size charts say whether the numbers match. Nobody shows what happens when you move, and size or fit is the most common reason clothes get sent back.
+A pair of jeans can match your tape measure and still be impossible to sit down in. Try-on pictures show how clothes look while you stand still. Size charts say whether the numbers match. Nobody shows what happens when you move, and size or fit is the top reason clothes bought online come back: 53% of 100 US clothing companies named it, ahead of colour at 16% ([Coresight Research, 2023](https://coresight.com/research/the-true-cost-of-apparel-returns/)). Tryside checks both.
 
 Cars get crash tests. We gave one to clothes.
 
@@ -20,16 +20,19 @@ Cars get crash tests. We gave one to clothes.
 
 Pick a garment, or add a photo of any garment with its size chart. Set your height, chest, waist and hip. A realistic 3D person takes on your measurements, wears every size, and walks, sits, reaches, bends and climbs. Tight areas light up on the cloth.
 
-Then you get a plain answer: "Get size L. M pulls at the hip when you climb stairs. XL would look loose on you." If two sizes are too close, it says "Not sure".
+Then you get a plain answer: "Get size L. M pulls at the hip when you climb stairs. XL would look loose on you." If no size moves well on you, it says "Not sure". If two are nearly as good, it names one and tells you it is close.
+
+The advice comes in 1 to 5 seconds on a laptop, before the cloth is fully drawn. It appears only when no hem could still change it.
 
 Next, Clothsy AI shows the garment on your own photo. You can add a second piece and see the whole outfit.
 
-Stores add all of this to a product page with one button.
+Stores add all of this to a product page with one button and one script tag. The button carries the garment's own measurements, fabric and photo.
 
 ## How we used the Clothsy AI try-on API
 
 - One photo upload is reused for every garment and outfit in the visit.
-- Both pictures are uploaded as soon as the photo is chosen, so the click starts the try-on immediately.
+- Choosing a photo uploads it and the garment side by side. When a garment's page opens, its picture goes ahead, so only your photo is left to send. Your photo never goes before your own click.
+- The time we show counts from the shopper's action, uploads included.
 - Outfits are chained: the finished picture becomes the person photo for the next garment.
 - One idempotency key per click, so nobody is charged twice.
 - Starts are queued to stay within 12 a minute, and a few credits are always kept back.
@@ -44,9 +47,13 @@ The 3D people are MIT-licensed Microsoft Rocketbox game characters, fitted in Bl
 
 Our first version let the cloth simulation decide the verdict. It rated size L tighter than M. Real-time contact forces were too noisy to base a purchase on, so we moved the verdict to body geometry we could check by hand, and wrote a test that a bigger size can never come out tighter.
 
+Then shoppers had to wait 12 seconds for the advice, because it stood in line behind 25 cloth runs it hardly needed. We measured first and drew second. Over 8 garments on 4 builds each, the early size matched the full report in 32 of 32 cases.
+
 ## Limits
 
 Ratings are estimates and have not yet been compared with real people in real clothes. That is the next step, along with more garment shapes.
+
+We did compare the moving body with published measurements. When our 3D woman sits down, her hips grow 8.9%. A study that scanned 25 women found 7.0%. The waist is where we fall short: ours stays still, and real ones widen by 1% to 8%. [The full comparison](https://github.com/PDGamerSG/tryside/blob/main/docs/measured.md) is in the repository.
 
 ---
 
@@ -55,6 +62,6 @@ Ratings are estimates and have not yet been compared with real people in real cl
 - [ ] Clothsy key in `.env.local`, real try-ons run, real latency and colour results added above
 - [ ] Remove any service from "How we built it" that was not switched on
 - [x] Deployed link
-- [ ] Clothsy key added on the host too, then deployed again
-- [ ] Demo video, 1 to 3 minutes, public on YouTube
+- [ ] Clothsy key added in Render, under Environment
+- [ ] Demo video, 1 to 3 minutes, public on YouTube: script, footage and scenes are ready, the recording and the try-on pictures are missing
 - [ ] Try-on photo of a consenting adult

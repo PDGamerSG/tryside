@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { useLab } from "@/lab/store";
 import { call, repairing } from "@/lib/call";
 import { GARMENTS } from "@/lib/catalog";
-import { resendOwn, serverId } from "@/lib/own";
+import { NO_PHOTO, ensureOwn, sendOwn, serverId } from "@/lib/own";
 
 type Phase =
   | { at: "idle" }
@@ -32,12 +32,13 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 const lostGarment = (id: string) => {
-  const again = () => resendOwn(id);
+  const again = () => sendOwn(id);
   return id.startsWith("own_") ? { GARMENT_NOT_FOUND: again, GARMENT_EXPIRED: again } : undefined;
 };
 
 /** `check` throws once the shopper has moved on, so an abandoned click neither sends a photo nor spends a credit. */
 async function sendPhoto(file: Blob, garmentId: string, check: () => void) {
+  await ensureOwn(garmentId);
   const { photoId } = await repairing(async () => {
     check();
     const form = new FormData();
@@ -63,6 +64,7 @@ const VERDICT = {
 export function TryOn() {
   const garment = useLab((s) => s.garment);
   // A new garment starts clean, and unmounting drops any answer still on its way.
+  if (garment?.id === NO_PHOTO) return <section aria-labelledby="you-h"><h2 id="you-h" className="text-xl">See it on you</h2><p className="mt-3 rounded-xl bg-chalk p-4 text-quiet">There is no photo of this garment we can use, so it can&apos;t be put on yours. The movement test above still works.</p></section>;
   return garment ? <TryOnFor key={garment.id} garment={garment} /> : null;
 }
 
@@ -80,6 +82,10 @@ function TryOnFor({ garment }: { garment: Garment }) {
     fetch("/api/status").then((r) => r.json()).then((s) => setOn(s.tryon.state === "ready")).catch(() => setOn(false));
   }, []);
   useEffect(() => () => { live.current = -1; }, []);
+  // Our own product picture can go ahead of the click. The shopper's photo never does.
+  useEffect(() => {
+    if (on && !garment.id.startsWith("own_")) fetch("/api/garment/ready", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ garmentId: garment.id }) }).catch(() => {});
+  }, [on, garment.id]);
   const since = phase.at === "working" ? phase.since : 0;
   useEffect(() => {
     if (!since) return;
@@ -98,28 +104,29 @@ function TryOnFor({ garment }: { garment: Garment }) {
   };
 
   const choose = async (file: File) => {
-    const check = begin();
-    setPhase({ at: "working", note: "Checking your photo", since: clock() });
+    const check = begin(), chosen = clock();
+    setPhase({ at: "working", note: "Checking your photo", since: chosen });
     try {
       const photo = await sendPhoto(await shrink(file), garment.id, check);
-      await start(photo);
+      await start(photo, chosen);
     } catch (e) {
       failed(check, e);
     }
   };
 
-  const start = (photo: Photo) => {
+  /** `since` is when the shopper acted. The time shown covers the whole wait, sending the photo included. */
+  const start = (photo: Photo, since?: number) => {
     let now = photo;
     return follow("/api/tryon", () => ({ photoId: now.id, garmentId: serverId(garment.id) }), "Putting it on you", undefined,
-      async (check) => { now = await sendPhoto(photo.file, garment.id, check); });
+      async (check) => { now = await sendPhoto(photo.file, garment.id, check); }, since);
   };
   // Clothsy wears one garment at a time, so an outfit is the next garment over the finished picture.
   const addPiece = (tryonId: string, piece: Garment) => follow("/api/outfit", () => ({ tryonId, garmentId: piece.id }), `Adding the ${piece.title.toLowerCase()}`, piece);
 
-  const follow = async (url: string, what: () => Record<string, string>, note: string, piece?: Garment, resend?: (check: () => void) => Promise<void>) => {
+  const follow = async (url: string, what: () => Record<string, string>, note: string, piece?: Garment, resend?: (check: () => void) => Promise<void>, since = clock()) => {
     const check = begin();
     // One id for the whole click: asking again after a repair must not cost a second credit.
-    const clicked = clock(), requestId = crypto.randomUUID();
+    const clicked = since, requestId = crypto.randomUUID();
     let tookMs = 0;
     setPhase({ at: "working", note, since: clicked });
     try {

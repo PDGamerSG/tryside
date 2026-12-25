@@ -5,6 +5,7 @@ import { Suspense, useEffect, useRef, useState, type RefObject } from "react";
 import { NeutralToneMapping, PerspectiveCamera, type Vector3 } from "three";
 import type { Garment, GarmentTemplate, Move } from "@/contracts";
 import { getFabric } from "@/fit/fabrics";
+import { asset } from "@/lib/asset";
 import { templatePath } from "@/lib/catalog";
 import { key, useLab } from "@/lab/store";
 import { SEAT, type LabResult } from "@/lab/protocol";
@@ -15,7 +16,7 @@ import { Human } from "./human";
 import { Seat } from "./seat";
 
 function useTemplate(garment: Garment, sex: "f" | "m") {
-  const url = templatePath(garment, sex);
+  const url = asset(templatePath(garment, sex));
   const [hit, setHit] = useState<{ url: string; template: GarmentTemplate } | null>(null);
   useEffect(() => {
     let live = true;
