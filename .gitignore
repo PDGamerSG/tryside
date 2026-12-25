@@ -15,3 +15,6 @@ next-env.d.ts
 *.blend1
 /assets-src/
 __pycache__/
+
+# People in try-on pictures stay on this machine. Only the numbers are published.
+/proof/

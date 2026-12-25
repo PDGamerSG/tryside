@@ -9,12 +9,12 @@ const ROWS = [
 
 export function Comparison({ rows = ROWS.length }: { rows?: number }) {
   return (
-    <table className="w-full border-collapse text-left text-lg">
+    <table className="w-full border-collapse text-left sm:text-lg">
       <thead><tr className="border-b-[1.5px] border-ink"><th scope="col" className="py-3 pr-4 font-semibold">Change from standing</th><th scope="col" className="py-3 pr-4 font-semibold">Tryside</th><th scope="col" className="py-3 font-semibold">Measured</th></tr></thead>
       <tbody>{ROWS.slice(0, rows).map((c) => (
         <tr key={c.what} className="border-b border-ink/25 align-top">
-          <th scope="row" className="py-4 pr-4 font-normal"><span className="font-semibold">{c.what}</span><span className="mt-1 block text-base">{c.note}</span></th>
-          <td className="display py-4 pr-4 text-xl sm:text-3xl">{c.ours}</td><td className="display py-4 text-xl sm:text-3xl">{c.real}</td>
+          <th scope="row" className="py-4 pr-3 font-normal sm:pr-4"><span className="font-semibold">{c.what}</span><span className="mt-1 block text-[0.92rem] sm:text-base">{c.note}</span></th>
+          <td className="display py-4 pr-3 whitespace-nowrap text-base min-[22rem]:text-lg sm:pr-4 sm:text-3xl">{c.ours}</td><td className="display py-4 text-base leading-tight min-[22rem]:text-lg sm:whitespace-nowrap sm:text-3xl">{c.real}</td>
         </tr>
       ))}</tbody>
     </table>

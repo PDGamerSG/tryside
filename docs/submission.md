@@ -41,7 +41,7 @@ Stores add all of this to a product page with one button and one script tag. The
 
 ## How we built it
 
-The dummy is reshaped until a virtual tape measure matches yours. We tried game characters first, and they looked like game characters. A shop mannequin keeps your eye on the garment, and nobody has to look at a copy of themselves. A line on the skin at each tape position gets longer as the body bends. We compare that with each size's real circumference and the fabric's stretch. A cloth simulation in web workers moves a plain sheet, and a modelled garment with collar, pockets and folds is pinned to it by up to 21,000 points. Next.js, three.js, the Clothsy SDK, Claude for reading garment photos and size charts, Neo4j for movement statistics, and Sarvam for speech in Indian languages.
+The dummy is reshaped until a virtual tape measure matches yours. We tried game characters first, and they looked like game characters. A shop mannequin keeps your eye on the garment, and nobody has to look at a copy of themselves. A line on the skin at each tape position gets longer as the body bends. We compare that with each size's real circumference and the fabric's stretch. A cloth simulation in web workers moves a plain sheet, and a modelled garment with collar, pockets and folds is pinned to it by up to 21,000 points. Next.js, three.js and the Clothsy SDK. Reading size charts with Claude, movement statistics in Neo4j and speech in Indian languages with Sarvam are built and tested too, and switch on when their keys are added.
 
 ## What went wrong
 

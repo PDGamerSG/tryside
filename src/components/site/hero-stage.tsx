@@ -70,7 +70,7 @@ export function HeroStage() {
         </button>
       </div>
       <div className="pointer-events-none relative order-1 mx-auto flex w-full max-w-[100rem] flex-1 flex-col justify-center px-5 pb-2 pt-4 sm:px-8 lg:pb-24">
-        <h1 className="text-[clamp(3.1rem,14vw,5.6rem)] leading-[0.88] lg:text-[clamp(4rem,7.1vw,7.6rem)]">
+        <h1 className="text-[clamp(2.6rem,14vw,5.6rem)] leading-[0.88] lg:text-[clamp(4rem,7.1vw,7.6rem)]">
           Can you<br />
           <span ref={word} className="inline-block whitespace-nowrap [--pull:1] [font-variation-settings:'wdth'_calc(68_+_72*var(--pull))]">sit down</span><br />
           in it?
