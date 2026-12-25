@@ -5,7 +5,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, FileLoader, type Lo
 import type { BodySex, Fabric, Garment, GarmentTemplate } from "@/contracts";
 import { calmNormals, clearOfDrum, follow, HAS_COLOR, HAS_RELIEF, readWear, smoothNormals, straightLegs, wearFile, wearId, wearPicture } from "@/cloth/wear";
 import { POSITION_UNIT, SEAT, STRAIN_UNIT, type LabResult } from "@/lab/protocol";
-import { strainLevel } from "@/lib/strain";
+import { PULLS, strainLevel } from "@/lib/strain";
 import { openEdges } from "./edges";
 import { distances } from "./human";
 import { Rings, type Drape } from "./rings";
@@ -88,7 +88,7 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
     const f = FINISH[fabric.id] ?? PLAIN, print = garment.printUrl ? printTexture(garment.printUrl) : null;
     if (color) { color.colorSpace = SRGBColorSpace; color.anisotropy = 8; }
     if (relief) relief.anisotropy = 8;
-    const uniforms = { heatAmount: { value: 1 }, printMap: { value: print } };
+    const uniforms = { heatAmount: { value: 1 }, pullAmount: { value: 0 }, printMap: { value: print } };
     const tint = new Color(garment.color);
     const sewn = SEWN[id] ?? 0;
     const material = new MeshPhysicalMaterial({
@@ -109,6 +109,7 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
       s.fragmentShader = s.fragmentShader
         .replace("#include <common>", `#include <common>
           uniform float heatAmount;
+          uniform float pullAmount;
           uniform vec3 clothColor;
           uniform sampler2D printMap;
           varying float vLevel;
@@ -137,6 +138,9 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
             float line = (1.0 - smoothstep(0.6, 1.5, abs(fract(band - 0.5) - 0.5) / max(wide, 1e-4))) * (1.0 - smoothstep(0.25, 0.6, wide));
             hot = mix(hot, hot * 0.5, line * 0.55);
             diffuseColor.rgb = mix(diffuseColor.rgb, hot, cover * 0.9);
+            // With the rings shown, only cloth past the pull line blushes. Easy cloth never does.
+            float past = smoothstep(${(PULLS + 0.01).toFixed(2)}, ${(PULLS + 0.12).toFixed(2)}, vLevel) * pullAmount;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.02, 0.008) * mix(1.0, grain, 0.5), past * 0.5);
           }`)
         // The inside of a leg or a sleeve gets little light.
         .replace("#include <opaque_fragment>", "if (!gl_FrontFacing) outgoingLight *= 0.45;\n#include <opaque_fragment>");
@@ -150,6 +154,7 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
   useFrame((_, dt) => {
     amount.current += ((marks === "heat" ? 1 : 0) - amount.current) * Math.min(1, dt * 8);
     uniforms.heatAmount.value = amount.current;
+    uniforms.pullAmount.value += ((marks === "rings" ? 1 : 0) - uniforms.pullAmount.value) * Math.min(1, dt * 8);
     const position = sheet.getAttribute("position") as BufferAttribute, p = position.array as Float32Array, n = result.vertices;
     if (position.count !== n) return;
     const f = Math.min(frame.current, result.frames - 1), a = Math.floor(f), b = Math.min(a + 1, result.frames - 1), t = f - a;

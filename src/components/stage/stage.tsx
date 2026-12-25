@@ -11,8 +11,8 @@ import { FOV, HOME_ANGLE, closeUp } from "./framing";
 
 const Effects = lazy(() => import("./effects"));
 
-/** Metres between two bodies that are compared. */
-const APART = 0.92;
+/** Metres between two bodies that are compared. A stool or a step beside one must not hide the other. */
+const APART: Record<Move, number> = { walk: 0.92, sit: 1.06, reach: 0.92, bend: 1.1, climb: 1.12 };
 
 /** Advances the shared frame. Slow motion plays the seconds around the worst moment. */
 function Clock({ result, frame }: { result: LabResult; frame: RefObject<number> }) {
@@ -77,7 +77,7 @@ function Follow({ result, bodies, tall, room, frame }: { result: LabResult; bodi
     return () => { controls.removeEventListener("start", begin); controls.removeEventListener("end", end); controls.removeEventListener("change", change); };
   }, [controls, camera]);
   useFrame((_, dt) => {
-    const want = closeUp({ aspect: width / height, move: result.move, at: frame.current / (result.frames - 1), tall: tall / 100, wide: (bodies - 1) * APART, room });
+    const want = closeUp({ aspect: width / height, move: result.move, at: frame.current / (result.frames - 1), tall: tall / 100, wide: (bodies - 1) * APART[result.move], room });
     const ease = start.current ? 1 : 1 - Math.exp(-dt * (want.distance > away.current ? 9 : 3));
     if (!byHand.current) {
       // The short way round, from wherever the view is now.
@@ -121,21 +121,26 @@ function Lights({ home }: { home: number }) {
 }
 
 /** Extra turn that shows a move from its clearest side: a climb needs both feet and the step in view. */
-const LOOK: Record<Move, number> = { walk: 0, sit: 0.12, reach: 0, bend: 0.45, climb: 0.62 };
+const LOOK: Record<Move, number> = { walk: 0, sit: 0.45, reach: 0, bend: 0.45, climb: 0.62 };
 
-/** Keeps a label under each body, wherever the camera puts it. */
-function Labels({ places, labels }: { places: [number, number][]; labels: RefObject<(HTMLElement | null)[]> }) {
+/** Keeps a label under each body, wherever the camera puts it. Two labels never touch, and none leaves the panel. */
+function Labels({ places, labels, move }: { places: [number, number][]; move: Move; labels: RefObject<(HTMLElement | null)[]> }) {
   const spot = useRef(new Vector3());
-  useFrame(({ camera, size }) => places.forEach(([x, z], i) => {
-    const el = labels.current[i];
-    if (!el) return;
-    spot.current.set(x, 0, z - 0.2).project(camera);
-    el.style.left = `${((spot.current.x + 1) / 2) * size.width}px`;
-    if (el.dataset.follow === undefined) return;
-    // Just below the shoes, which stand a little nearer than the middle of the body.
-    spot.current.set(x, 0, z + 0.3).project(camera);
-    el.style.top = `${((1 - spot.current.y) / 2) * size.height + 10}px`;
-  }));
+  useFrame(({ camera, size }) => {
+    const all = places.map(([x, z], i) => {
+      const el = labels.current[i];
+      // The middle of what the body takes up: a sitter reaches back over the stool, a climber forward over the step.
+      spot.current.set(x, 0, z + (move === "climb" ? 0.22 : -0.2)).project(camera);
+      return { el, x: ((spot.current.x + 1) / 2) * size.width, half: (el?.offsetWidth ?? 0) / 2 };
+    });
+    // Seen from behind, the first body stands on the right.
+    const [a, b] = [...all].sort((p, q) => p.x - q.x);
+    if (b) {
+      const short = (a.half + b.half + 20 - (b.x - a.x)) / 2;
+      if (short > 0) { a.x -= short; b.x += short; }
+    }
+    for (const l of all) if (l.el) l.el.style.left = `${Math.min(size.width - l.half - 12, Math.max(l.half + 12, l.x))}px`;
+  });
   return null;
 }
 
@@ -179,7 +184,9 @@ export default function Stage({ of, controls = true, room = ALL, labels, onDrawn
   // Fine shading needs a real graphics card. Phones keep their battery instead.
   const [fine] = useState(() => window.matchMedia("(pointer: fine) and (min-width: 900px)").matches);
 
-  const places = shown.map((_, i): [number, number] => { const x = (i - (shown.length - 1) / 2) * APART; return [x * Math.cos(room.turn), -x * Math.sin(room.turn)]; });
+  // Side by side as this move's camera sees them, so neither stands nearer.
+  const pose = shown[0]?.result.move ?? "walk", facing = room.turn + (controls ? LOOK[pose] : 0);
+  const places = shown.map((_, i): [number, number] => { const x = (i - (shown.length - 1) / 2) * APART[pose]; return [x * Math.cos(facing), -x * Math.sin(facing)]; });
   return (
     <Canvas shadows="variance" dpr={[1, 2]} camera={{ fov: FOV, near: 0.1, far: 30 }} gl={{ antialias: !fine, alpha: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping, toneMappingExposure: 1.04 }} role="img" aria-label={garment ? `${garment.title}, size ${sizes.join(" and size ")}, on a test dummy` : "Test dummy"}>
       <Lights home={room.turn} />
@@ -199,11 +206,11 @@ export default function Stage({ of, controls = true, room = ALL, labels, onDrawn
         <Figure key={i} shown={s} frame={frame} marks={marks} person={person} empty={empty} finish={finish} at={places[i]}>
           {i === 0 && <Clock result={s.result} frame={frame} />}
           {i === 0 && <Follow result={s.result} bodies={shown.length} tall={body.heightCm} room={room} frame={frame} />}
-          {i === 0 && labels && <Labels places={places} labels={labels} />}
+          {i === 0 && labels && <Labels places={places} labels={labels} move={pose} />}
           {i === 0 && onDrawn && <Drawn tell={onDrawn} />}
         </Figure>
       ))}
-      {controls && <OrbitControls makeDefault enablePan={false} minDistance={1} maxDistance={7} maxPolarAngle={Math.PI * 0.54} />}
+      {controls && <OrbitControls makeDefault enablePan={false} minDistance={1} maxDistance={16} maxPolarAngle={Math.PI * 0.54} />}
       {controls && <LetPageScroll />}
       {fine && <Suspense fallback={null}><Effects /></Suspense>}
     </Canvas>

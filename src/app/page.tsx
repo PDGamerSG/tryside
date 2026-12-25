@@ -29,6 +29,16 @@ export default function Home() {
         <HeroStage />
       </div>
 
+      {picture && (
+        <section className="mx-auto grid max-w-[100rem] gap-x-16 gap-y-12 px-5 pt-20 sm:px-8 lg:grid-cols-2 lg:pt-28">
+          <div>
+            <h2 className="text-5xl sm:text-6xl">Two questions, two answers</h2>
+            <p className="mt-6 max-w-[48ch] text-lg text-quiet">A try-on picture looks the same whatever size you order. So we ask both: how it looks on you, and how it moves with you.</p>
+          </div>
+          <SamePicture picture={picture} />
+        </section>
+      )}
+
       <section className="mx-auto grid max-w-[100rem] gap-x-16 gap-y-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.15fr] lg:py-28">
         <h2 className="text-5xl sm:text-6xl lg:text-7xl">The rings tell you where it pulls</h2>
         <div className="space-y-8 text-lg">
@@ -79,17 +89,6 @@ export default function Home() {
             ))}
           </ul>
         </div>
-      </section>
-
-      <section className="mx-auto grid max-w-[100rem] gap-x-16 gap-y-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-28">
-        <div>
-          <h2 className="text-5xl sm:text-6xl">Two questions, two answers</h2>
-          <p className="mt-6 max-w-[48ch] text-lg text-quiet">A try-on picture looks the same whatever size you order. So we ask both.</p>
-        </div>
-        {picture ? <SamePicture picture={picture} /> : <div className="grid gap-10 sm:grid-cols-2">
-          <div className="border-t-[1.5px] border-ink pt-4"><h3 className="text-2xl">How does it look?</h3><p className="mt-3 text-lg text-quiet">Add a photo of yourself. Clothsy AI puts the garment on you, and we check its colour against the product photo.</p></div>
-          <div className="border-t-[1.5px] border-ink pt-4"><h3 className="text-2xl">How does it move?</h3><p className="mt-3 text-lg text-quiet">Enter your tape measurements. A dummy with your body wears every size through five moves, in your browser.</p></div>
-        </div>}
       </section>
 
       <section className="bg-ground">

@@ -4,20 +4,27 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { MOVES, type BodyMeasurements, type Garment, type GarmentKind } from "@/contracts";
 import { getFabric } from "@/fit/fabrics";
-import { buildReport, NONE_FIT, snugLimit } from "@/fit/rate";
+import { buildReport, NONE_FIT, snugLimit, WHEN } from "@/fit/rate";
 import { Ring } from "@/components/site/ring";
 import { key, useLab } from "@/lab/store";
 import { MOVE_LABEL, VERDICT_WORD, ZONE_LABEL } from "@/lib/words";
 import { useRating } from "./rate";
 
-export function Verdict({ made }: { made: string }) {
-  const { garment, body, early, report, error, results, measured, whose, setFabric } = useLab(), answer = report ?? early;
+/** `brief` leaves out the body it was worked out for, and adds why the next size down will not do. */
+export function Verdict({ made, brief = false }: { made: string; brief?: boolean }) {
+  const { garment, body, early, report, error, results, measured, whose, move, setFabric } = useLab(), rating = useRating(), answer = report ?? early;
   const best = answer?.recommended ?? null, none = answer?.reasons[0] === NONE_FIT;
-  // On a store's page, the store hears which size was advised, and nothing about the body.
-  useEffect(() => { if (window.parent !== window && best && whose.kind !== "sample") window.parent.postMessage({ type: "tryside:advice", size: best }, "*"); }, [best, whose]);
+  // On a store's page, the store hears which size was advised, and nothing about the body. A what-if fabric is not
+  // what it sells, and an earlier answer no longer counts, so in both cases it hears that there is none.
+  const sold = garment?.fabricId === made ? best : null;
+  useEffect(() => { if (window.parent !== window && whose.kind !== "sample") window.parent.postMessage({ type: "tryside:advice", size: sold }, "*"); }, [sold, whose]);
   if (!garment) return null;
   const total = garment.sizes.length * MOVES.length, done = Object.keys(results).length;
   const about = `${Math.round(body.heightCm)} cm tall, chest ${Math.round(body.girths.bust ?? 0)}, waist ${Math.round(body.girths.waist ?? 0)}, hip ${Math.round(body.girths.hip ?? 0)}`;
+  const down = best ? garment.sizes[garment.sizes.findIndex((s) => s.label === best) - 1]?.label : undefined;
+  const seen = down ? rating(down, move) : null, bad = seen?.verdict === "tight" ? "pulls" : seen?.verdict === "fail" ? "is too small" : null;
+  // The report's own sentence about the smaller size comes late, because it may name its hem. The move on the stage is known at once.
+  const smaller = down && (answer?.reasons.slice(1).find((r) => r.startsWith(`${down} `)) ?? (bad && `${down} ${bad}${seen?.tightestZone ? ` at the ${ZONE_LABEL[seen.tightestZone]}` : ""} ${WHEN[move]}.`));
   // How far the cloth has to stretch does not depend on the fabric, so another fabric can be judged from the same runs.
   const runs = Object.values(measured).map((r) => ({ ...r, rideUpCm: 0 }));
   const other = none && runs.length === total ? CLOTHS[garment.kind].filter((id) => id !== garment.fabricId).map((id) => ({ id, size: buildReport(garment, body, getFabric(id)!, runs).recommended })).find((x) => x.size) : undefined;
@@ -30,8 +37,8 @@ export function Verdict({ made }: { made: string }) {
           {garment.fabricId !== made && <p className="mb-2 border-l-4 border-ink bg-mist px-3 py-2 font-semibold">If it were {getFabric(garment.fabricId)!.label.toLowerCase()}. It is sold in {getFabric(made)!.label.toLowerCase()}.</p>}
           <h2 className={clsx("[font-variation-settings:'wdth'_110]", best ? "text-[4.25rem]" : "text-5xl")}>{best ? `${whose.kind === "own" ? "Get" : "Size"} ${best}` : none ? "None of these fits" : "Not sure"}</h2>
           {whose.kind === "sample" && <p className="mt-3">For our sample body: {about}. Set yours below.</p>}
-          {whose.kind === "usual" && <p className="mt-3">Estimated for someone who usually wears {whose.size}: {about}. A tape measure makes it surer.</p>}
-          <p className={clsx("text-lg font-semibold leading-snug", whose.kind === "own" ? "mt-3" : "mt-1")}>{none ? answer.reasons[1] ?? answer.reasons[0] : answer.reasons[0]}</p>
+          {whose.kind === "usual" && <p className="mt-3">Estimated for someone who usually wears {whose.size}{brief ? "" : `: ${about}`}. A tape measure makes it surer.</p>}
+          <p className={clsx("text-lg font-semibold leading-snug", whose.kind === "own" ? "mt-3" : "mt-1")}>{none ? answer.reasons[1] ?? answer.reasons[0] : answer.reasons[0]}{brief && smaller && ` ${smaller}`}</p>
           {other && <button className="btn btn-line mt-3 min-h-11 text-left" onClick={() => setFabric(other.id)}>In {getFabric(other.id)!.label.toLowerCase()}, {other.size} would work</button>}
         </>
       ) : (

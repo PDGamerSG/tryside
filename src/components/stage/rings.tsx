@@ -78,9 +78,11 @@ export function Rings({ wear, template, drape, fabric, color, show }: Props) {
           vec3 n = normalize(up), t = normalize(around - n * dot(around, n)), b = cross(n, t);
           float grow = clamp(pull.x * ${EXAGGERATED.toFixed(1)}, 0.0, 1.25);
           vShape = vec2(1.0 + grow, 1.0 / (1.0 + 0.35 * grow));
-          vec2 reach = position.xy * (vShape * radius + 0.004);
-          vAt = reach / radius;
           vLevel = pull.y;
+          // A ring that pulls is drawn larger, so the place is seen from across the room.
+          float size = radius * (1.0 + 0.3 * smoothstep(${(PULLS + 0.01).toFixed(2)}, ${(PULLS + 0.06).toFixed(2)}, vLevel));
+          vec2 reach = position.xy * size * (vShape + 0.6);
+          vAt = reach / size;
           vec4 seen = modelViewMatrix * vec4(at + t * reach.x + b * reach.y + n * 0.0012, 1.0);
           vFacing = dot(normalize(normalMatrix * n), normalize(-seen.xyz));
           // A ring is printed on the cloth, so a small fold must not cut through it.
@@ -94,11 +96,11 @@ export function Rings({ wear, template, drape, fabric, color, show }: Props) {
           // Distance to the oval's line, near enough for a thin stroke.
           vec2 q = vAt / vShape;
           float r = length(q), d = (r - 1.0) * r / max(length(q / vShape), 1e-3), aa = fwidth(d);
-          float hot = smoothstep(${(PULLS - 0.06).toFixed(2)}, ${(PULLS + 0.02).toFixed(2)}, vLevel), wide = mix(thick, 0.27, hot);
+          float hot = smoothstep(${(PULLS + 0.01).toFixed(2)}, ${(PULLS + 0.06).toFixed(2)}, vLevel), wide = mix(thick, 0.36, hot);
           // Past the fabric's own limit the ring breaks, as it does in the table.
           float broken = smoothstep(1.97, 2.0, vLevel) * step(0.62, fract(atan(q.y, q.x) * 0.9549));
-          float line = 1.0 - smoothstep(wide - aa, wide + aa, abs(d)), edge = 1.0 - smoothstep(wide + 0.17 - aa, wide + 0.17 + aa, abs(d));
-          vec3 red = mix(vec3(0.95, 0.2, 0.03), vec3(0.72, 0.012, 0.012), smoothstep(1.4, 2.0, vLevel));
+          float line = 1.0 - smoothstep(wide - aa, wide + aa, abs(d)), edge = 1.0 - smoothstep(wide + 0.1 - aa, wide + 0.1 + aa, abs(d));
+          vec3 red = mix(vec3(1.0, 0.045, 0.01), vec3(0.78, 0.006, 0.006), smoothstep(1.4, 2.0, vLevel));
           vec3 c = mix(mix(ink, vec3(1.0), hot), mix(ink, red, hot), line);
           float cover = mix(line * soft, edge, hot);
           float a = cover * (1.0 - broken) * smoothstep(0.2, 0.5, vFacing) * amount;

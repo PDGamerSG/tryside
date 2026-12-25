@@ -59,6 +59,7 @@ We did compare the moving body with published measurements. When our female dumm
 
 # Before submitting
 
+- [ ] If no real try-on has run by then, take out every sentence that says Clothsy shows the garment on you
 - [ ] Clothsy key in `.env.local`, real try-ons run, real latency and colour results added above
 - [ ] Remove any service from "How we built it" that was not switched on
 - [x] Deployed link

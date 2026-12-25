@@ -153,6 +153,9 @@ export function straightLegs(w: Wear, bind: Float32Array) {
   };
 }
 
+/** How far in from the stool's rim the cloth starts to bend over it, metres. */
+const ROUND = 0.16;
+
 /** Folds stand off the sheet, and the sheet hangs right beside the seat. Keeps them out of it. */
 export function clearOfDrum(p: Float32Array, top: number, radius: number, z0: number) {
   const edge = radius + 0.004;
@@ -160,8 +163,17 @@ export function clearOfDrum(p: Float32Array, top: number, radius: number, z0: nu
     if (p[i + 1] > top) continue;
     const x = p[i], z = p[i + 2] - z0, r = Math.hypot(x, z);
     if (r >= edge || r < 1e-4) continue;
-    if (top - p[i + 1] < edge - r) p[i + 1] = top + 0.001;
-    else { p[i] = (x / r) * edge; p[i + 2] = z0 + (z / r) * edge; }
+    const out = r - (edge - ROUND), up = p[i + 1] - (top - ROUND);
+    if (out <= 0 && up <= 0 ? up >= out : out <= 0) { p[i + 1] = top + 0.001; continue; }
+    let to = edge;
+    if (out > 0 && up > 0) {
+      // Over the rim, points keep their order from the seat to the side. Sent to whichever is nearer, neighbours would part and the cloth between them would cut the corner.
+      const grow = ROUND / Math.sqrt(Math.sqrt(out ** 4 + up ** 4));
+      if (grow <= 1) continue;
+      to = edge - ROUND + out * grow;
+      p[i + 1] = top - ROUND + up * grow;
+    }
+    p[i] = (x / r) * to; p[i + 2] = z0 + (z / r) * to;
   }
 }
 

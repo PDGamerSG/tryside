@@ -13,7 +13,8 @@ const FIELDS: { id: "height" | Zone; label: string; f: [number, number]; m: [num
 ];
 const IN = 2.54;
 
-export function Measurements() {
+/** `onDone` adds a button that ends the step, for a page that waits until all four are given. */
+export function Measurements({ onDone }: { onDone?: () => void }) {
   const { body, whose, setBody } = useLab();
   const [draft, setDraft] = useState(body);
   const [seen, setSeen] = useState(body);
@@ -52,15 +53,24 @@ export function Measurements() {
           );
         })}
       </div>
-      <div role="group" aria-labelledby="usual-h" className="mt-5">
-        <p id="usual-h" className="text-[0.95rem] text-quiet">No tape measure? Pick the size you usually wear.</p>
-        <div className="mt-2 grid grid-cols-6 gap-1.5">
-          {USUAL[body.sex].map(([label, chest]) => {
-            const on = whose.kind === "usual" && whose.size === label;
-            return <button key={label} aria-pressed={on} onClick={() => { clearTimeout(timer.current); setBody(usualBody(body.sex, chest, draft.heightCm), label); }} className={clsx("min-h-11 rounded-sm font-semibold", on ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>{label}</button>;
-          })}
-        </div>
+      <div className="mt-5">
+        <p className="text-[0.95rem] text-quiet">No tape measure? Pick the size you usually wear.</p>
+        <div className="mt-2"><UsualSizes heightCm={draft.heightCm} before={() => clearTimeout(timer.current)} /></div>
       </div>
+      {onDone && <button className="btn btn-ink mt-6 min-h-13 w-full text-lg" onClick={() => { clearTimeout(timer.current); if (draft !== body || whose.kind === "sample") setBody(draft); onDone(); }}>Show my size</button>}
     </section>
+  );
+}
+
+/** The size someone usually buys, for those who do not know their measurements. */
+export function UsualSizes({ heightCm, before, large = false }: { heightCm?: number; before?: () => void; large?: boolean }) {
+  const { body, whose, setBody } = useLab();
+  return (
+    <div role="group" aria-label="Size you usually wear" className="grid grid-cols-6 gap-1.5">
+      {USUAL[body.sex].map(([label, chest]) => {
+        const on = whose.kind === "usual" && whose.size === label;
+        return <button key={label} aria-pressed={on} onClick={() => { before?.(); setBody(usualBody(body.sex, chest, heightCm ?? body.heightCm), label); }} className={clsx("rounded-sm font-semibold", large ? "min-h-14 text-lg" : "min-h-11", on ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>{label}</button>;
+      })}
+    </div>
   );
 }

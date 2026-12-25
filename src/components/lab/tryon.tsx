@@ -83,7 +83,7 @@ export const COLOUR = {
 export function TryOn() {
   const garment = useLab((s) => s.garment);
   // A new garment starts clean, and unmounting drops any answer still on its way.
-  if (garment?.id === NO_PHOTO) return <section aria-labelledby="you-h"><h2 id="you-h" className="text-2xl">See it on you</h2><p className="mt-3 bg-mist p-4 text-quiet">There is no photo of this garment we can use, so it can&apos;t be put on yours. The movement test above still works.</p></section>;
+  if (garment?.id === NO_PHOTO) return null;
   return garment ? <TryOnFor key={garment.id} garment={garment} /> : null;
 }
 
@@ -180,6 +180,8 @@ function TryOnFor({ garment }: { garment: Garment }) {
   const goesWith = has(["dress"]) || (has(["trousers"]) && has(["tee", "shirt"])) ? [] : GARMENTS.filter((g) =>
     (garment.sex === "unisex" || g.sex === garment.sex) && (has(["trousers"]) ? g.kind === "tee" || g.kind === "shirt" : g.kind === "trousers"));
 
+  // Nothing is promised that this server cannot do. A recorded picture is worth showing either way.
+  if (!example && !on) return null;
   return (
     <section aria-labelledby="you-h">
       <h2 id="you-h" ref={result} tabIndex={-1} className="text-2xl outline-none">See it on you</h2>
@@ -191,7 +193,7 @@ function TryOnFor({ garment }: { garment: Garment }) {
           <figcaption className="mt-2 text-quiet">Recorded on {example.date}, on someone who agreed to be shown. AI-generated try-on by Clothsy AI, ready in {example.seconds} s.</figcaption>
         </figure>
       )}
-      {on === false && <p className="mt-3 bg-mist p-4 text-quiet">{example ? "Trying it on your own photo is switched off right now." : "Photo try-on is switched off on this server."} The movement test above still works.</p>}
+      {on === false && <p className="mt-3 bg-mist p-4 text-quiet">Trying it on your own photo is not available right now.</p>}
       {on !== false && phase.at !== "done" && (
         <div className="mt-3 space-y-4">
           <p className="text-quiet">Add a full-length photo. Clothsy AI puts this garment on you, and the picture stands beside the test.</p>

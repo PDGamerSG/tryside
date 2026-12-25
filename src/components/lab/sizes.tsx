@@ -10,8 +10,8 @@ export function Sizes({ row = false }: { row?: boolean }) {
   const { garment, size, against, move, early, report, select, set } = useLab(), rating = useRating();
   if (!garment) return null;
   const best = (report ?? early)?.recommended, labels = garment.sizes.map((s) => s.label);
-  // The most useful neighbour: the advised size, or else the next one up.
-  const beside = best && best !== size ? best : labels[labels.indexOf(size) + 1] ?? labels[labels.indexOf(size) - 1];
+  // The most useful neighbour: the advised size, or beside that the next one down.
+  const at = labels.indexOf(size), beside = best && best !== size ? best : best ? labels[at - 1] ?? labels[at + 1] : labels[at + 1] ?? labels[at - 1];
   const compare = beside && (
     <button onClick={() => set({ against: against ? null : beside })} aria-pressed={!!against} className={clsx("link min-h-11 whitespace-nowrap text-[0.95rem]", !row && "mr-5")}>
       {against ? `Remove ${against}` : row ? `Compare ${beside}` : `Compare with ${beside}`}
