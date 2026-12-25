@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import { Product } from "@/components/site/product";
 import { getGarment } from "@/lib/catalog";
 
@@ -10,7 +9,7 @@ export default function DemoStore() {
   return (
     <>
       <Product garment={getGarment("rigid-jean-f")!} />
-      <Script src="/widget.js" strategy="afterInteractive" />
+      <script async src="/widget.js" />
     </>
   );
 }

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Script from "next/script";
 import { Footer, Header } from "@/components/site/chrome";
 import range from "@/data/jean-range.json";
 import { FABRICS } from "@/fit/fabrics";
@@ -63,7 +62,7 @@ export default function Stores() {
       </div>
       </main>
       <Footer />
-      <Script src="/widget.js" strategy="afterInteractive" />
+      <script async src="/widget.js" />
     </>
   );
 }

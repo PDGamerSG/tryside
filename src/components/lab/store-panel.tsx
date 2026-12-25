@@ -29,7 +29,7 @@ export function StorePanel({ made }: { made: string }) {
         <section aria-labelledby="first-h">
           <h2 id="first-h" className="text-3xl">What size do you usually wear?</h2>
           <div className="mt-5"><UsualSizes large /></div>
-          <button onClick={() => setMeasuring(true)} className="link mt-5 min-h-11 text-lg">I have my measurements</button>
+          <button data-early onClick={() => setMeasuring(true)} className="link mt-5 min-h-11 text-lg">I have my measurements</button>
         </section>
       )}
     </div>

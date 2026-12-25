@@ -1,3 +1,5 @@
+import { EarlyTap } from "@/components/site/early";
+import { EARLY } from "@/lib/early";
 import type { Metadata, Viewport } from "next";
 import { Anybody, Instrument_Sans } from "next/font/google";
 import { Toaster } from "sonner";
@@ -22,7 +24,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${anybody.variable} ${instrument.variable} antialiased`}>
       <body className="font-sans">
+        <script dangerouslySetInnerHTML={{ __html: EARLY }} />
         {children}
+        <EarlyTap />
         <Toaster position="top-center" toastOptions={{ style: { background: "#101b3b", color: "#fff", border: 0, borderRadius: 3, fontFamily: "inherit" } }} />
       </body>
     </html>

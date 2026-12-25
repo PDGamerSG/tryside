@@ -20,7 +20,7 @@ export function BodyQuestion() {
     <section aria-labelledby="first-h">
       <h2 id="first-h" className="text-2xl">What size do you usually wear?</h2>
       <div className="mt-4"><UsualSizes large /></div>
-      {own || open ? <div className="mt-8"><Measurements bare /></div> : <button onClick={() => setOpen(true)} className="link mt-3 min-h-11">I have my measurements</button>}
+      {own || open ? <div className="mt-8"><Measurements bare /></div> : <button data-early onClick={() => setOpen(true)} className="link mt-3 min-h-11">I have my measurements</button>}
     </section>
   );
 }
@@ -81,7 +81,7 @@ export function UsualSizes({ heightCm, before, large = false }: { heightCm?: num
     <div role="group" aria-label="Size you usually wear" className="grid grid-cols-6 gap-1.5">
       {USUAL[body.sex].map(([label, chest]) => {
         const on = whose.kind === "usual" && whose.size === label;
-        return <button key={label} aria-pressed={on} onClick={() => { before?.(); setBody(usualBody(body.sex, chest, heightCm ?? body.heightCm), label); }} className={clsx("rounded-sm font-semibold", large ? "min-h-14 text-lg" : "min-h-11", on ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>{label}</button>;
+        return <button key={label} data-early aria-pressed={on} onClick={() => { before?.(); setBody(usualBody(body.sex, chest, heightCm ?? body.heightCm), label); }} className={clsx("rounded-sm font-semibold", large ? "min-h-14 text-lg" : "min-h-11", on ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>{label}</button>;
       })}
     </div>
   );
