@@ -18,12 +18,12 @@ function useTemplate(garment: Garment, sex: BodySex) {
 }
 
 /** What a move needs to stand or sit on: a painted display drum, or a box to climb. */
-function Prop({ result }: { result: LabResult }) {
+function Prop({ result, skirt }: { result: LabResult; skirt: boolean }) {
   const { move, propY: y, shape: { scale } } = result;
   if (y === null) return null;
   const paint = <meshStandardMaterial color="#f7f5ee" roughness={0.7} />;
   if (move === "sit") {
-    const top = Math.max(0.1, y - 0.004), r = SEAT.radius - 0.008;
+    const top = Math.max(0.1, y - 0.004), r = SEAT.radius - (skirt ? 0.05 : 0.008); // A skirt bends over the rim in steps, and the rim must not show between them.
     return (
       <group position={[0, 0, -SEAT.back * scale]}>
         <mesh position={[0, top / 2, 0]} castShadow receiveShadow><cylinderGeometry args={[r, r, top, 72]} />{paint}</mesh>
@@ -59,7 +59,7 @@ function Body({ shown: { result, garment, sex }, frame, marks, person = false, e
         {/* The person is a much larger download, so the dummy stands in until they arrive. */}
         {empty ? null : person ? <Unless broken={<Dummy {...wearer} finish={finish} />}><Suspense fallback={<Dummy {...wearer} finish={finish} />}><Human {...wearer} /></Suspense></Unless> : <Dummy {...wearer} finish={finish} />}
         <GarmentMesh garment={garment} sex={sex} template={template} result={result} fabric={fabric} marks={marks} frame={frame} />
-        {!empty && <Prop result={result} />}
+        {!empty && <Prop result={result} skirt={garment.kind === "dress"} />}
       </group>
       {children}
     </>
