@@ -5,7 +5,7 @@
    Sizes are the garment's own measurements all the way round, in centimetres. Not the body sizes many charts show, and twice a width laid flat. data-tryside="GARMENT_ID" opens one of Tryside's own garments instead. */
 (() => {
   const origin = new URL(document.currentScript.src).origin;
-  let dialog, garment;
+  let dialog, garment, opener, advice;
   /** The photo is fetched by the store's own page, so it needs no special headers unless it lives on another host. */
   const read = async (button) => {
     const { title, kind, sex, fabric, sizes, color, photo } = button.dataset;
@@ -15,6 +15,8 @@
   };
   addEventListener("message", async (e) => {
     const frame = dialog?.querySelector("iframe");
+    // The size it advised, and nothing about the shopper's body.
+    if (e.origin === origin && e.source === frame?.contentWindow && e.data?.type === "tryside:advice" && typeof e.data.size === "string") { advice = e.data.size.slice(0, 12); return; }
     if (e.origin !== origin || e.source !== frame?.contentWindow || e.data?.type !== "tryside:ready") return;
     const mine = garment, message = await mine;
     // A slow photo must not reach the window of a button pressed later.
@@ -24,6 +26,7 @@
     // React writes a bare data-tryside as "true".
     const id = from.dataset.tryside === "true" ? "" : from.dataset.tryside;
     garment = id ? null : read(from);
+    opener = from; advice = null;
     if (!dialog) {
       dialog = document.createElement("dialog");
       dialog.setAttribute("aria-label", "Movement test");
@@ -46,7 +49,11 @@
       frame.title = "Tryside movement test";
       frame.style.cssText = "width:100%;height:calc(100% - 48px);border:0;display:block";
       dialog.append(look, bar, frame);
-      dialog.addEventListener("close", () => { garment = null; frame.src = "about:blank"; });
+      dialog.addEventListener("close", () => {
+        garment = null; frame.src = "about:blank";
+        // A store can listen for this on its button, to select the size for the shopper.
+        if (advice) opener.dispatchEvent(new CustomEvent("tryside:advice", { bubbles: true, detail: { size: advice } }));
+      });
       document.body.append(dialog);
     }
     dialog.querySelector("iframe").src = `${origin}/widget/${id ? encodeURIComponent(id) : "own"}`;

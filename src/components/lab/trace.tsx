@@ -22,7 +22,7 @@ export function Trace({ trace, other, fabric, frames, worst, ready }: { trace: n
         {other && <path d={line(other)} fill="none" stroke="var(--color-ink)" strokeWidth="1.5" opacity="0.55" vectorEffect="non-scaling-stroke" />}
         <path d={line(trace)} fill="none" stroke="var(--color-ink)" strokeWidth="2.25" vectorEffect="non-scaling-stroke" />
       </svg>
-      <p className="pointer-events-none absolute left-0 -translate-y-full pb-0.5 text-[0.8rem] font-semibold" style={{ top: `${y(limit)}%` }}>Pulls past {(limit * 100).toFixed(1).replace(".0", "")}%</p>
+      <p className="pointer-events-none absolute left-0 mt-1 bg-ground px-1 text-[0.8rem] font-semibold leading-tight" style={{ top: `${y(limit)}%` }}>Pulls past {(limit * 100).toFixed(1).replace(".0", "")}%</p>
       <div className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-ink" style={{ left: `${(at / last) * 100}%` }}>
         <span className="absolute left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-ink bg-paper" style={{ top: `${y(now)}%` }} />
       </div>

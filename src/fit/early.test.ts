@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MOVES, type BodyMeasurements, type Garment } from "../contracts";
 import { MOST_RIDE, earlyAnswer, type Pending } from "./early";
+import { GARMENTS } from "../lib/catalog";
 import { getFabric } from "./fabrics";
 import { buildReport } from "./rate";
 
@@ -49,4 +50,13 @@ describe("earlyAnswer", () => {
   it("says nothing before the first measurement", () => {
     expect(early([])).toBeNull();
   });
+});
+
+it("never opens with a sentence about another size", () => {
+  for (const g of GARMENTS) {
+    const sex = g.sex === "m" ? "m" : "f", fabric = getFabric(g.fabricId)!;
+    const runs = g.sizes.flatMap((s, i) => MOVES.map((move) => ({ move, size: s.label, frames: 10, zones: [{ zone: "hip" as const, peak: Math.max(0, 0.2 - i * 0.075), frame: 5 }], worstFrame: 5, positions: new Float32Array(), strain: new Float32Array() })));
+    const answer = earlyAnswer(g, { sex, heightCm: 170, girths: { bust: 92, waist: 74, hip: 100 } }, fabric, runs);
+    if (answer?.recommended) expect(answer.reasons[0], g.id).toMatch(new RegExp(`^${answer.recommended} `));
+  }
 });

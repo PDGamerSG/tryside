@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { BodyMeasurements, Zone } from "@/contracts";
 import clsx from "clsx";
-import { SAMPLE_BODIES } from "@/lab/defaults";
+import { USUAL, usualBody } from "@/lab/defaults";
 import { useLab } from "@/lab/store";
 
 const FIELDS: { id: "height" | Zone; label: string; f: [number, number]; m: [number, number] }[] = [
@@ -14,7 +14,7 @@ const FIELDS: { id: "height" | Zone; label: string; f: [number, number]; m: [num
 const IN = 2.54;
 
 export function Measurements() {
-  const { body, mine, setBody } = useLab();
+  const { body, whose, setBody } = useLab();
   const [draft, setDraft] = useState(body);
   const [seen, setSeen] = useState(body);
   if (seen !== body) { setSeen(body); setDraft(body); }
@@ -27,7 +27,8 @@ export function Measurements() {
     setDraft(next);
     clearTimeout(timer.current);
     // A full test takes seconds, so wait until the slider rests.
-    timer.current = setTimeout(() => setBody(next), 450);
+    // Height is asked for beside the usual size, so giving it does not turn the estimate into real measurements.
+    timer.current = setTimeout(() => setBody(next, id === "height" && whose.kind === "usual" ? whose.size : undefined), 450);
   };
 
   return (
@@ -51,16 +52,12 @@ export function Measurements() {
           );
         })}
       </div>
-      <div role="group" aria-label="Sample bodies" className="mt-5">
-        <p className="text-[0.95rem] text-quiet">No tape measure? Try one of these.</p>
-        <div className="mt-2 grid grid-cols-4 gap-1.5">
-          {SAMPLE_BODIES[body.sex].map((b) => {
-            const on = !mine && b.heightCm === body.heightCm && b.girths.hip === body.girths.hip;
-            return (
-              <button key={b.heightCm} aria-pressed={on} onClick={() => { clearTimeout(timer.current); setBody(b, false); }} className={clsx("min-h-13 rounded-sm px-1 text-[0.85rem] font-semibold leading-tight", on ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>
-                {inches ? `${Math.round(b.heightCm / IN)} in` : `${b.heightCm} cm`}<br /><span className="font-medium">hip {inches ? Math.round((b.girths.hip ?? 0) / IN) : b.girths.hip}</span>
-              </button>
-            );
+      <div role="group" aria-labelledby="usual-h" className="mt-5">
+        <p id="usual-h" className="text-[0.95rem] text-quiet">No tape measure? Pick the size you usually wear.</p>
+        <div className="mt-2 grid grid-cols-6 gap-1.5">
+          {USUAL[body.sex].map(([label, chest]) => {
+            const on = whose.kind === "usual" && whose.size === label;
+            return <button key={label} aria-pressed={on} onClick={() => { clearTimeout(timer.current); setBody(usualBody(body.sex, chest, draft.heightCm), label); }} className={clsx("min-h-11 rounded-sm font-semibold", on ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>{label}</button>;
           })}
         </div>
       </div>

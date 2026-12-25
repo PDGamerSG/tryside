@@ -5,11 +5,11 @@ import { Mark } from "./mark";
 /** `full` lines the logo up with the test page, which uses the whole window. */
 export function Header({ full = false, className }: { full?: boolean; className?: string }) {
   return (
-    <header className={clsx("mx-auto flex h-16 w-full items-center justify-between gap-2 px-5 sm:px-8", !full && "max-w-[100rem]", className)}>
+    <header className={clsx("mx-auto flex h-16 w-full items-center justify-between gap-1 px-4 min-[22rem]:gap-2 min-[22rem]:px-5 sm:px-8", !full && "max-w-[100rem]", className)}>
       <Link href="/" className="display flex min-h-11 items-center gap-2 text-xl xs:gap-2.5 xs:text-[1.45rem]"><Mark className="h-5 w-auto xs:h-6" /> Tryside</Link>
-      <nav className="-mr-2 flex items-center sm:-mr-3 whitespace-nowrap text-[0.95rem] font-semibold">
-        <Link href="/#garments" className="px-2 py-3 underline-offset-4 sm:px-3 hover:underline">Garments</Link>
-        <Link href="/stores" className="px-2 py-3 underline-offset-4 sm:px-3 hover:underline">For stores</Link>
+      <nav className="-mr-2 flex items-center sm:-mr-3 whitespace-nowrap text-[0.88rem] font-semibold min-[22rem]:text-[0.95rem]">
+        <Link href="/#garments" className="px-1.5 py-3 underline-offset-4 min-[22rem]:px-2 sm:px-3 hover:underline">Garments</Link>
+        <Link href="/stores" className="px-1.5 py-3 underline-offset-4 min-[22rem]:px-2 sm:px-3 hover:underline">For stores</Link>
       </nav>
     </header>
   );

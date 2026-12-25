@@ -56,6 +56,8 @@ export interface Garment {
   printUrl?: string;
   priceCents?: number;
   currency?: string;
+  /** What to show first: a size that fails and the one that does not, in the move that tells them apart on our sample body. */
+  opening?: { size: string; against: string; move: Move };
 }
 
 /** Flat arrays so the template can be sent to a worker without copying. */

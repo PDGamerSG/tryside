@@ -14,18 +14,18 @@ export function Sizes({ row = false }: { row?: boolean }) {
   const beside = best && best !== size ? best : labels[labels.indexOf(size) + 1] ?? labels[labels.indexOf(size) - 1];
   const compare = beside && (
     <button onClick={() => set({ against: against ? null : beside })} aria-pressed={!!against} className={clsx("link min-h-11 whitespace-nowrap text-[0.95rem]", !row && "mr-5")}>
-      {against ? `Remove ${against}` : `Compare with ${beside}`}
+      {against ? `Remove ${against}` : row ? `Compare ${beside}` : `Compare with ${beside}`}
     </button>
   );
   const pick = (label: string) => select(label, move);
   const name = (label: string) => { const r = rating(label, move); return `Size ${label}${r ? `, ${VERDICT_WORD[r.verdict]}` : ""}${label === best ? ", advised" : ""}`; };
   if (row) return (
-    <div className="flex items-end justify-between gap-3 border-b-[1.5px] border-ink">
+    <div className="flex flex-wrap items-end justify-between gap-x-3 border-b-[1.5px] border-ink">
       <div role="group" aria-label="Size" className="-ml-1 flex">
         {labels.map((label) => {
           const r = rating(label, move), on = label === size || label === against;
           return (
-            <button key={label} onClick={() => pick(label)} aria-pressed={label === size} aria-label={name(label)} className="flex min-h-14 min-w-11 flex-col items-center justify-end gap-1 px-1 pb-1">
+            <button key={label} onClick={() => pick(label)} aria-pressed={label === size} aria-label={name(label)} className="flex min-h-14 min-w-10 flex-col items-center justify-end gap-1 px-1 pb-1">
               {r ? <Ring verdict={r.verdict} className="h-3 w-6" /> : <span className="h-3" />}
               <span className={clsx("display leading-none", on ? "text-[1.6rem]" : "text-lg opacity-75")}>{label}</span>
             </button>

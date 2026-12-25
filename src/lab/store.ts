@@ -36,14 +36,13 @@ interface LabState {
   unseen: boolean;
   /** Steps of an eighth of a circle the view has been turned by hand. */
   turned: number;
-  /** Whether the measurements are the shopper's own and not our sample's. */
-  mine: boolean;
+  /** Whose measurements these are: our sample's, worked out from a usual size such as "M", or the shopper's own. */
+  whose: { kind: "sample" | "own" } | { kind: "usual"; size: string };
   finish: Finish;
   frame: number;
   /** Starts testing every size. `first` is the size and move to show, and so to work out, before the rest. */
   open: (garment: Garment, body?: BodyMeasurements, first?: { size: string; move: Move; against?: string; frame?: number }) => void;
-  /** `mine` is false for one of our sample bodies. */
-  setBody: (body: BodyMeasurements, mine?: boolean) => void;
+  setBody: (body: BodyMeasurements, usual?: string) => void;
   /** Tests the same cut in another fabric. */
   setFabric: (fabricId: string) => void;
   select: (size: string, move: Move) => void;
@@ -124,17 +123,17 @@ export const useLab = create<LabState>((set, get) => {
     empty: false,
     unseen: false,
     turned: 0,
-    mine: false,
+    whose: { kind: "sample" },
     finish: "bone",
     frame: 0,
     open: (garment, body, first) => {
       const sex = garment.sex === "unisex" ? get().body.sex : garment.sex;
       const mid = garment.sizes[Math.floor((garment.sizes.length - 1) / 2)].label;
-      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), mine: body || get().body.sex === sex ? get().mine : false, size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? (calm() ? restFrame(first?.move ?? (garment.kind === "trousers" ? "sit" : "reach")) : 0), against: first?.against ?? null });
+      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), whose: body || get().body.sex === sex ? get().whose : { kind: "sample" }, size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? (calm() ? restFrame(first?.move ?? (garment.kind === "trousers" ? "sit" : "reach")) : 0), against: first?.against ?? null });
       start();
     },
     setFabric: (fabricId) => { const { garment } = get(); if (garment && fabricId !== garment.fabricId) { set({ garment: { ...garment, fabricId } }); start(); } },
-    setBody: (body, mine = true) => { set({ body, mine }); start(); },
+    setBody: (body, usual) => { set({ body, whose: usual ? { kind: "usual", size: usual } : { kind: "own" } }); start(); },
     select: (size, move) => {
       set({ size, move, against: get().against === size ? null : get().against, frame: get().playing ? 0 : restFrame(move, get().results[key(size, move)]) });
       const { against, results } = get();

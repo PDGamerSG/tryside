@@ -55,6 +55,9 @@ function listWords(words: string[]): string {
   return words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
+/** Said when the test is certain, and the answer is no. */
+export const NONE_FIT = "None of the sizes moves comfortably on your measurements.";
+
 /** Strain where snug turns into tight: a third of the way from comfortable to the cloth's limit. */
 export const snugLimit = (fabric: Fabric) => fabric.comfortStretch + (fabric.maxStretch - fabric.comfortStretch) / 3;
 
@@ -184,7 +187,7 @@ export function buildReport(
     const loose = tested.find((s) => wearable(s) && s.baggy);
     if (!loose) {
       const best = [...tested].sort((a, b) => b.score - a.score)[0];
-      return notSure("None of the sizes moves comfortably on your measurements.", describe(best, body.sex));
+      return notSure(NONE_FIT, describe(best, body.sex).replace(`${best.size} `, `${best.size} comes closest, but it `));
     }
     if (loose === tested[0]) return notSure(`Even ${loose.size}, the smallest size, is much larger than your measurements.`);
     const below = tested[tested.indexOf(loose) - 1];

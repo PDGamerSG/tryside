@@ -167,7 +167,7 @@ def sewn(ident, template):
     fall = np.clip((waist - 0.03 - p[:, 1]) / (waist - 0.03 - hem), 0, 1)
     # Eleven gores of uneven width, so the folds do not read as a machine's.
     wave = np.sin(11 * turn + 0.9 * np.sin(2 * turn + 0.4) + 0.5 * np.sin(5 * turn))
-    lift = 0.0025 + 0.017 * fall ** 1.25 * np.clip(0.5 + 0.62 * wave, 0, 1.1) ** 1.5
+    lift = 0.0045 + 0.017 * fall ** 1.25 * np.clip(0.5 + 0.62 * wave, 0, 1.1) ** 1.5
     lift += 0.0022 * np.exp(-((p[:, 1] - waist) / 0.0045) ** 2)
     edge = np.min(np.linalg.norm(p[:, None] - p[rim][None], axis=2), axis=1)
     lift += np.where(p[:, 1] > waist, 0.0016 * np.exp(-((edge - 0.004) / 0.004) ** 2), 0)
@@ -293,6 +293,14 @@ for ident, (template, pack, want, rounds) in WEAR.items():
     fine = src.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     fine.calc_loop_triangles()
     p = np.array([v.co for v in fine.vertices])
+    if want == "bottom":
+        for side in (1, -1):
+            q = tp[[v for v in t["hem"] if tp[v, 0] * side > 0]]
+            mid, mine = q[:, :2].mean(axis=0), (p[:, 0] * side > 0) & (p[:, 2] < lo + 0.1)
+            turn = np.arctan2(q[:, 0] - mid[0], q[:, 1] - mid[1])
+            order = np.argsort(turn)
+            line = np.interp(np.arctan2(p[mine, 0] - mid[0], p[mine, 1] - mid[1]), turn[order], q[order, 2], period=2 * np.pi)
+            p[mine, 2] += (line + 0.0008 - lo) * np.clip(1 - (p[mine, 2] - lo) / 0.1, 0, 1)
     if want == "top":
         # The sheet's own hem is not quite level. Bend the garment's straight one to follow it.
         q = tp[t["hem"]]
@@ -444,7 +452,7 @@ for ident, (template, pack, want, rounds) in WEAR.items():
     if want == "bottom":
         # Without a picture of its folds, a trouser only has ripples. The top edge is one clean line.
         relief *= 0.2 if ident == "trouser-m" else 0.8
-        relief *= np.clip((hi - 0.003 - p[:, 2]) / 0.02, 0, 1)
+        relief *= np.clip((hi - 0.003 - p[:, 2]) / 0.02, 0, 1) * np.clip((p[:, 2] - lo - 0.004) / 0.03, 0, 1)
     if want == "top":
         # Below the waist the garment lies on the sheet, and its hem is the sheet's own clean edge.
         lower = np.isin(fpart, (0, 3, 4)) & (p[:, 2] < lo + 0.14)

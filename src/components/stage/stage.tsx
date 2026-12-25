@@ -131,6 +131,10 @@ function Labels({ places, labels }: { places: [number, number][]; labels: RefObj
     if (!el) return;
     spot.current.set(x, 0, z - 0.2).project(camera);
     el.style.left = `${((spot.current.x + 1) / 2) * size.width}px`;
+    if (el.dataset.follow === undefined) return;
+    // Just below the shoes, which stand a little nearer than the middle of the body.
+    spot.current.set(x, 0, z + 0.3).project(camera);
+    el.style.top = `${((1 - spot.current.y) / 2) * size.height + 10}px`;
   }));
   return null;
 }

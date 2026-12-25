@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Footer, Header } from "@/components/site/chrome";
 import { Comparison } from "@/components/site/comparison";
+import { PhotoProof } from "@/components/site/photo-proof";
 
 export const metadata: Metadata = { title: "How accurate is it?", description: "Tryside's moving body next to published measurements of real ones, with the gaps." };
 
@@ -29,10 +30,11 @@ export default function Accuracy() {
           </div>
           <Comparison />
         </section>
+        <PhotoProof />
         <section className="grid gap-x-16 gap-y-8 lg:grid-cols-[1fr_1.15fr]">
           <h2 className="text-4xl sm:text-5xl">What that means for you</h2>
           <ul className="space-y-6 text-lg">
-            <li><h3 className="text-2xl">Hips and thighs: slightly strict</h3><p className="mt-2 max-w-[60ch] text-quiet">With the 7.0% that the scans found, size M of the jean on our home page still has to stretch 4.5%, and is still rated \u201cpulls\u201d.</p></li>
+            <li><h3 className="text-2xl">Hips and thighs: slightly strict</h3><p className="mt-2 max-w-[60ch] text-quiet">With the 7.0% that the scans found, size M of the jean on our home page still has to stretch 4.5%, and is still rated &ldquo;pulls&rdquo;.</p></li>
             <li><h3 className="text-2xl">Waistbands: too kind</h3><p className="mt-2 max-w-[60ch] text-quiet">Our body does not widen at the waist when it sits. Real ones do, by 1% to 8%. If a waistband already sits close, expect it to feel tighter than we say.</p></li>
             <li><h3 className="text-2xl">Fabric: textbook, not your garment</h3><p className="mt-2 max-w-[60ch] text-quiet">How far a fabric stretches is an engineering estimate for its type. Cloth of the same name varies.</p></li>
             <li><h3 className="text-2xl">Not yet done</h3><p className="mt-2 max-w-[60ch] text-quiet">Nobody has yet worn the real garments beside their test. That is our next step.</p></li>

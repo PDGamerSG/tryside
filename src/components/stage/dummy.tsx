@@ -63,6 +63,10 @@ function vinyl(sex: BodySex, kind: GarmentKind) {
         // The armhole: a line just inside the shoulder joint that swings out under the arm.
         float wide2 = abs(jointAt[1].x), under2 = smoothstep(0.05, 0.13, jointAt[1].y - vBind.y), hole = wide2 * mix(0.84, 1.34, under2);
         float inArm = smoothstep(-0.0006, 0.0006, out2 - hole);
+        // The inner side of a thick upper arm lies closer in than that line. It is told by its distance from the arm's own middle.
+        vec3 arm2 = vec3(out2, vBind.yz) - vec3(wide2, jointAt[1].yz);
+        float down2 = dot(arm2, jointAxis[1]);
+        inArm = max(inArm, step(0.05, down2) * step(length(arm2 - down2 * jointAxis[1]), 0.075));
         float edge2 = min(scoop - vBind.y, vBind.y - layer.y), soft2 = max(fwidth(edge2), 0.0004);
         base = smoothstep(-soft2, soft2, edge2) * (1.0 - inArm);
         float seam2 = 1.0 - smoothstep(0.0012, 0.0012 + soft2, abs(edge2 - 0.009));
@@ -125,11 +129,11 @@ export function Dummy({ sex, kind, template, shape, turns, move, fps, frame, fin
       if (edge[v] === Infinity) return depth;
       // Close to an opening the skin is seen. It eases inward from there, so no step shows.
       const outside = edge[v] - cloth[v] < 0.0005;
-      const lip = kind === "dress" ? 0.015 : 0.006;
+      const lip = kind === "dress" ? 0.022 : 0.006;
       return outside ? 0.005 * Math.max(0, 1 - edge[v] / 0.022) : lip + (depth - lip) * Math.min(1, edge[v] / 0.06) ** 0.75;
     });
-    // Near a loose hem the body can come into view as it lifts. Anywhere else, what is well inside is never seen.
-    dropHidden(body, Uint8Array.from({ length: pos.count }, (_, v) => +(!!under[v] && (edge[v] === Infinity || edge[v] > 0.028) && (kind === "trousers" ? edge[v] === Infinity : pos.getY(v) > hem + 0.24))));
+    // Near a loose hem the body can come into view as it lifts. Anywhere else, what is well inside is never seen. An arm below its sleeve is near the cloth too, but the nearest cloth is the sleeve's edge.
+    dropHidden(body, Uint8Array.from({ length: pos.count }, (_, v) => +(kind === "trousers" ? !!under[v] && edge[v] === Infinity : cloth[v] < 0.022 && edge[v] - cloth[v] > 0.015 && edge[v] > 0.03 && pos.getY(v) > hem + 0.24)));
     // The shaped copy is this dummy's own. The file it came from stays in the loader's cache.
     const mine = body.geometry;
     return () => mine.dispose();
