@@ -38,7 +38,7 @@ const TOO_CLOSE = 3;
  */
 const RELAXED = 90;
 
-const WHEN: Record<Move, string> = {
+export const WHEN: Record<Move, string> = {
   walk: "when you walk",
   sit: "when you sit",
   reach: "when you reach up",

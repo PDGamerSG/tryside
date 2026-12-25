@@ -7,6 +7,7 @@ import { buildReport } from "@/fit/rate";
 import type { Finish } from "@/components/stage/dummy";
 import type { Marks } from "@/components/stage/garment";
 import { DEFAULT_BODY } from "./defaults";
+import { advisedPair } from "./pair";
 import { labPool } from "./pool";
 import type { LabResult, Measured } from "./protocol";
 
@@ -38,6 +39,8 @@ interface LabState {
   turned: number;
   /** Whose measurements these are: our sample's, worked out from a usual size such as "M", or the shopper's own. */
   whose: { kind: "sample" | "own" } | { kind: "usual"; size: string };
+  /** Who chose the sizes on the stage. While nobody has, the stage follows the advice. */
+  held: false | "opening" | "picked";
   finish: Finish;
   frame: number;
   /** Starts testing every size. `first` is the size and move to show, and so to work out, before the rest. */
@@ -54,6 +57,8 @@ export const key = (size: string, move: Move) => `${size}/${move}`;
 const calm = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Frames per move, for a run that is not in yet. */
 const FRAMES: Record<Move, number> = { walk: 69, sit: 90, reach: 78, bend: 88, climb: 84 };
+/** Two dummies need a wide screen. */
+const wideEnough = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 const restFrame = (move: Move, run?: LabResult) => run?.summary.worstFrame ?? Math.floor(FRAMES[move] / 2);
 let run = 0;
 // Only pages with a test load this file, and the test starts as soon as they are ready.
@@ -76,6 +81,19 @@ export const useLab = create<LabState>((set, get) => {
       return Object.entries(measured).map(([k, r]) => ({ ...r, rideUpCm: results[k]?.summary.rideUpCm }));
     };
     const early = () => earlyAnswer(garment, body, fabric, known());
+    let settled = false;
+    /** Brings the advised size onto the stage, once for each test. */
+    const settle = (answer: EarlyAnswer | null) => {
+      if (settled || !answer) return;
+      settled = true;
+      if (get().held) return;
+      const now = advisedPair(garment, answer, get().measured, fabric, get().move, wideEnough());
+      if (!now) return;
+      const { size, against, move, playing, results } = get();
+      if (now.size === size && now.against === against && now.move === move) return;
+      set({ ...now, frame: playing ? 0 : restFrame(now.move, results[key(now.size, now.move)]) });
+      labPool().hurry((j) => "move" in j && j.move === now.move && (j.size.label === now.size || j.size.label === now.against));
+    };
     // The answer comes first: it needs no cloth, so it does not wait for any.
     labPool()
       .run({ body, kind: garment.kind, sizes: garment.sizes }, group)
@@ -84,6 +102,7 @@ export const useLab = create<LabState>((set, get) => {
         set({ measured: Object.fromEntries(all.map((r) => [key(r.size, r.move), r])) });
         const answer = early();
         set({ early: answer });
+        settle(answer);
         const wait = answer ? null : decidingSize(garment, body, fabric, known());
         if (wait) labPool().hurry((j) => "move" in j && j.size.label === wait);
       })
@@ -101,6 +120,7 @@ export const useLab = create<LabState>((set, get) => {
             report: all ? buildReport(garment, body, fabric, wide.map((x) => ({ ...x.summary, positions: EMPTY, strain: EMPTY }))) : null,
           });
           if (!all && !get().early) set({ early: early() });
+          settle(get().report ?? get().early);
         })
         .catch((e: Error) => group === String(run) && set({ error: e.message }));
     }
@@ -124,24 +144,25 @@ export const useLab = create<LabState>((set, get) => {
     unseen: false,
     turned: 0,
     whose: { kind: "sample" },
+    held: false,
     finish: "bone",
     frame: 0,
     open: (garment, body, first) => {
       const sex = garment.sex === "unisex" ? get().body.sex : garment.sex;
       const mid = garment.sizes[Math.floor((garment.sizes.length - 1) / 2)].label;
-      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), whose: body || get().body.sex === sex ? get().whose : { kind: "sample" }, size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? (calm() ? restFrame(first?.move ?? (garment.kind === "trousers" ? "sit" : "reach")) : 0), against: first?.against ?? null });
+      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), whose: body || get().body.sex === sex ? get().whose : { kind: "sample" }, size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? (calm() ? restFrame(first?.move ?? (garment.kind === "trousers" ? "sit" : "reach")) : 0), against: first?.against ?? null, held: first ? "opening" : false });
       start();
     },
-    setFabric: (fabricId) => { const { garment } = get(); if (garment && fabricId !== garment.fabricId) { set({ garment: { ...garment, fabricId } }); start(); } },
-    setBody: (body, usual) => { set({ body, whose: usual ? { kind: "usual", size: usual } : { kind: "own" } }); start(); },
+    setFabric: (fabricId) => { const { garment } = get(); if (garment && fabricId !== garment.fabricId) { set({ garment: { ...garment, fabricId }, held: false }); start(); } },
+    setBody: (body, usual) => { set({ body, whose: usual ? { kind: "usual", size: usual } : { kind: "own" }, held: get().held === "picked" && !usual ? "picked" : false }); start(); },
     select: (size, move) => {
-      set({ size, move, against: get().against === size ? null : get().against, frame: get().playing ? 0 : restFrame(move, get().results[key(size, move)]) });
+      set({ size, move, held: size === get().size ? get().held : "picked", against: get().against === size ? null : get().against, frame: get().playing ? 0 : restFrame(move, get().results[key(size, move)]) });
       const { against, results } = get();
       const missing = [size, against].filter((x) => x && !results[key(x, move)]);
       if (missing.length) labPool().hurry((j) => "move" in j && j.move === move && missing.includes(j.size.label));
     },
     set: (part) => {
-      set(part);
+      set(part.against === undefined ? part : { ...part, held: "picked" });
       const { against, move, results } = get();
       if (part.against && !results[key(part.against, move)]) labPool().hurry((j) => "move" in j && j.move === move && j.size.label === against);
     },
