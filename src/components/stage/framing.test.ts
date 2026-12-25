@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { readSkeleton } from "@/body/glb";
-import { FOV, REACH, besideTitle, frameFigure } from "./framing";
+import { MOVES } from "@/contracts";
+import { FOV, REACH, closeUp } from "./framing";
 
 /** Highest drawn point at rest and in the reach move, fingertips included, metres. */
 function heights(sex: "f" | "m") {
@@ -44,19 +45,21 @@ describe("framing", () => {
     expect(top / rest).toBeLessThan(REACH);
   });
 
-  it.each([[839, 615], [839, 800], [1100, 700], [375, 420], [375, 640], [700, 500], [624, 595], [528, 455]])("fits raised hands and feet in a %i by %i panel", (width, height) => {
-    for (const cm of [145, 165, 176, 200]) for (const shift of [0, 0.09, besideTitle(width, height)]) {
-      const { position, target } = frameFigure(width / height, cm, shift);
+  it.each([[1008, 836], [839, 615], [1100, 700], [375, 560], [624, 595]])("keeps head, hands and feet in a %i by %i panel through every move", (width, height) => {
+    const room = { left: 0.02, right: 0.1, top: 0.09, bottom: 0.25 };
+    for (const move of MOVES) for (const cm of [150, 165, 190]) for (const wide of [0, 0.92]) for (let at = 0; at <= 1; at += 0.05) {
+      const { y, distance } = closeUp({ aspect: width / height, move, at, tall: cm / 100, wide, room });
       const camera = new PerspectiveCamera(FOV, width / height, 0.1, 30);
-      camera.position.set(...position);
-      camera.lookAt(...target);
+      camera.position.set(0, y + 0.07 * distance, distance);
+      camera.lookAt(0, y, 0);
+      camera.setViewOffset(width, height, -((room.left - room.right) / 2) * width, -((room.top - room.bottom) / 2) * height, width, height);
       camera.updateMatrixWorld();
-      for (const y of [-0.05, (cm / 100) * REACH]) for (const x of [-0.4, 0.4]) {
-        const p = new Vector3(x, y, 0).project(camera);
-        expect(Math.abs(p.y), `height ${cm}, y ${y}`).toBeLessThan(0.98);
-        expect(new Vector3(0.31, 0, 0.46).project(camera).y, "climbing step").toBeGreaterThan(-0.96);
-        expect(Math.abs(p.x) + shift * 2, `height ${cm}, x ${x}`).toBeLessThan(1);
-      }
+      // The free part of the panel, in the camera's units from -1 to 1.
+      const up = 1 - room.top * 2, down = -1 + room.bottom * 2, tall = Math.max(1.65, cm / 100);
+      const rest = move === "reach" && at > 0.35 && at < 0.65 ? REACH : move === "sit" || move === "bend" ? (at < 0.02 || at > 0.98 ? 1 : 0) : 1;
+      if (rest) expect(new Vector3(0, tall * rest, 0).project(camera).y, `${move} ${cm} at ${at}`).toBeLessThan(up + 0.04);
+      expect(new Vector3(0, 0, 0).project(camera).y, `${move} ${cm} feet`).toBeGreaterThan(down - 0.04);
+      expect(new Vector3(wide / 2 + 0.3, y, 0).project(camera).x, `${move} side`).toBeLessThan(1 - room.right * 2 + 0.04);
     }
   });
 });

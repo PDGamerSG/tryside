@@ -1,38 +1,46 @@
 @import "tailwindcss";
 
+/* The ring test sets the rules: anything round on the page is a ring, and a ring always means stretch. Everything else is square. */
 @theme {
-  --color-signal: #ffcf12;
-  --color-signal-deep: #f2bd00;
-  --color-ink: #000000;
+  --color-ground: #9fc3de;
+  --color-ground-deep: #86afce;
+  --color-ink: #101b3b;
   --color-paper: #ffffff;
-  --color-chalk: #ececea;
-  --color-quiet: #595955;
-  --color-good: #0b7a53;
-  --color-snug: #2563c9;
-  --color-tight: #c75a00;
-  --color-fail: #b80d2c;
-  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --color-mist: #e8f0f6;
+  --color-quiet: #4b5673;
+  --color-rule: #c7d3df;
+  --color-strain: #d92b0b;
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --font-display: var(--font-anybody), system-ui, sans-serif;
+  --radius-sm: 3px;
   --breakpoint-xs: 26rem;
 }
 
 @layer base {
   html { scroll-behavior: smooth; }
-  body { background: var(--color-paper); color: var(--color-ink); font-feature-settings: "ss01", "tnum"; }
-  h1, h2, h3 { font-variation-settings: "wdth" 118; font-weight: 780; line-height: 1; letter-spacing: -0.025em; text-wrap: balance; }
+  body { background: var(--color-paper); color: var(--color-ink); font-variant-numeric: tabular-nums; }
+  h1, h2, h3, .display { font-family: var(--font-display); font-weight: 760; line-height: 0.98; letter-spacing: -0.02em; text-wrap: balance; }
   p { text-wrap: pretty; }
-  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; border-radius: 4px; }
-  .on-ink :focus-visible, .bg-ink :focus-visible { outline-color: var(--color-signal); }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
+  .bg-ink :focus-visible { outline-color: var(--color-ground); }
   button, a, input { touch-action: manipulation; }
+  button:not(:disabled), select, summary { cursor: pointer; }
 }
 
 @layer components {
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: 0 1.35rem; border-radius: 999px; font-weight: 680; transition: transform .14s ease-out, background-color .14s ease-out; }
-  .btn:active { transform: scale(.97); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3rem; padding: 0 1.25rem; border-radius: var(--radius-sm); font-weight: 650; transition: transform .14s ease-out, background-color .14s ease-out; }
+  .btn:active { transform: scale(.98); }
   .btn:disabled { opacity: .45; pointer-events: none; }
   .btn-ink { background: var(--color-ink); color: var(--color-paper); }
-  .btn-signal { background: var(--color-signal); color: var(--color-ink); }
-  .btn-line { box-shadow: inset 0 0 0 2px var(--color-ink); }
-  @media (hover: hover) { .btn-ink:hover { background: #2b2b28; } .btn-signal:hover { background: var(--color-signal-deep); } .btn-line:hover { background: rgb(0 0 0 / .07); } }
+  .btn-line { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
+  .link { font-weight: 650; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: .28em; }
+  .field { min-height: 3rem; border-radius: var(--radius-sm); background: var(--color-mist); padding-inline: 1rem; }
+  @media (hover: hover) { .btn-ink:hover { background: #26345f; } .btn-line:hover { background: rgb(16 27 59 / .08); } .link:hover { text-decoration-thickness: 3px; } }
+
+  /* A slider as a ruler: a thin line with a square handle. */
+  .rule-slider { appearance: none; width: 100%; height: 2.75rem; background: linear-gradient(var(--color-ink), var(--color-ink)) center / 100% 1.5px no-repeat; }
+  .rule-slider::-webkit-slider-thumb { appearance: none; width: .8rem; height: 1.5rem; background: var(--color-ink); border-radius: var(--radius-sm); }
+  .rule-slider::-moz-range-thumb { width: .8rem; height: 1.5rem; border: 0; background: var(--color-ink); border-radius: var(--radius-sm); }
 }
 
 @media (prefers-reduced-motion: reduce) {

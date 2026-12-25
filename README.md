@@ -4,15 +4,18 @@
 
 Most virtual try-ons show one still photo. Clothes fail when you move: trousers pinch when you sit, shirts ride up when you reach.
 
-Tryside puts a garment on a realistic 3D person with your measurements, runs five everyday moves in every size, and tells you which one to buy. The [Clothsy AI try-on API](https://clothsyai.fabricvton.com/docs/api) then shows the garment on your own photo.
+Tryside puts a garment on a test dummy with your measurements, runs five everyday moves in every size, and tells you which one to buy. The [Clothsy AI try-on API](https://clothsyai.fabricvton.com/docs/api) then shows the garment on your own photo.
 
-![Test report for a rigid denim jean](docs/screens/test.jpg)
+![Two sizes of the same jean sit down. The rings at the hip of size M are red](docs/screens/compare.jpg)
 
 Built for HackTheFashion Global'26, Try-On Commerce track.
 
 ## What you can do
 
-- **Test a garment in motion.** Walk, sit, reach, bend and climb, in every size, in the browser. The size advice comes in a few seconds, before the cloth is fully drawn. Tight areas are coloured on the cloth, and slow replay shows the worst moment.
+- **Test a garment in motion.** Walk, sit, reach, bend and climb, in every size, in the browser. The size advice comes in a few seconds, before the cloth is fully drawn. Slow replay shows the worst moment.
+- **Read the rings.** Engineers print small circles on sheet metal to see where it stretches ([circle grid analysis](https://en.wikipedia.org/wiki/Circle_grid_analysis)). We print them on clothes. A round ring is easy cloth, an oval one is stretched, a red one pulls. Stretch is drawn up to 8 times larger than it is, and the page says so.
+- **Compare two sizes** side by side in the same move, and drag along the stretch trace to any moment.
+- **Swap the dummy for a 3D person** if you prefer.
 - **Use a photo of any garment.** The colour and print are cut out of your picture and put on the 3D cloth. Add the size chart and every size is tested.
 - **See it on yourself.** One consented photo, reused for every garment. Each result shows how long it took and how closely its colour matches the product photo.
 - **Ask about the fit,** by typing or speaking, in English and ten Indian languages.
@@ -56,13 +59,13 @@ Photos are held only in server memory. If a restart or a second server loses one
 
 ## How the rating works
 
-1. **Your body.** The 3D person is reshaped until a virtual tape measure reads your height, chest, waist and hip.
+1. **Your body.** The dummy is reshaped until a virtual tape measure reads your height, chest, waist and hip.
 2. **The body in motion.** A line drawn on the skin at each tape position gets longer as the body bends. When our test body sits down, the hip line grows 8.9%. A study that scanned 25 women found 7.0%. [All comparisons](docs/measured.md), including where we are off.
 3. **The garment.** Each size's real circumference is compared with that moving girth. The difference is how far the cloth has to stretch.
 4. **The fabric.** Rigid denim gives about 7% before it stops. Jersey gives far more. The same gap can be fine in one and impossible in the other.
-5. **The verdict.** Free, snug, pulls or no, for each move. If no size moves well, or measurements are missing, the answer is "Not sure". If two sizes are nearly as good, it names one and says it is close.
+5. **The verdict.** Free, snug, pulls or too small, for each move. If no size moves well, or measurements are missing, the answer is "Not sure". If two sizes are nearly as good, it names one and says it is close.
 
-A cloth simulation draws the drape and measures how far hems ride up. It does not decide the verdict, so a bigger size can never come out tighter than a smaller one.
+A cloth simulation moves a plain sheet in the garment's shape, draws the drape and measures how far hems ride up. It does not decide the verdict, so a bigger size can never come out tighter than a smaller one. The garment you see, with its collar, pockets and folds, is pinned to that sheet point by point and follows it.
 
 ## How Clothsy is used
 
@@ -101,14 +104,16 @@ curl -X POST https://YOUR-HOST/api/v1/fit \
 |---|---|
 | `src/body` | Body shaping, moves, girth measurement |
 | `src/sim` | Cloth simulation |
+| `src/cloth` | Pins modelled garments to the simulated cloth |
 | `src/fit` | Fabrics, ratings, recommendation |
 | `src/lab` | Browser workers and state |
 | `src/components` | 3D stage and interface |
 | `src/server`, `src/app/api` | Clothsy, accuracy check, reading, graph, voice, store API |
-| `tools/blender` | Scripts that generate the person, garment patterns and product photos |
+| `tools/blender`, `tools/wear` | Scripts that generate the dummy, the person, the patterns and the garments |
+| `tools/pictures` | Takes the site's own pictures from the live test |
 
 ## Licence
 
 Third-party assets and credits are listed in [docs/assets.md](docs/assets.md).
 
-Code is MIT. Scripts in `tools/blender` that import MPFB are GPL-3.0-or-later. The 3D people are [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) characters (MIT), fitted to a measuring body made with [MPFB](https://extensions.blender.org/add-ons/mpfb/) from CC0 MakeHuman assets. Product photos are rendered from Tryside's own garments.
+Code is MIT. Scripts in `tools/blender` that import MPFB are GPL-3.0-or-later. The dummy is a measuring body made with [MPFB](https://extensions.blender.org/add-ons/mpfb/) from CC0 MakeHuman assets, and most garments are CC0 MakeHuman clothes, refitted and recoloured. The 3D people are [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) characters (MIT). Product photos are taken from the running test.

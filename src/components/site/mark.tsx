@@ -1,10 +1,9 @@
-/** The quartered disc engineers stick on cars before a crash test. */
-export function Mark({ className = "size-7" }: { className?: string }) {
+/** A ring printed on cloth, and the same ring once the cloth is pulled. */
+export function Mark({ className = "h-6 w-auto" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <circle cx="16" cy="16" r="15" fill="#fff" />
-      <path d="M16 16V1a15 15 0 0 1 15 15zM16 16v15A15 15 0 0 1 1 16z" fill="#000" />
-      <circle cx="16" cy="16" r="14.25" fill="none" stroke="#000" strokeWidth="1.5" />
+    <svg viewBox="0 0 50 24" className={className} fill="none" stroke="currentColor" aria-hidden>
+      <circle cx="10" cy="12" r="7.75" strokeWidth="3.5" />
+      <ellipse cx="35.5" cy="12" rx="12.5" ry="6.6" strokeWidth="3.5" />
     </svg>
   );
 }

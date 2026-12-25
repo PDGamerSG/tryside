@@ -6,19 +6,15 @@ Everything here may be used commercially and redistributed. The Rocketbox charac
 
 | Asset | Used for | Author | Licence | Source |
 |---|---|---|---|---|
-| Rocketbox `Sports_Female_02`, `Sports_Female_01`, `Female_Adult_08` | The woman: face, hair and top; skin; jeans | Microsoft | MIT | https://github.com/microsoft/Microsoft-Rocketbox |
-| Rocketbox `Sports_Male_04`, `Business_Male_06` | The man: face, hair and skin; shirt, trousers and shoes | Microsoft | MIT | https://github.com/microsoft/Microsoft-Rocketbox |
-| MakeHuman base mesh | The hidden body that is measured and simulated | MakeHuman Community | CC0 | https://files.makehumancommunity.org/asset_packs/ |
-| White Studio 06, 1K | Studio backdrop | Poly Haven | CC0 | https://polyhaven.com/a/white_studio_06 |
-| Monochrome Studio 02, 1K | Softbox backdrop | Poly Haven | CC0 | https://polyhaven.com/a/monochrome_studio_02 |
-| Photo Studio Loft Hall, 2K | Loft backdrop | Poly Haven | CC0 | https://polyhaven.com/a/photo_studio_loft_hall |
-| Wooden Stool 01, 1K, packed as GLB | Seat in the sit test | Poly Haven | CC0 | https://polyhaven.com/a/wooden_stool_01 |
+| MakeHuman base mesh | The dummy, which is also the body that is measured and simulated | MakeHuman Community | CC0 | https://files.makehumancommunity.org/asset_packs/ |
+| `male_casualsuit03`, `female_casualsuit01` | Both jeans, and the women's tee | MakeHuman Community, system assets | CC0 | same |
+| `male_casualsuit01` | Both shirts | same | CC0 | same |
+| `male_casualsuit06`, `male_elegantsuit01` | The men's tee and trouser | same | CC0 | same |
+| Rocketbox `Sports_Female_02`, `Sports_Female_01`, `Female_Adult_08` | The lifelike woman: face, hair and top; skin; jeans | Microsoft | MIT | https://github.com/microsoft/Microsoft-Rocketbox |
+| Rocketbox `Sports_Male_04`, `Business_Male_06` | The lifelike man: face, hair and skin; shirt, trousers and shoes | Microsoft | MIT | same |
+| Anybody, Instrument Sans | Type | Tyler Finck; Rodrigo Fuenzalida and Jordan Egstad | OFL 1.1 | https://fonts.google.com |
 
-The backdrops are not stored as the original `.hdr` files. `tools/backdrops/pack.mts` packs each one into two WebP pictures and a small JSON file, which together are about 0.4 MB instead of 9.1 MB. To change one, download the `.hdr` from its source and run:
-
-```bash
-pnpm tsx tools/backdrops/pack.mts <in.hdr> public/backdrops <name>
-```
+The garments are refitted, recoloured and cut to length by `tools/blender/build_wear.py` and `tools/wear/pictures.mts`. The dress is cut from Tryside's own pattern. Logos printed on two of the source tees are removed.
 
 ## Checked and not used
 

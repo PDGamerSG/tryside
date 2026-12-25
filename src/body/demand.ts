@@ -98,6 +98,12 @@ export function zoneStrains(girths: Record<Zone, Float32Array>, size: GarmentSiz
   });
 }
 
+/** The stretch at whichever place is tightest, frame by frame. */
+export function strainTrace(girths: Record<Zone, Float32Array>, size: GarmentSize, kind: GarmentKind, frames: number): number[] {
+  const zones = ZONES.filter((z) => size.girths[z] !== undefined).map((z) => ({ g: seen(girths[z], z, kind), cm: size.girths[z]! }));
+  return Array.from({ length: frames }, (_, f) => zones.reduce((most, { g, cm }) => Math.max(most, girthStrain(g[Math.min(f, g.length - 1)], cm)), 0));
+}
+
 /**
  * A top ends at the hip with a loose hem. When the hip widens the hem slides up instead of
  * stretching, so only the standing girth counts there. The slide shows up as ride-up.

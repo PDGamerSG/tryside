@@ -2,7 +2,7 @@ import { MOVES, type BodyMeasurements, type BodyMotion, type GarmentKind, type G
 import { armPose, carryArms, type ArmPose } from "@/body/arms";
 import { readSkeleton, type Skeleton } from "@/body/glb";
 import { buildMotion, moveBody } from "@/body/motion";
-import { bodyGirths, vertexStrain, zoneStrains } from "@/body/demand";
+import { bodyGirths, strainTrace, vertexStrain, zoneStrains } from "@/body/demand";
 import { morphed, shapeBody, type BodyShape, type Collider } from "@/body/shape";
 import { getFabric } from "@/fit/fabrics";
 import { simulate } from "@/sim/solver";
@@ -126,7 +126,7 @@ function personOf(body: BodyMeasurements, { collider, skeleton }: Omit<Assets, "
 function tightness(move: Move, frames: number, girths: Record<Zone, Float32Array>, size: GarmentSize, kind: GarmentKind): Measured {
   const zones = zoneStrains(girths, size, kind);
   const tightest = zones.reduce((a, z) => (z.peak > a.peak ? z : a), zones[0]);
-  return { move, size: size.label, frames, zones, worstFrame: tightest && tightest.peak > 0 ? tightest.frame : Math.floor(frames / 2) };
+  return { move, size: size.label, frames, zones, trace: strainTrace(girths, size, kind, frames), worstFrame: tightest && tightest.peak > 0 ? tightest.frame : Math.floor(frames / 2) };
 }
 
 /** Every size in every move, without the cloth. Takes a fraction of the time of one cloth run. */

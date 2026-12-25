@@ -1,36 +1,26 @@
 "use client";
 import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState, type RefObject } from "react";
-import { NeutralToneMapping, PerspectiveCamera, type Vector3 } from "three";
-import type { Garment, GarmentTemplate, Move } from "@/contracts";
-import { getFabric } from "@/fit/fabrics";
-import { asset } from "@/lib/asset";
-import { templatePath } from "@/lib/catalog";
+import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from "react";
+import { type Group, NeutralToneMapping, PerspectiveCamera, Vector3 } from "three";
 import { key, useLab } from "@/lab/store";
-import { SEAT, type LabResult } from "@/lab/protocol";
-import { Backdrop, BACKDROPS, useBackdrop } from "./backdrop";
-import { Cloth } from "./cloth";
-import { FOV, besideTitle, frameFigure } from "./framing";
-import { Human } from "./human";
-import { Seat } from "./seat";
+import type { Move } from "@/contracts";
+import type { LabResult } from "@/lab/protocol";
+import { Figure, type Shown } from "./figure";
+import { FOV, HOME_ANGLE, closeUp } from "./framing";
 
-function useTemplate(garment: Garment, sex: "f" | "m") {
-  const url = asset(templatePath(garment, sex));
-  const [hit, setHit] = useState<{ url: string; template: GarmentTemplate } | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch(url).then((r) => r.json()).then((template) => live && setHit({ url, template }));
-    return () => { live = false; };
-  }, [url]);
-  return hit?.url === url ? hit.template : null;
-}
+const Effects = lazy(() => import("./effects"));
+
+/** Metres between two bodies that are compared. */
+const APART = 0.92;
 
 /** Advances the shared frame. Slow motion plays the seconds around the worst moment. */
 function Clock({ result, frame }: { result: LabResult; frame: RefObject<number> }) {
+  const wrote = useRef(-1);
   useFrame((_, dt) => {
     const s = useLab.getState();
-    if (!s.playing) { frame.current = Math.min(s.frame, result.frames - 1); return; }
+    // Someone else moved it: a new move starts at its beginning, and a dragged trace goes where it was put.
+    if (!s.playing || s.frame !== wrote.current) { frame.current = Math.min(s.frame, result.frames - 1); wrote.current = s.frame; if (!s.playing) return; }
     const last = result.frames - 1;
     let f = frame.current + Math.min(dt, 0.1) * result.fps * (s.slow ? 0.22 : 1);
     if (s.slow) {
@@ -38,60 +28,115 @@ function Clock({ result, frame }: { result: LabResult; frame: RefObject<number> 
       if (f > to || f < from) f = from;
     } else if (f > last) f = 0;
     frame.current = f;
-    if (Math.abs(f - s.frame) > 0.45) s.set({ frame: f });
+    if (Math.abs(f - s.frame) > 0.45) { wrote.current = f; s.set({ frame: f }); }
   });
   return null;
 }
 
-/** Reports once the person and the clothes have really been drawn, not just loaded. */
+/** Reports once the figures have really been drawn, not just loaded. */
 function Drawn({ tell }: { tell: () => void }) {
   const frames = useRef(0);
   useFrame(() => { if (++frames.current === 2) tell(); });
   return null;
 }
 
-function Props3D({ move, y, scale }: { move: Move; y: number | null; scale: number }) {
-  if (y === null) return null;
-  if (move === "sit") {
-    return <Seat top={Math.max(0.1, y - 0.004)} z={-SEAT.back * scale} />;
-  }
-  const top = Math.max(0.05, y - 0.03);
+type Controls = EventTarget & { target: Vector3; update: () => void; addEventListener: (n: string, f: () => void) => void; removeEventListener: (n: string, f: () => void) => void };
+/** How far above the aim the camera stands, radians. */
+const ABOVE = 0.07;
+
+/**
+ * Keeps the figures as large as the panel allows. The camera follows a body that sits down or bends,
+ * so the garment fills the view through the whole move. Turning or zooming by hand adds to that: the
+ * view keeps the visitor's angle and closeness, and still follows, until the next move.
+ */
+function Follow({ result, bodies, tall, room, frame }: { result: LabResult; bodies: number; tall: number; room: Room; frame: RefObject<number> }) {
+  const camera = useThree((s) => s.camera) as PerspectiveCamera, { width, height } = useThree((s) => s.size);
+  const controls = useThree((s) => s.controls) as unknown as Controls | null;
+  const start = useRef(true), aim = useRef(new Vector3(0, 0.9, 0)), away = useRef(5);
+  const turn = useRef(0), above = useRef(ABOVE), zoom = useRef(1), byHand = useRef(false);
+  const turned = useLab((l) => l.turned), angle = room.turn + (controls ? LOOK[result.move] : 0) + (turned * Math.PI) / 4;
+  useEffect(() => { byHand.current = false; zoom.current = 1; above.current = ABOVE; }, [result.move, bodies, turned]);
+  useEffect(() => { start.current = true; }, [width, height, tall]);
+  useEffect(() => {
+    if (!controls) return;
+    let held = false;
+    const from = new Vector3();
+    const begin = () => { held = true; }, end = () => { held = false; };
+    const change = () => {
+      if (!held) return;
+      from.copy(camera.position).sub(controls.target);
+      const far = from.length(), now = Math.atan2(from.x, from.z), high = Math.asin(from.y / far);
+      // A tap or the start of a page scroll moves nothing, and must not take the view over.
+      if (Math.abs(now - turn.current) + Math.abs(high - above.current) < 0.02 && Math.abs(far / (away.current * zoom.current) - 1) < 0.02) return;
+      byHand.current = true;
+      turn.current = now; above.current = high; zoom.current = far / away.current;
+    };
+    controls.addEventListener("start", begin);
+    controls.addEventListener("end", end);
+    controls.addEventListener("change", change);
+    return () => { controls.removeEventListener("start", begin); controls.removeEventListener("end", end); controls.removeEventListener("change", change); };
+  }, [controls, camera]);
+  useFrame((_, dt) => {
+    const want = closeUp({ aspect: width / height, move: result.move, at: frame.current / (result.frames - 1), tall: tall / 100, wide: (bodies - 1) * APART, room });
+    const ease = start.current ? 1 : 1 - Math.exp(-dt * (want.distance > away.current ? 9 : 3));
+    if (!byHand.current) {
+      // The short way round, from wherever the view is now.
+      const gap = Math.atan2(Math.sin(angle - turn.current), Math.cos(angle - turn.current));
+      turn.current += gap * (start.current ? 1 : 1 - Math.exp(-dt * 4));
+    }
+    start.current = false;
+    aim.current.x += (want.x - aim.current.x) * ease;
+    aim.current.y += (want.y - aim.current.y) * ease;
+    away.current += (want.distance - away.current) * ease;
+    const far = away.current * zoom.current, flat = Math.cos(above.current) * far;
+    camera.position.set(aim.current.x + Math.sin(turn.current) * flat, aim.current.y + Math.sin(above.current) * far, Math.cos(turn.current) * flat);
+    if (controls) { controls.target.copy(aim.current); controls.update(); }
+    else camera.lookAt(aim.current);
+  });
+  useEffect(() => {
+    // Moves the picture sideways without turning the camera, to clear whatever lies over the panel.
+    camera.setViewOffset(width, height, -((room.left - room.right) / 2) * width, -((room.top - room.bottom) / 2) * height, width, height);
+    camera.updateProjectionMatrix();
+  }, [camera, width, height, room]);
+  return null;
+}
+
+/**
+ * One big soft key from the side, so folds cast shade, and a cool rim that lifts the figure off the wall.
+ * The lamps go round with the camera, as if the figure stood on a turntable, so its back is lit as well as its front.
+ */
+function Lights({ home }: { home: number }) {
+  const rig = useRef<Group>(null);
+  useFrame(({ camera, controls }) => {
+    const at = (controls as unknown as { target: Vector3 } | null)?.target;
+    if (rig.current) rig.current.rotation.y = Math.atan2(camera.position.x - (at?.x ?? 0), camera.position.z - (at?.z ?? 0)) - home;
+  });
   return (
-    <mesh position={[0.1 * scale, top / 2, 0.3 * scale]} castShadow receiveShadow>
-      <boxGeometry args={[0.42, top, 0.32]} />
-      <meshStandardMaterial color="#141414" roughness={0.55} />
-    </mesh>
+    <group ref={rig}>
+      <directionalLight position={[-2.6, 3.4, 2.6]} intensity={3.5} color="#fff4e2" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-radius={7} shadow-blurSamples={16}
+        shadow-camera-left={-2.2} shadow-camera-right={2.2} shadow-camera-top={2.4} shadow-camera-bottom={-1} />
+      <directionalLight position={[2.8, 2.4, -2.6]} intensity={2.2} color="#dcecff" />
+    </group>
   );
 }
 
-/** From this window width the title lies over the panel. Below it, the title has its own row. */
-const TITLE_OVER_PANEL = 1024;
+/** Extra turn that shows a move from its clearest side: a climb needs both feet and the step in view. */
+const LOOK: Record<Move, number> = { walk: 0, sit: 0.12, reach: 0, bend: 0.45, climb: 0.62 };
 
-/** Keeps the whole figure in frame whatever the panel's shape. */
-function Framing({ wide, tall }: { wide: boolean; tall: number }) {
-  const camera = useThree((s) => s.camera), { width, height } = useThree((s) => s.size);
-  const controls = useThree((s) => s.controls) as unknown as { target: Vector3; update: () => void } | null;
-  useEffect(() => {
-    const shift = wide || window.innerWidth < TITLE_OVER_PANEL ? 0 : besideTitle(width, height);
-    if (wide) {
-      // The home page has captions under the figure, so aim lower to lift it clear of them.
-      const d = (width / height < 0.62 ? 5.2 : 4.75) * Math.max(1, tall / 165);
-      // Seen well from the side, so sitting reads at a glance. She faces the headline, and the near leg covers the crease behind the far knee.
-      const z = -0.16 * (tall / 165);
-      camera.position.set(d * 0.89, 1.2, z + d * 0.515);
-      camera.lookAt(0, 0.62 * Math.max(1, tall / 165), z);
-    } else {
-      const { position, target } = frameFigure(width / height, tall, shift);
-      camera.position.set(...position);
-      camera.lookAt(...target);
-      controls?.target.set(...target);
-      controls?.update();
-    }
-    if (camera instanceof PerspectiveCamera) camera.setViewOffset(width, height, -shift * width, 0, width, height);
-    camera.updateProjectionMatrix();
-  }, [camera, controls, width, height, wide, tall]);
+/** Keeps a label under each body, wherever the camera puts it. */
+function Labels({ places, labels }: { places: [number, number][]; labels: RefObject<(HTMLElement | null)[]> }) {
+  const spot = useRef(new Vector3());
+  useFrame(({ camera, size }) => places.forEach(([x, z], i) => {
+    const el = labels.current[i];
+    if (!el) return;
+    spot.current.set(x, 0, z - 0.2).project(camera);
+    el.style.left = `${((spot.current.x + 1) / 2) * size.width}px`;
+  }));
   return null;
 }
+
+/** Shares of the panel that words and controls cover, and the angle to start from. */
+export interface Room { left: number; right: number; top: number; bottom: number; turn: number }
 
 /**
  * The panel fills a phone's width, so it must not hold the page still: a swipe up or down scrolls,
@@ -110,49 +155,53 @@ function LetPageScroll() {
   return null;
 }
 
-export default function Stage({ controls = true, wide = false, onDrawn }: { controls?: boolean; wide?: boolean; onDrawn?: () => void }) {
-  const { garment, body, size, move, results, heat } = useLab();
-  const chosen = useBackdrop((b) => b.id), backdrop = wide ? "plain" : chosen;
-  const current = results[key(size, move)];
-  // Keep showing the last run while a new one is being worked out, so the stage never goes blank.
-  const [shown, setShown] = useState<{ result: LabResult; garment: Garment; sex: "f" | "m" } | null>(null);
-  const frame = useRef(0);
-  if (current && garment && shown?.result !== current) setShown({ result: current, garment, sex: body.sex });
-  const template = useTemplate(shown?.garment ?? garment!, shown?.sex ?? body.sex);
-  const ready = shown && template && shown.result.vertices === template.positions.length / 3;
-  const fabric = shown && getFabric(shown.garment.fabricId);
+const ALL: Room = { left: 0, right: 0, top: 0, bottom: 0, turn: HOME_ANGLE };
 
+interface Props {
+  /** The garment this view belongs to. Until its test has begun, the store may still hold another page's. */
+  of?: string;
+  controls?: boolean; room?: Room; labels?: RefObject<(HTMLElement | null)[]>; onDrawn?: () => void;
+}
+
+export default function Stage({ of, controls = true, room = ALL, labels, onDrawn }: Props) {
+  const { garment, body, size, against, move, results, marks, person, finish, empty } = useLab();
+  const sizes = against && against !== size ? [size, against] : [size];
+  const current = sizes.map((s) => results[key(s, move)]);
+  // Keep showing the last run while a new one is being worked out, so the stage never goes blank.
+  const [shown, setShown] = useState<Shown[]>([]);
+  const frame = useRef(useLab.getState().frame);
+  if (garment && (!of || garment.id === of) && current.every(Boolean) && (shown.length !== current.length || shown.some((s, i) => s.result !== current[i])))
+    setShown(current.map((result) => ({ result, garment, sex: body.sex })));
+  // Fine shading needs a real graphics card. Phones keep their battery instead.
+  const [fine] = useState(() => window.matchMedia("(pointer: fine) and (min-width: 900px)").matches);
+
+  const places = shown.map((_, i): [number, number] => { const x = (i - (shown.length - 1) / 2) * APART; return [x * Math.cos(room.turn), -x * Math.sin(room.turn)]; });
   return (
-    <Canvas shadows="percentage" dpr={[1, 2]} camera={{ fov: FOV, near: 0.1, far: 30 }} gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping, toneMappingExposure: 1.02 }} aria-label="3D person testing the garment">
-      <Framing wide={wide} tall={body.heightCm} />
-      {/* A lookbook rig: the key comes from well beside the camera, so folds cast shade. A strong rim lifts the figure off the backdrop.
-          On the home page that shadow would be cut off at the edge of the canvas, so there the key stays by the camera. */}
-      <directionalLight position={wide ? [3.7, 3.2, 2.2] : [-2, 3.5, 3]} intensity={3.2} color="#fff6ea" castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={5}
-        shadow-camera-left={-1.6} shadow-camera-right={1.6} shadow-camera-top={2.4} shadow-camera-bottom={-0.6} />
-      <directionalLight position={[-2.6, 2.6, -2.8]} intensity={1.7} color="#fffaf0" />
-      <directionalLight position={[2.2, 1.8, -3]} intensity={0.8} color="#fffaf0" />
-      {BACKDROPS[backdrop].files ? <Suspense fallback={null}><Backdrop id={backdrop} /></Suspense> : <Environment resolution={256} environmentIntensity={0.95}>
-        <color attach="background" args={["#6b665c"]} />
-        <Lightformer form="rect" intensity={3.2} position={[2.5, 3, 4]} target={[0, 1, 0]} scale={[3.5, 3.5, 1]} />
-        <Lightformer form="rect" intensity={0.9} position={[-4, 1.5, 2]} target={[0, 1, 0]} scale={[3, 4, 1]} color="#fff0c8" />
-        <Lightformer form="rect" intensity={2.2} position={[-1.5, 3, -4]} target={[0, 1, 0]} scale={[4, 1.5, 1]} />
-      </Environment>}
-      <ContactShadows position={[0, 0.002, 0]} opacity={0.5} scale={2.4} blur={1.6} far={0.35} resolution={512} />
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[12, 12]} />
-        <shadowMaterial opacity={0.26} />
-      </mesh>
-      {ready && fabric && (
-        <Suspense fallback={null}>
-          <Clock result={shown.result} frame={frame} />
-          {onDrawn && <Drawn tell={onDrawn} />}
-          <Human sex={shown.sex} kind={shown.garment.kind} template={template} shape={shown.result.shape} turns={shown.result.turns} move={shown.result.move} fps={shown.result.fps} frame={frame} />
-          <Cloth template={template} result={shown.result} fabric={fabric} color={shown.garment.color} print={shown.garment.printUrl} heat={heat} frame={frame} />
-          <Props3D move={shown.result.move} y={shown.result.propY} scale={shown.result.shape.scale} />
-        </Suspense>
-      )}
-      {controls && <OrbitControls makeDefault enablePan={false} minDistance={1.4} maxDistance={6} maxPolarAngle={Math.PI * 0.54} />}
+    <Canvas shadows="variance" dpr={[1, 2]} camera={{ fov: FOV, near: 0.1, far: 30 }} gl={{ antialias: !fine, alpha: true, preserveDrawingBuffer: true, toneMapping: NeutralToneMapping, toneMappingExposure: 1.04 }} role="img" aria-label={garment ? `${garment.title}, size ${sizes.join(" and size ")}, on a test dummy` : "Test dummy"}>
+      <Lights home={room.turn} />
+      <Environment resolution={256} environmentIntensity={0.62}>
+        <color attach="background" args={["#5f7f9c"]} />
+        <Lightformer form="rect" intensity={3.4} position={[-3, 3, 3.5]} target={[0, 1, 0]} scale={[3.5, 3.5, 1]} color="#fff6ea" />
+        <Lightformer form="rect" intensity={1} position={[4, 1.5, 2]} target={[0, 1, 0]} scale={[2, 4, 1]} />
+        <Lightformer form="rect" intensity={2.4} position={[1.5, 3, -4]} target={[0, 1, 0]} scale={[4, 1.2, 1]} />
+        <Lightformer form="rect" intensity={0.9} position={[0, -2, 0]} target={[0, 1, 0]} scale={[6, 6, 1]} color="#bcd4e6" />
+      </Environment>
+      {!empty && <mesh rotation-x={-Math.PI / 2} receiveShadow>
+        <planeGeometry args={[14, 14]} />
+        <shadowMaterial color="#0d1a3a" opacity={0.34} />
+      </mesh>}
+      {!empty && <ContactShadows position={[0, 0.002, 0]} opacity={0.62} scale={3.4} blur={1.5} far={0.3} resolution={512} color="#0d1a3a" />}
+      {shown.map((s, i) => (
+        <Figure key={i} shown={s} frame={frame} marks={marks} person={person} empty={empty} finish={finish} at={places[i]}>
+          {i === 0 && <Clock result={s.result} frame={frame} />}
+          {i === 0 && <Follow result={s.result} bodies={shown.length} tall={body.heightCm} room={room} frame={frame} />}
+          {i === 0 && labels && <Labels places={places} labels={labels} />}
+          {i === 0 && onDrawn && <Drawn tell={onDrawn} />}
+        </Figure>
+      ))}
+      {controls && <OrbitControls makeDefault enablePan={false} minDistance={1} maxDistance={7} maxPolarAngle={Math.PI * 0.54} />}
       {controls && <LetPageScroll />}
+      {fine && <Suspense fallback={null}><Effects /></Suspense>}
     </Canvas>
   );
 }

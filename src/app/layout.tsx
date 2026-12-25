@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo } from "next/font/google";
+import { Anybody, Instrument_Sans } from "next/font/google";
 import { Toaster } from "sonner";
 import { publicOrigin } from "@/server/env";
 import "./globals.css";
 
-const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
+const anybody = Anybody({ variable: "--font-anybody", subsets: ["latin"], axes: ["wdth"] });
+const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["latin"] });
 
 const origin = publicOrigin();
 
@@ -15,14 +16,14 @@ export const metadata: Metadata = {
   description: "See whether a garment still fits when you sit, reach, bend, climb and walk. Every size, on a body with your measurements.",
 };
 
-export const viewport: Viewport = { themeColor: "#ffcf12" };
+export const viewport: Viewport = { themeColor: "#9fc3de" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${archivo.variable} antialiased`}>
+    <html lang="en" className={`${anybody.variable} ${instrument.variable} antialiased`}>
       <body className="font-sans">
         {children}
-        <Toaster position="top-center" toastOptions={{ style: { background: "#000", color: "#fff", border: 0, fontFamily: "inherit" } }} />
+        <Toaster position="top-center" toastOptions={{ style: { background: "#101b3b", color: "#fff", border: 0, borderRadius: 3, fontFamily: "inherit" } }} />
       </body>
     </html>
   );
