@@ -1,7 +1,7 @@
 "use client";
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, FileLoader, MeshPhysicalMaterial, SRGBColorSpace, TextureLoader, type Texture } from "three";
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, FileLoader, type LoadingManager, MeshPhysicalMaterial, SRGBColorSpace, TextureLoader, type Texture } from "three";
 import type { BodySex, Fabric, Garment, GarmentTemplate } from "@/contracts";
 import { calmNormals, clearOfDrum, follow, HAS_COLOR, HAS_RELIEF, readWear, smoothNormals, straightLegs, wearFile, wearId, wearPicture } from "@/cloth/wear";
 import { POSITION_UNIT, SEAT, STRAIN_UNIT, type LabResult } from "@/lab/protocol";
@@ -26,6 +26,11 @@ const FINISH: Record<string, { roughness: number; sheen: number; sheenRoughness:
 };
 const PLAIN = { roughness: 0.9, sheen: 0.35, sheenRoughness: 0.75, specular: 0.25, relief: 1.1 };
 
+/** One loader of each class is shared by the whole site. A plain FileLoader set to bytes would hand bytes to everyone who asks for text. */
+class BytesLoader extends FileLoader {
+  constructor(manager?: LoadingManager) { super(manager); this.setResponseType("arraybuffer"); }
+}
+
 /** A shopper's own garment photo as the front of the cloth. */
 function printTexture(url: string): Texture {
   const t = new TextureLoader().load(url);
@@ -37,7 +42,7 @@ function printTexture(url: string): Texture {
 /** A real garment riding on the sheet of cloth that the test simulates. */
 export function GarmentMesh({ garment, sex, template, result, fabric, marks, frame }: Props) {
   const id = wearId(garment, sex), painted = !!garment.imageUrl && HAS_COLOR.has(id);
-  const file = useLoader(FileLoader, wearFile(id), (l) => l.setResponseType("arraybuffer")) as ArrayBuffer;
+  const file = useLoader(BytesLoader, wearFile(id)) as ArrayBuffer;
   const pictures = useLoader(TextureLoader, [...(painted ? [wearPicture(id, "color")] : []), ...(HAS_RELIEF.has(id) ? [wearPicture(id, "relief")] : [])]) as Texture[];
   const color = painted ? pictures[0] : null, relief = HAS_RELIEF.has(id) ? pictures[painted ? 1 : 0] : null;
   const amount = useRef(marks === "heat" ? 1 : 0);
