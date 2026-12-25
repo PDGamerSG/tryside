@@ -1,4 +1,5 @@
 "use client";
+import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import type { Garment } from "@/contracts";
 import type { TryOnView } from "@/server/tryon";
@@ -6,6 +7,7 @@ import { create } from "zustand";
 import { useLab } from "@/lab/store";
 import { call, repairing } from "@/lib/call";
 import { GARMENTS } from "@/lib/catalog";
+import { useRoomForPhoto } from "./wide";
 import { NO_PHOTO, ensureOwn, sendOwn, serverId } from "@/lib/own";
 
 type Phase =
@@ -16,9 +18,11 @@ type Phase =
 
 /** One photo serves every garment in the visit, so it is uploaded only once. */
 interface Photo { id: string; file: Blob }
-const usePhoto = create<{ photo: Photo | null; consent: boolean }>(() => ({ photo: null, consent: false }));
+/** What the photo try-on is doing. The stage shows it beside the dummy, so it is shared. */
+export const useLook = create<{ phase: Phase }>(() => ({ phase: { at: "idle" } }));
+export const usePhoto = create<{ photo: Photo | null; consent: boolean }>(() => ({ photo: null, consent: false }));
 
-const clock = () => performance.now();
+export const clock = () => performance.now();
 
 /** Shrinks the photo in the browser. Re-encoding also drops location data stored by the camera. */
 async function shrink(file: File): Promise<Blob> {
@@ -35,6 +39,20 @@ const lostGarment = (id: string) => {
   const again = () => sendOwn(id);
   return id.startsWith("own_") ? { GARMENT_NOT_FOUND: again, GARMENT_EXPIRED: again } : undefined;
 };
+
+/** Asks again after a dropped connection. A finished picture is kept as it is, without its colour check. */
+async function patiently(ask: () => Promise<TryOnView>, check: () => void, last: TryOnView): Promise<TryOnView> {
+  for (let tries = 0; ; tries++) {
+    try { return await ask(); } catch (e) {
+      check();
+      if (last.status === "success") return { ...last, verifyStatus: "unavailable" };
+      // fetch reports a lost connection as a TypeError. Anything else is the server's own answer.
+      if (!(e instanceof TypeError) || tries >= 5) throw e;
+      await new Promise((ok) => setTimeout(ok, 1000 * 2 ** tries));
+      check();
+    }
+  }
+}
 
 /** `check` throws once the shopper has moved on, so an abandoned click neither sends a photo nor spends a credit. */
 async function sendPhoto(file: Blob, garmentId: string, check: () => void) {
@@ -54,7 +72,7 @@ async function sendPhoto(file: Blob, garmentId: string, check: () => void) {
   return photo;
 }
 
-const VERDICT = {
+export const COLOUR = {
   match: "Colour matches the product photo",
   close: "Colour is close to the product photo",
   off: "Colour differs from the product photo",
@@ -72,20 +90,22 @@ function TryOnFor({ garment }: { garment: Garment }) {
   const [on, setOn] = useState<boolean | null>(null);
   const { photo, consent } = usePhoto();
   const setConsent = (consent: boolean) => usePhoto.setState({ consent });
-  const [phase, setPhase] = useState<Phase>({ at: "idle" });
+  const phase = useLook((l) => l.phase), setPhase = (phase: Phase) => useLook.setState({ phase });
   const [seconds, setSeconds] = useState(0);
   const [worn, setWorn] = useState<Garment[]>([garment]);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null), beside = useRoomForPhoto(), result = useRef<HTMLHeadingElement>(null);
   const live = useRef(0);
 
   useEffect(() => {
     fetch("/api/status").then((r) => r.json()).then((s) => setOn(s.tryon.state === "ready")).catch(() => setOn(false));
   }, []);
-  useEffect(() => () => { live.current = -1; }, []);
+  useEffect(() => { useLook.setState({ phase: { at: "idle" } }); return () => { live.current = -1; useLook.setState({ phase: { at: "idle" } }); }; }, []);
   // Our own product picture can go ahead of the click. The shopper's photo never does.
   useEffect(() => {
     if (on && !garment.id.startsWith("own_")) fetch("/api/garment/ready", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ garmentId: garment.id }) }).catch(() => {});
   }, [on, garment.id]);
+  // The button that was pressed has gone, so the keyboard's place moves to the result. Not on a mouse click elsewhere.
+  useEffect(() => { if (phase.at === "done" && document.activeElement === document.body) result.current?.focus({ preventScroll: true }); }, [phase.at]);
   const since = phase.at === "working" ? phase.since : 0;
   useEffect(() => {
     if (!since) return;
@@ -144,7 +164,8 @@ function TryOnFor({ garment }: { garment: Garment }) {
       while (view.status === "pending" || view.verifyStatus === "running" || view.verifyStatus === "waiting") {
         if (view.status === "failed") break;
         if (view.status === "success") setPhase({ at: "done", view, tookMs: (tookMs ||= clock() - clicked) });
-        view = await call<TryOnView>(`/api/tryon/${id}?wait=20`);
+        // The picture is paid for. A lost connection must not throw it away, or ask for it a second time.
+        view = await patiently(() => call<TryOnView>(`/api/tryon/${id}?wait=20`), check, view);
         check();
         if (view.status === "success" && view.verifyStatus !== "running" && view.verifyStatus !== "waiting") break;
       }
@@ -160,11 +181,12 @@ function TryOnFor({ garment }: { garment: Garment }) {
 
   return (
     <section aria-labelledby="you-h">
-      <h2 id="you-h" className="text-2xl">See it on you</h2>
+      <h2 id="you-h" ref={result} tabIndex={-1} className="text-2xl outline-none">See it on you</h2>
+      <p className="sr-only" role="status">{phase.at === "done" ? "Your picture is ready." : phase.at === "working" ? phase.note : ""}</p>
       {on === false && <p className="mt-3 bg-mist p-4 text-quiet">Photo try-on is switched off on this server. The movement test above still works.</p>}
       {on !== false && phase.at !== "done" && (
         <div className="mt-3 space-y-4">
-          <p className="text-quiet">Add a full-length photo. Clothsy AI puts this garment on you.</p>
+          <p className="text-quiet">Add a full-length photo. Clothsy AI puts this garment on you, and the picture stands beside the test.</p>
           <label className="flex items-start gap-3">
             <input type="checkbox" checked={consent} disabled={phase.at === "working"} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-ink" />
             <span>I am 18 or over, this is a photo of me, and I agree to it being sent to Clothsy AI to make this picture. <a href="/privacy" className="link">How photos are used</a></span>
@@ -174,20 +196,20 @@ function TryOnFor({ garment }: { garment: Garment }) {
             {photo && <button className="btn btn-ink" disabled={!consent || phase.at === "working"} onClick={() => start(photo)}>Try this one on me</button>}
             <button className={photo ? "btn btn-line" : "btn btn-ink"} disabled={!consent || on === null || phase.at === "working"} onClick={() => input.current?.click()}>{photo ? "Use another photo" : "Choose a photo"}</button>
           </div>
-          <div aria-live="polite">
-            {phase.at === "working" && <p className="font-semibold">{phase.note}, {Math.floor(seconds)} s. The movement test keeps running meanwhile.</p>}
-            {phase.at === "failed" && <p className="font-semibold text-strain">{phase.message}</p>}
+          <div>
+            {phase.at === "working" && <p className="font-semibold">{phase.note}<span aria-hidden>, {Math.floor(seconds)} s</span>. The movement test keeps running meanwhile.</p>}
+            {phase.at === "failed" && <p role="alert" className="font-semibold text-strain">{phase.message}</p>}
           </div>
         </div>
       )}
       {phase.at === "done" && phase.view.resultUrl && (
         <figure className="mt-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, and optimising would strip the AI label in the file */}
-          <img src={phase.view.resultUrl} alt={`AI-generated preview of you wearing the ${worn.map((g) => g.title).join(" and the ")}`} className="w-full bg-mist" />
+          <img src={phase.view.resultUrl} alt={`AI-generated preview of you wearing the ${worn.map((g) => g.title).join(" and the ")}`} className={clsx("w-full bg-mist", beside && "hidden")} />
           <figcaption className="mt-2 text-quiet">
             {phase.view.testServer ? "Test server picture, not a real try-on." : "AI-generated try-on by Clothsy AI. Real fit, colour and drape may differ."}
             {` Ready in ${(phase.tookMs / 1000).toFixed(1)} s.`}
-            {phase.view.verify && ` ${VERDICT[phase.view.verify.verdict]}${phase.view.verify.colour.deltaE00 !== null ? ` (difference ${phase.view.verify.colour.deltaE00.toFixed(1)})` : ""}.`}
+            {phase.view.verify && ` ${COLOUR[phase.view.verify.verdict]}${phase.view.verify.colour.deltaE00 !== null ? ` (difference ${phase.view.verify.colour.deltaE00.toFixed(1)})` : ""}.`}
           </figcaption>
           {goesWith.length > 0 && (
             <div className="mt-4">

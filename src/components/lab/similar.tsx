@@ -10,10 +10,11 @@ const DOING: Record<Move, string> = { walk: "walking", sit: "sitting", reach: "r
 
 /** What earlier tests on bodies near this one ran into. Only a broad size range is sent for storage. */
 export function Similar() {
-  const { report, garment, body } = useLab();
+  const { report, garment, body, mine } = useLab();
   const [hit, setHit] = useState<{ of: FitReport; data: Insight } | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!report || !garment || garment.id.startsWith("own_")) return null;
+  // Our sample bodies are not shoppers, and must not be counted as such.
+  if (!mine || !report || !garment || garment.id.startsWith("own_")) return null;
   const compare = async () => {
     setBusy(true);
     try {

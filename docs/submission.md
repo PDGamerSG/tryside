@@ -24,7 +24,7 @@ Then you get a plain answer: "Get size L. M pulls at the hip when you climb stai
 
 The advice comes in 1 to 5 seconds on a laptop, before the cloth is fully drawn. It appears only when no hem could still change it.
 
-Next, Clothsy AI shows the garment on your own photo. You can add a second piece and see the whole outfit.
+Then Clothsy AI shows the garment on your own photo, and the picture stands beside the moving dummy: how it looks, and how it moves. A try-on picture is the same whatever size you order, so both halves are needed. While it is being made, the test keeps running. You can add a second piece and see the whole outfit, switch the fabric, and save the result as one picture.
 
 Stores add all of this to a product page with one button and one script tag. The button carries the garment's own measurements, fabric and photo.
 
