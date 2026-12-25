@@ -59,7 +59,7 @@ export function HeroStage() {
           {[SMALL, LARGE].map((label, i) => {
             const v = says(label), easy = v?.verdict === "good";
             return (
-              <p key={label} ref={(el) => { names.current[i] = el; }} className={clsx("absolute bottom-0 -translate-x-1/2 whitespace-nowrap text-center", i ? "left-[calc(50%+max(14.7svh,6.4rem))] lg:left-[88%]" : "left-[calc(50%-max(8.3svh,3.6rem))] lg:left-[58%]")}>
+              <p key={label} ref={(el) => { names.current[i] = el; }} className={clsx("absolute bottom-0 -translate-x-1/2 whitespace-nowrap text-center", i ? "left-[calc(50%+max(14.7svh,6.4rem))] lg:left-[calc(72%+20svh)]" : "left-[calc(50%-max(8.3svh,3.6rem))] lg:left-[calc(72%-20svh)]")}>
                 <span className="display block text-4xl lg:text-5xl">{label}</span>
                 <span className="mt-1 flex min-h-7 justify-center items-center gap-2 whitespace-nowrap text-base font-semibold lg:text-lg">{v && <><Ring verdict={v.verdict} />{easy ? "sits freely" : `${v.verdict === "snug" ? "is snug" : "pulls"} at the ${v.tightestZone ? ZONE_LABEL[v.tightestZone] : "seam"}`}</>}</span>
                 <span className="block min-h-[1.25em] text-[0.85rem] font-medium leading-tight lg:text-base">{v && (v.tightestZone ? `${(v.peakStrain * 100).toFixed(1)}% stretch, limit ${limit}%` : "No stretch needed")}</span>
