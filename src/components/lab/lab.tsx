@@ -46,13 +46,14 @@ function Test({ garment, note, store = false }: { garment: Garment; note?: strin
     if (bar.current) measure.observe(bar.current);
     return () => measure.disconnect();
   }, []);
-  const room = useMemo(() => (desk ? { left: beside ? 0.4 : 0.02, right: beside ? 0.06 : 0.1, top: beside ? 0.14 : 0.12, bottom: cover + 0.07, turn: 0.42 } : { left: 0, right: 0, top: 0.13, bottom: 0.1, turn: 0.42 }), [desk, cover, beside]);
+  const room = useMemo(() => (desk ? { left: beside ? 0.4 : 0.02, right: beside ? 0.18 : 0.1, top: beside ? 0.14 : 0.12, bottom: cover + 0.07, turn: 0.42 } : { left: 0, right: 0, top: 0.2, bottom: 0.1, turn: 0.42 }), [desk, cover, beside]);
   // The cloth can be ready long before the dummy has arrived over a slow line.
   const [drawn, setDrawn] = useState(false);
   const onDrawn = useCallback(() => setDrawn(true), []);
   const ready = drawn && Boolean(results[key(size, move)]) && (!against || Boolean(results[key(against, move)]));
   return (
     <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] 2xl:grid-cols-[minmax(0,1fr)_31rem]">
+      {store && <StorePanel made={garment.fabricId} />}
       {/* Red has to stand out from the blue here, so it is darker than on white. */}
       <div id="stage" ref={stage} className="relative flex h-[92svh] min-h-[42rem] flex-col bg-ground [--color-strain:#a51d00] lg:sticky lg:top-0 lg:h-[calc(100svh-var(--bar,0px))] lg:max-h-[76rem] lg:min-h-[34rem]">
         <div className="relative min-h-0 flex-1 lg:absolute lg:inset-0">
@@ -70,8 +71,8 @@ function Test({ garment, note, store = false }: { garment: Garment; note?: strin
             {ready && !failed && (against ? [size, against] : [size]).map((label, i) => {
               const r = rating(label, move);
               return (
-                <p key={i} ref={(el) => { names.current[i] = el; }} className="absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap leading-8">
-                  <span className="display mr-1.5 text-2xl">{label}</span>{r && (r.verdict === "good" ? "moves freely" : `${r.verdict === "snug" ? "is snug" : r.verdict === "tight" ? "pulls" : "is too small"}${r.tightestZone ? ` at the ${ZONE_LABEL[r.tightestZone]}` : ""}`)}
+                <p key={i} ref={(el) => { names.current[i] = el; }} className={clsx("absolute bottom-0 left-1/2 -translate-x-1/2 truncate leading-8", against && "max-w-[calc(50%-1.5rem)]")}>
+                  <span className="display mr-1.5 text-2xl">{label}</span>{r && SAYS[r.verdict]}{r?.tightestZone && r.verdict !== "good" && <span className={clsx(against && "max-sm:hidden")}> at the {ZONE_LABEL[r.tightestZone]}</span>}
                 </p>
               );
             })}
@@ -84,7 +85,7 @@ function Test({ garment, note, store = false }: { garment: Garment; note?: strin
           {marks === "rings" && <p className="mt-2 text-[0.85rem] font-medium">Rings are printed on the cloth. Round is easy, oval is stretched, red pulls. Drawn up to {EXAGGERATED} times larger than real.</p>}
         </div>
       </div>
-      {store ? <StorePanel made={garment.fabricId} /> : (
+      {!store && (
         <div className="space-y-12 bg-paper px-5 py-8 sm:px-8">
           {note && <p className="border-l-4 border-ink bg-mist p-4 font-semibold">{note}</p>}
           <Verdict made={garment.fabricId} />
@@ -100,6 +101,8 @@ function Test({ garment, note, store = false }: { garment: Garment; note?: strin
     </div>
   );
 }
+
+const SAYS = { good: "moves freely", snug: "is snug", tight: "pulls", fail: "is too small" };
 
 /** Turns the dummy for anyone who does not drag, and tells everyone else that it turns. */
 function Turn() {

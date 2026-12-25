@@ -6,6 +6,7 @@ import { decidingSize, earlyAnswer, type EarlyAnswer } from "@/fit/early";
 import { buildReport } from "@/fit/rate";
 import type { Finish } from "@/components/stage/dummy";
 import type { Marks } from "@/components/stage/garment";
+import { CHART_ZONES } from "@/lib/typical";
 import { DEFAULT_BODY } from "./defaults";
 import { advisedPair } from "./pair";
 import { labPool } from "./pool";
@@ -41,6 +42,8 @@ interface LabState {
   whose: { kind: "sample" | "own" } | { kind: "usual"; size: string };
   /** Who chose the sizes on the stage. While nobody has, the stage follows the advice. */
   held: false | "opening" | "picked";
+  /** The shopper chose the move, so new advice brings its sizes but leaves the move. */
+  moved: boolean;
   finish: Finish;
   frame: number;
   /** Starts testing every size. `first` is the size and move to show, and so to work out, before the rest. */
@@ -60,6 +63,11 @@ const FRAMES: Record<Move, number> = { walk: 69, sit: 90, reach: 78, bend: 88, c
 /** Two dummies need a wide screen. */
 const wideEnough = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 const restFrame = (move: Move, run?: LabResult) => run?.summary.worstFrame ?? Math.floor(FRAMES[move] / 2);
+/** A store may list its sizes in any order. The page compares neighbours, so they run from small to large. */
+function smallFirst({ kind, sizes }: Garment) {
+  const room = (s: Garment["sizes"][number]) => CHART_ZONES[kind].reduce((sum, z) => sum + (s.girths[z] ?? NaN), 0);
+  return sizes.every((s) => Number.isFinite(room(s))) ? [...sizes].sort((a, b) => room(a) - room(b)) : sizes;
+}
 let run = 0;
 // Only pages with a test load this file, and the test starts as soon as they are ready.
 if (typeof Worker !== "undefined") labPool().warm();
@@ -89,6 +97,7 @@ export const useLab = create<LabState>((set, get) => {
       if (get().held) return;
       const now = advisedPair(garment, answer, get().measured, fabric, get().move, wideEnough());
       if (!now) return;
+      if (get().moved) now.move = get().move;
       const { size, against, move, playing, results } = get();
       if (now.size === size && now.against === against && now.move === move) return;
       set({ ...now, frame: playing ? 0 : restFrame(now.move, results[key(now.size, now.move)]) });
@@ -145,18 +154,26 @@ export const useLab = create<LabState>((set, get) => {
     turned: 0,
     whose: { kind: "sample" },
     held: false,
+    moved: false,
     finish: "bone",
     frame: 0,
-    open: (garment, body, first) => {
+    open: (given, body, first) => {
+      const garment = { ...given, sizes: smallFirst(given) };
       const sex = garment.sex === "unisex" ? get().body.sex : garment.sex;
       const mid = garment.sizes[Math.floor((garment.sizes.length - 1) / 2)].label;
-      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), whose: body || get().body.sex === sex ? get().whose : { kind: "sample" }, size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? (calm() ? restFrame(first?.move ?? (garment.kind === "trousers" ? "sit" : "reach")) : 0), against: first?.against ?? null, held: first ? "opening" : false });
+      set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), whose: body || get().body.sex === sex ? get().whose : { kind: "sample" }, size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? (calm() ? restFrame(first?.move ?? (garment.kind === "trousers" ? "sit" : "reach")) : 0), against: first?.against ?? null, held: first ? "opening" : false, moved: false });
       start();
     },
-    setFabric: (fabricId) => { const { garment } = get(); if (garment && fabricId !== garment.fabricId) { set({ garment: { ...garment, fabricId }, held: false }); start(); } },
-    setBody: (body, usual) => { set({ body, whose: usual ? { kind: "usual", size: usual } : { kind: "own" }, held: get().held === "picked" && !usual ? "picked" : false }); start(); },
+    setFabric: (fabricId) => { const { garment } = get(); if (garment && fabricId !== garment.fabricId) { set({ garment: { ...garment, fabricId }, held: get().held === "picked" ? "picked" : false }); start(); } },
+    setBody: (body, usual) => {
+      const { whose, held } = get();
+      // Another usual size is a new question. Another height or waist is the same one, asked again.
+      const again = !usual || (whose.kind === "usual" && whose.size === usual);
+      set({ body, whose: usual ? { kind: "usual", size: usual } : { kind: "own" }, held: held === "picked" && again ? "picked" : false });
+      start();
+    },
     select: (size, move) => {
-      set({ size, move, held: size === get().size ? get().held : "picked", against: get().against === size ? null : get().against, frame: get().playing ? 0 : restFrame(move, get().results[key(size, move)]) });
+      set({ size, move, moved: get().moved || move !== get().move, held: size === get().size ? get().held : "picked", against: get().against === size ? null : get().against, frame: get().playing ? 0 : restFrame(move, get().results[key(size, move)]) });
       const { against, results } = get();
       const missing = [size, against].filter((x) => x && !results[key(x, move)]);
       if (missing.length) labPool().hurry((j) => "move" in j && j.move === move && missing.includes(j.size.label));

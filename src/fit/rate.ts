@@ -191,7 +191,7 @@ export function buildReport(
     }
     if (loose === tested[0]) return notSure(`Even ${loose.size}, the smallest size, is much larger than your measurements.`);
     const below = tested[tested.indexOf(loose) - 1];
-    return report(loose.size, "low", [describe(below, body.sex), `${loose.size} is the first size you can move in, but it will look loose.`]);
+    return report(loose.size, "low", [`${loose.size} is the first size you can move in, but it will look loose.`, describe(below, body.sex)]);
   }
 
   const reasons = [describe(pick, body.sex)];

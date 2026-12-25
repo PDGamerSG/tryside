@@ -139,7 +139,7 @@ export function GarmentMesh({ garment, sex, template, result, fabric, marks, fra
             hot = mix(hot, hot * 0.5, line * 0.55);
             diffuseColor.rgb = mix(diffuseColor.rgb, hot, cover * 0.9);
             // With the rings shown, only cloth past the pull line blushes. Easy cloth never does.
-            float past = smoothstep(${(PULLS - 0.04).toFixed(2)}, ${(PULLS + 0.12).toFixed(2)}, vLevel) * pullAmount;
+            float past = smoothstep(${(PULLS + 0.01).toFixed(2)}, ${(PULLS + 0.12).toFixed(2)}, vLevel) * pullAmount;
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.02, 0.008) * mix(1.0, grain, 0.5), past * 0.5);
           }`)
         // The inside of a leg or a sleeve gets little light.

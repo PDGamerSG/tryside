@@ -80,8 +80,8 @@ export function Rings({ wear, template, drape, fabric, color, show }: Props) {
           vShape = vec2(1.0 + grow, 1.0 / (1.0 + 0.35 * grow));
           vLevel = pull.y;
           // A ring that pulls is drawn larger, so the place is seen from across the room.
-          float size = radius * (1.0 + 0.3 * smoothstep(${(PULLS - 0.06).toFixed(2)}, ${(PULLS + 0.02).toFixed(2)}, vLevel));
-          vec2 reach = position.xy * (vShape * size + 0.004);
+          float size = radius * (1.0 + 0.3 * smoothstep(${(PULLS + 0.01).toFixed(2)}, ${(PULLS + 0.06).toFixed(2)}, vLevel));
+          vec2 reach = position.xy * size * (vShape + 0.6);
           vAt = reach / size;
           vec4 seen = modelViewMatrix * vec4(at + t * reach.x + b * reach.y + n * 0.0012, 1.0);
           vFacing = dot(normalize(normalMatrix * n), normalize(-seen.xyz));
@@ -96,7 +96,7 @@ export function Rings({ wear, template, drape, fabric, color, show }: Props) {
           // Distance to the oval's line, near enough for a thin stroke.
           vec2 q = vAt / vShape;
           float r = length(q), d = (r - 1.0) * r / max(length(q / vShape), 1e-3), aa = fwidth(d);
-          float hot = smoothstep(${(PULLS - 0.06).toFixed(2)}, ${(PULLS + 0.02).toFixed(2)}, vLevel), wide = mix(thick, 0.36, hot);
+          float hot = smoothstep(${(PULLS + 0.01).toFixed(2)}, ${(PULLS + 0.06).toFixed(2)}, vLevel), wide = mix(thick, 0.36, hot);
           // Past the fabric's own limit the ring breaks, as it does in the table.
           float broken = smoothstep(1.97, 2.0, vLevel) * step(0.62, fract(atan(q.y, q.x) * 0.9549));
           float line = 1.0 - smoothstep(wide - aa, wide + aa, abs(d)), edge = 1.0 - smoothstep(wide + 0.1 - aa, wide + 0.1 + aa, abs(d));

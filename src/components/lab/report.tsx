@@ -14,8 +14,10 @@ import { useRating } from "./rate";
 export function Verdict({ made, brief = false }: { made: string; brief?: boolean }) {
   const { garment, body, early, report, error, results, measured, whose, move, setFabric } = useLab(), rating = useRating(), answer = report ?? early;
   const best = answer?.recommended ?? null, none = answer?.reasons[0] === NONE_FIT;
-  // On a store's page, the store hears which size was advised, and nothing about the body.
-  useEffect(() => { if (window.parent !== window && best && whose.kind !== "sample") window.parent.postMessage({ type: "tryside:advice", size: best }, "*"); }, [best, whose]);
+  // On a store's page, the store hears which size was advised, and nothing about the body. A what-if fabric is not
+  // what it sells, and an earlier answer no longer counts, so in both cases it hears that there is none.
+  const sold = garment?.fabricId === made ? best : null;
+  useEffect(() => { if (window.parent !== window && whose.kind !== "sample") window.parent.postMessage({ type: "tryside:advice", size: sold }, "*"); }, [sold, whose]);
   if (!garment) return null;
   const total = garment.sizes.length * MOVES.length, done = Object.keys(results).length;
   const about = `${Math.round(body.heightCm)} cm tall, chest ${Math.round(body.girths.bust ?? 0)}, waist ${Math.round(body.girths.waist ?? 0)}, hip ${Math.round(body.girths.hip ?? 0)}`;

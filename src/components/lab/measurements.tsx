@@ -13,7 +13,8 @@ const FIELDS: { id: "height" | Zone; label: string; f: [number, number]; m: [num
 ];
 const IN = 2.54;
 
-export function Measurements() {
+/** `onDone` adds a button that ends the step, for a page that waits until all four are given. */
+export function Measurements({ onDone }: { onDone?: () => void }) {
   const { body, whose, setBody } = useLab();
   const [draft, setDraft] = useState(body);
   const [seen, setSeen] = useState(body);
@@ -56,6 +57,7 @@ export function Measurements() {
         <p className="text-[0.95rem] text-quiet">No tape measure? Pick the size you usually wear.</p>
         <div className="mt-2"><UsualSizes heightCm={draft.heightCm} before={() => clearTimeout(timer.current)} /></div>
       </div>
+      {onDone && <button className="btn btn-ink mt-6 min-h-13 w-full text-lg" onClick={() => { clearTimeout(timer.current); if (draft !== body || whose.kind === "sample") setBody(draft); onDone(); }}>Show my size</button>}
     </section>
   );
 }

@@ -124,15 +124,17 @@ function Lights({ home }: { home: number }) {
 const LOOK: Record<Move, number> = { walk: 0, sit: 0.45, reach: 0, bend: 0.45, climb: 0.62 };
 
 /** Keeps a label under each body, wherever the camera puts it. Two labels never touch, and none leaves the panel. */
-function Labels({ places, labels }: { places: [number, number][]; labels: RefObject<(HTMLElement | null)[]> }) {
+function Labels({ places, labels, move }: { places: [number, number][]; move: Move; labels: RefObject<(HTMLElement | null)[]> }) {
   const spot = useRef(new Vector3());
   useFrame(({ camera, size }) => {
     const all = places.map(([x, z], i) => {
       const el = labels.current[i];
-      spot.current.set(x, 0, z - 0.2).project(camera);
+      // The middle of what the body takes up: a sitter reaches back over the stool, a climber forward over the step.
+      spot.current.set(x, 0, z + (move === "climb" ? 0.22 : -0.2)).project(camera);
       return { el, x: ((spot.current.x + 1) / 2) * size.width, half: (el?.offsetWidth ?? 0) / 2 };
     });
-    const [a, b] = all;
+    // Seen from behind, the first body stands on the right.
+    const [a, b] = [...all].sort((p, q) => p.x - q.x);
     if (b) {
       const short = (a.half + b.half + 20 - (b.x - a.x)) / 2;
       if (short > 0) { a.x -= short; b.x += short; }
@@ -204,7 +206,7 @@ export default function Stage({ of, controls = true, room = ALL, labels, onDrawn
         <Figure key={i} shown={s} frame={frame} marks={marks} person={person} empty={empty} finish={finish} at={places[i]}>
           {i === 0 && <Clock result={s.result} frame={frame} />}
           {i === 0 && <Follow result={s.result} bodies={shown.length} tall={body.heightCm} room={room} frame={frame} />}
-          {i === 0 && labels && <Labels places={places} labels={labels} />}
+          {i === 0 && labels && <Labels places={places} labels={labels} move={pose} />}
           {i === 0 && onDrawn && <Drawn tell={onDrawn} />}
         </Figure>
       ))}
