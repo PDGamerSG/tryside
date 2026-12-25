@@ -39,6 +39,7 @@ export function Verdict({ made, brief = false }: { made: string; brief?: boolean
           {whose.kind === "sample" && <p className="mt-3">For our sample body: {about}. Set yours below.</p>}
           {whose.kind === "usual" && <p className="mt-3">Estimated for someone who usually wears {whose.size}{brief ? "" : `: ${about}`}. A tape measure makes it surer.</p>}
           <p className={clsx("text-lg font-semibold leading-snug", whose.kind === "own" ? "mt-3" : "mt-1")}>{none ? answer.reasons[1] ?? answer.reasons[0] : answer.reasons[0]}{brief && smaller && ` ${smaller}`}</p>
+          {best && snugWaist(garment, best, body) && <p className="mt-3 border-l-4 border-ink bg-mist px-3 py-2">The waistband of {best} may feel tight when you sit. Real waists grow by 1% to 8%, and our dummy&apos;s does not.</p>}
           {other && <button className="btn btn-line mt-3 min-h-11 text-left" onClick={() => setFabric(other.id)}>In {getFabric(other.id)!.label.toLowerCase()}, {other.size} would work</button>}
         </>
       ) : (
@@ -114,7 +115,6 @@ export function SizeTable({ made }: { made: string }) {
           <div><dt className="text-[0.92rem] text-quiet">Hem rides up</dt><dd className="text-xl font-semibold">{hem === undefined ? "Measuring…" : `${Math.max(0, hem).toFixed(1)} cm`}</dd></div>
         </dl>
       )}
-      {snugWaist(garment, answer?.recommended ?? size, body) && <p className="mt-4 border-l-4 border-ink bg-mist px-3 py-2">The waistband of {answer?.recommended ?? size} may feel tighter than we say. Real waists grow by 1% to 8% when people sit, and our dummy&apos;s does not.</p>}
       <div role="group" aria-labelledby="cloth-h" className="mt-7">
         <h3 id="cloth-h" className="text-xl">Same cut, other fabric</h3>
         <div className="mt-2 flex flex-wrap gap-1.5">

@@ -18,15 +18,15 @@ Cars get crash tests. We gave one to clothes. Engineers print small circles on s
 
 ## What it does
 
-Pick a garment, or add a photo of any garment with its size chart. Set your height, chest, waist and hip. A test dummy takes on your measurements, wears every size, and walks, sits, reaches, bends and climbs. Rings printed on the cloth stay round where it is easy, stretch into ovals where it pulls, and turn red where the size pulls. You can stand two sizes side by side and watch one fail where the other does not.
+Pick a garment, or add a photo of any garment with its size chart. Set your height, chest, waist and hip, or pick the size you usually wear. A test dummy takes on your measurements, wears every size, and walks, sits, reaches, bends and climbs. Rings printed on the cloth stay round where it is easy, stretch into ovals where it pulls, and turn red where the size pulls. You can stand two sizes side by side and watch one fail where the other does not.
 
-Then you get a plain answer: "Get size L. M pulls at the hip when you climb stairs. XL would look loose on you." If no size moves well on you, it says "Not sure". If two are nearly as good, it names one and tells you it is close.
+Then you get a plain answer: "Get L. M pulls at the hip when you climb stairs." If no size works, it says "None of these fits", names the closest, and offers another fabric when one of its sizes would work. If a measurement is missing, it says "Not sure". If two are nearly as good, it names one and tells you it is close.
 
 The advice comes in 1 to 5 seconds on a laptop, before the cloth is fully drawn. It appears only when no hem could still change it.
 
 Then Clothsy AI shows the garment on your own photo, and the picture stands beside the moving dummy: how it looks, and how it moves. A try-on picture is the same whatever size you order, so both halves are needed. While it is being made, the test keeps running. You can add a second piece and see the whole outfit, switch the fabric, and save the result as one picture.
 
-Stores add all of this to a product page with one button and one script tag. The button carries the garment's own measurements, fabric and photo.
+Stores add all of this to a product page with one button and one script tag. The window asks one question, "What size do you usually wear?", and ends in "Choose XL", which selects that size on the store's page. The store learns the size and nothing about the body.
 
 ## How we used the Clothsy AI try-on API
 
@@ -47,13 +47,13 @@ The dummy is reshaped until a virtual tape measure matches yours. We tried game 
 
 Our first version let the cloth simulation decide the verdict. It rated size L tighter than M. Real-time contact forces were too noisy to base a purchase on, so we moved the verdict to body geometry we could check by hand, and wrote a test that a bigger size can never come out tighter.
 
-Then shoppers had to wait 12 seconds for the advice, because it stood in line behind 25 cloth runs it hardly needed. We measured first and drew second. Over 8 garments on 4 builds each, the early size matched the full report in 32 of 32 cases.
+Then shoppers had to wait 12 seconds for the advice, because it stood in line behind 25 cloth runs it hardly needed. We measured first and drew second, and a test checks that the early answer never disagrees with the full one.
 
 ## Limits
 
 Ratings are estimates and have not yet been compared with real people in real clothes. That is the next step, along with more garment shapes.
 
-We did compare the moving body with published measurements. When our female dummy sits down, her hips grow 8.9%. A study that scanned 25 women found 7.0%. The waist is where we fall short: ours stays still, and real ones widen by 1% to 8%. [The full comparison](https://tryside.onrender.com/accuracy) is in the repository.
+We did compare the moving body with published measurements. When our female dummy sits down, her hips grow 8.9%. A study that scanned 25 women found 7.0%. The waist is where we fall short: ours stays still, and real ones widen by 1% to 8%. [The full comparison](https://tryside.onrender.com/accuracy) is in the repository, and so is [the evidence for each claim here](https://github.com/PDGamerSG/tryside/blob/main/docs/claims.md).
 
 ---
 

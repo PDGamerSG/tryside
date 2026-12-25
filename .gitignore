@@ -18,3 +18,6 @@ __pycache__/
 
 # People in try-on pictures stay on this machine. Only the numbers are published.
 /proof/
+
+# Measurements of people who tested the advice stay on this machine.
+/wear-test/

@@ -1,0 +1,4 @@
+person,sex,height,chest,waist,hip,garment,kind,fabric,size,g_chest,g_waist,g_hip,g_thigh,felt_walk,felt_sit,felt_reach,felt_bend,felt_climb,worn_at
+A,f,165,92,74,100,Dark jeans,trousers,rigid-denim,M,,75,103,61,free,pulls,free,snug,pulls,2027-01-05T15:30
+A,f,165,92,74,100,Dark jeans,trousers,rigid-denim,L,,81,109,64,free,free,free,free,free,2027-01-05T15:40
+B,m,176,100,86,100,White shirt,shirt,cotton-poplin,M,110,104,108,,free,free,snug,free,free,2027-01-05T16:00
