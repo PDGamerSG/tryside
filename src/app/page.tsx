@@ -5,8 +5,10 @@ import { Comparison } from "@/components/site/comparison";
 import { HeroStage } from "@/components/site/hero-stage";
 import { PreloadTest } from "@/components/site/preload";
 import { Ring } from "@/components/site/ring";
+import { SamePicture } from "@/components/site/same-picture";
 import { getFabric } from "@/fit/fabrics";
 import { GARMENTS, getGarment } from "@/lib/catalog";
+import { recorded } from "@/lib/recorded";
 
 const price = (cents = 0, currency = "USD") => new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(cents / 100);
 
@@ -17,6 +19,7 @@ const SHOTS = [
 ];
 
 export default function Home() {
+  const picture = recorded("rigid-jean-f");
   return (
     <>
       <PreloadTest garment={getGarment("rigid-jean-f")!} />
@@ -83,10 +86,10 @@ export default function Home() {
           <h2 className="text-5xl sm:text-6xl">Two questions, two answers</h2>
           <p className="mt-6 max-w-[48ch] text-lg text-quiet">A try-on picture looks the same whatever size you order. So we ask both.</p>
         </div>
-        <div className="grid gap-10 sm:grid-cols-2">
+        {picture ? <SamePicture picture={picture} /> : <div className="grid gap-10 sm:grid-cols-2">
           <div className="border-t-[1.5px] border-ink pt-4"><h3 className="text-2xl">How does it look?</h3><p className="mt-3 text-lg text-quiet">Add a photo of yourself. Clothsy AI puts the garment on you, and we check its colour against the product photo.</p></div>
           <div className="border-t-[1.5px] border-ink pt-4"><h3 className="text-2xl">How does it move?</h3><p className="mt-3 text-lg text-quiet">Enter your tape measurements. A dummy with your body wears every size through five moves, in your browser.</p></div>
-        </div>
+        </div>}
       </section>
 
       <section className="bg-ground">
