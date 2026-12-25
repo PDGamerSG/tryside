@@ -33,7 +33,7 @@ export const GARMENTS: readonly Garment[] = [
   },
   {
     id: "poplin-shirt-f", title: "Relaxed poplin shirt", kind: "shirt", sex: "f", fabricId: "cotton-poplin", color: "#efc6c1", opening: { size: "XS", against: "S", move: "reach" },
-    sizes: chart(["bust", "waist", "hip", "upperarm"], [["XS", 86, 75, 93, 29], ["S", 94, 83, 101, 30.5], ["M", 102, 90, 108, 32.5], ["L", 111, 97, 115, 35], ["XL", 121, 107, 125, 38]]), imageUrl: "/photos/poplin-shirt-f.jpg", priceCents: 6900, currency: "USD",
+    sizes: chart(["bust", "waist", "hip", "upperarm"], [["XS", 86, 75, 93, 29], ["S", 94, 83, 101, 30.5], ["M", 102, 90, 108, 32.5], ["L", 111, 97, 115, 35], ["XL", 117, 103, 121, 38]]), imageUrl: "/photos/poplin-shirt-f.jpg", priceCents: 6900, currency: "USD",
   },
   {
     id: "jersey-tee-f", title: "Cotton jersey tee", kind: "tee", sex: "f", fabricId: "cotton-jersey", color: "#f1f0ec", opening: { size: "XS", against: "M", move: "reach" },
