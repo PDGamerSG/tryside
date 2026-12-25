@@ -9,9 +9,9 @@ import { Trace } from "./trace";
 
 const MARKS = { rings: "Rings", heat: "Heat", none: "Off" } as const;
 
-/** Moves, playback and the stretch trace under the stage. `brief` puts the other ways of looking behind a button. */
-export function Transport({ brief = false }: { brief?: boolean }) {
-  const [more, setMore] = useState(false), all = !brief || more;
+/** Moves, playback and the stretch trace under the stage. The other ways of looking wait behind a button. */
+export function Transport() {
+  const [all, setMore] = useState(false);
   const { garment, size, against, move, results, measured, playing, slow, marks, person, select, set } = useLab();
   const r = results[key(size, move)], m = r?.summary ?? measured[key(size, move)];
   const other = against ? (results[key(against, move)]?.summary ?? measured[key(against, move)]) : undefined;

@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useLab } from "@/lab/store";
+import { Fold } from "./fold";
 import { Measurements, UsualSizes } from "./measurements";
-import { SizeTable, Verdict } from "./report";
+import { Fabrics, SizeTable, Verdict } from "./report";
 import { TryOn } from "./tryon";
 
 /** The panel beside the test in a store's window. First one question, then the answer and the button that ends it. */
@@ -22,10 +23,7 @@ export function StorePanel({ made }: { made: string }) {
             {best && garment?.fabricId === made && window.parent !== window && <button onClick={choose} className="btn btn-ink mt-5 min-h-13 w-full text-lg">Choose {best}</button>}
           </div>
           <TryOn />
-          <details className="group border-t-[1.5px] border-ink pt-1">
-            <summary className="flex min-h-12 cursor-pointer items-center justify-between text-lg font-semibold">See details <span aria-hidden className="text-2xl group-open:hidden">+</span><span aria-hidden className="hidden text-2xl group-open:inline">&minus;</span></summary>
-            <div className="space-y-10 pt-4"><Measurements /><SizeTable made={made} /></div>
-          </details>
+          <Fold title="See details"><Measurements /><SizeTable /><Fabrics made={made} /></Fold>
         </>
       ) : (
         <section aria-labelledby="first-h">

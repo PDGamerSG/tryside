@@ -70,8 +70,8 @@ const CLOTHS: Record<GarmentKind, string[]> = {
   trousers: ["rigid-denim", "stretch-denim", "wool-suiting", "linen"], shirt: ["cotton-poplin", "linen", "cotton-jersey"], tee: ["cotton-jersey", "rib-knit", "linen"], dress: ["silk-satin", "cotton-jersey", "linen"],
 };
 
-export function SizeTable({ made }: { made: string }) {
-  const { garment, body, size, move, results, early, report, select, setFabric } = useLab(), rating = useRating();
+export function SizeTable() {
+  const { garment, body, size, move, results, early, report, select } = useLab(), rating = useRating();
   if (!garment) return null;
   const answer = report ?? early, fabric = getFabric(garment.fabricId)!;
   const now = rating(size, move), hem = results[key(size, move)]?.summary.rideUpCm;
@@ -121,16 +121,24 @@ export function SizeTable({ made }: { made: string }) {
           <div><dt className="text-[0.92rem] text-quiet">Hem rides up</dt><dd className="text-xl font-semibold">{hem === undefined ? "Measuring…" : `${Math.max(0, hem).toFixed(1)} cm`}</dd></div>
         </dl>
       )}
-      <div role="group" aria-labelledby="cloth-h" className="mt-7">
-        <h3 id="cloth-h" className="text-xl">Same cut, other fabric</h3>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {[...new Set([made, ...CLOTHS[garment.kind]])].map((id) => <button key={id} aria-pressed={id === garment.fabricId} onClick={() => setFabric(id)} className={clsx("min-h-11 rounded-sm px-3 text-[0.92rem] font-semibold", id === garment.fabricId ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>{getFabric(id)?.label}</button>)}
-        </div>
-        {garment.fabricId !== made && <p className="mt-2 font-semibold">A what-if. This garment is sold in {getFabric(made)?.label.toLowerCase()}.</p>}
-      </div>
       <p className="mt-5 text-[0.92rem] text-quiet">
         An estimate for a body of {Math.round(body.heightCm)} cm. {fabric.label} is easy up to {percent(fabric.comfortStretch)} of stretch, pulls past {percent(snugLimit(fabric))}, and gives {percent(fabric.maxStretch)} at most. <Link className="link" href="/accuracy">How it compares with real bodies</Link>
       </p>
+    </section>
+  );
+}
+
+/** The same cut in other cloth. The gap stays the same, and only what the fabric can give changes. */
+export function Fabrics({ made }: { made: string }) {
+  const { garment, setFabric } = useLab();
+  if (!garment) return null;
+  return (
+    <section aria-labelledby="cloth-h">
+      <h2 id="cloth-h" className="text-2xl">Same cut, other fabric</h2>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {[...new Set([made, ...CLOTHS[garment.kind]])].map((id) => <button key={id} aria-pressed={id === garment.fabricId} onClick={() => setFabric(id)} className={clsx("min-h-11 rounded-sm px-3 text-[0.92rem] font-semibold", id === garment.fabricId ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>{getFabric(id)?.label}</button>)}
+      </div>
+      {garment.fabricId !== made && <p className="mt-2 font-semibold">A what-if. This garment is sold in {getFabric(made)?.label.toLowerCase()}.</p>}
     </section>
   );
 }

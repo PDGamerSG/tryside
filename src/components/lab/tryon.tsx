@@ -186,7 +186,7 @@ function TryOnFor({ garment }: { garment: Garment }) {
     <section aria-labelledby="you-h">
       <h2 id="you-h" ref={result} tabIndex={-1} className="text-2xl outline-none">See it on you</h2>
       <p className="sr-only" role="status">{phase.at === "done" ? "Your picture is ready." : phase.at === "working" ? phase.note : ""}</p>
-      {example && phase.at !== "done" && (
+      {example && phase.at !== "done" && !beside && (
         <figure className="mt-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- optimising would strip the AI label in the file */}
           <img src={example.src} width={example.width} height={example.height} loading="lazy" alt={`AI-generated picture of someone wearing the ${garment.title}`} className="max-h-[34rem] w-full bg-mist object-cover object-top" />

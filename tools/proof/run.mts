@@ -1,6 +1,6 @@
 // pnpm tsx tools/proof/run.mts <site> <photo.jpg> <f|m>: tries every catalogue garment on one consenting adult, once each, through the
 // running site, and keeps the pictures and times in proof/. One credit a garment: 5 for f, 3 for m. Then run score.mts.
-// Garments already in proof/ are skipped, so a run that stops half way can go on without paying twice.
+// For more than one person of a sex, set PROOF_DIR=proof/<letter> for each. Garments already in that folder are skipped, so a run that stops half way can go on without paying twice.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { GARMENTS } from "@/lib/catalog";

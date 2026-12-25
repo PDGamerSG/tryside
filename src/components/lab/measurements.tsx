@@ -13,8 +13,20 @@ const FIELDS: { id: "height" | Zone; label: string; f: [number, number]; m: [num
 ];
 const IN = 2.54;
 
-/** `onDone` adds a button that ends the step, for a page that waits until all four are given. */
-export function Measurements({ onDone }: { onDone?: () => void }) {
+/** One question anyone can answer. The four numbers are there for those who know them, and stay open once they are used. */
+export function BodyQuestion() {
+  const own = useLab((l) => l.whose.kind === "own"), [open, setOpen] = useState(false);
+  return (
+    <section aria-labelledby="first-h">
+      <h2 id="first-h" className="text-2xl">What size do you usually wear?</h2>
+      <div className="mt-4"><UsualSizes large /></div>
+      {own || open ? <div className="mt-8"><Measurements bare /></div> : <button onClick={() => setOpen(true)} className="link mt-3 min-h-11">I have my measurements</button>}
+    </section>
+  );
+}
+
+/** `onDone` adds a button that ends the step, for a page that waits until all four are given. `bare` leaves out the usual sizes, where they stand above it already. */
+export function Measurements({ onDone, bare = false }: { onDone?: () => void; bare?: boolean }) {
   const { body, whose, setBody } = useLab();
   const [draft, setDraft] = useState(body);
   const [seen, setSeen] = useState(body);
@@ -53,10 +65,10 @@ export function Measurements({ onDone }: { onDone?: () => void }) {
           );
         })}
       </div>
-      <div className="mt-5">
+      {!bare && <div className="mt-5">
         <p className="text-[0.95rem] text-quiet">No tape measure? Pick the size you usually wear.</p>
         <div className="mt-2"><UsualSizes heightCm={draft.heightCm} before={() => clearTimeout(timer.current)} /></div>
-      </div>
+      </div>}
       {onDone && <button className="btn btn-ink mt-6 min-h-13 w-full text-lg" onClick={() => { clearTimeout(timer.current); if (draft !== body || whose.kind === "sample") setBody(draft); onDone(); }}>Show my size</button>}
     </section>
   );

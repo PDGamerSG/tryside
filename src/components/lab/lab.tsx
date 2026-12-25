@@ -5,14 +5,16 @@ import type { Garment } from "@/contracts";
 import { getFabric } from "@/fit/fabrics";
 import { Stage } from "@/components/stage/lazy";
 import { snugWaist } from "@/fit/waist";
+import { recorded } from "@/lib/recorded";
 import { EXAGGERATED } from "@/lib/strain";
 import { ZONE_LABEL } from "@/lib/words";
 import { key, useLab } from "@/lab/store";
 import { Ask } from "./ask";
 import { Look } from "./look";
-import { Measurements } from "./measurements";
+import { Fold } from "./fold";
+import { BodyQuestion } from "./measurements";
 import { useRating } from "./rate";
-import { SizeTable, Verdict } from "./report";
+import { Fabrics, SizeTable, Verdict } from "./report";
 import { Similar } from "./similar";
 import { Sizes } from "./sizes";
 import { StorePanel } from "./store-panel";
@@ -37,7 +39,7 @@ function Test({ garment, note, store = false }: { garment: Garment; note?: strin
   const names = useRef<(HTMLElement | null)[]>([]), rating = useRating();
   const desk = useDesk(), roomy = useRoomForPhoto();
   const cloth = useLab((l) => (l.garment?.id === garment.id ? l.garment.fabricId : garment.fabricId));
-  const beside = useLook((l) => l.phase.at === "working" || l.phase.at === "done") && roomy;
+  const example = recorded(garment.id), beside = useLook((l) => !!example || l.phase.at === "working" || l.phase.at === "done") && roomy;
   const failed = useLab((l) => l.unseen);
   // The controls lie over the stage on a wide screen. The body is framed in what they leave free, however many rows they take.
   const stage = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null), [cover, setCover] = useState(0.27);
@@ -62,7 +64,7 @@ function Test({ garment, note, store = false }: { garment: Garment; note?: strin
           <div className={clsx("pointer-events-none absolute left-5 top-3 sm:left-8", beside ? "flex w-[36%] flex-col lg:top-5" : "max-lg:right-32 lg:flex lg:items-center lg:gap-4")} style={beside ? { bottom: `${cover * 100}%` } : undefined}>
             <h1 className={clsx("text-[1.45rem] sm:text-3xl lg:text-2xl", beside ? "line-clamp-2 shrink-0" : "lg:whitespace-nowrap")}>{garment.title.replace(/-/g, "\u2011")}</h1>
             <p className={clsx("shrink-0 font-semibold", beside ? "mt-1" : "mt-1 lg:mt-0.5")}>{getFabric(cloth)?.label}</p>
-            {beside ? <div className="pointer-events-auto mt-4 min-h-0 flex-1"><Look made={garment.fabricId} /></div> : <div className="pointer-events-auto max-lg:hidden"><Turn /></div>}
+            {beside ? <div className="pointer-events-auto mt-4 min-h-0 flex-1"><Look made={garment.fabricId} example={example} /></div> : <div className="pointer-events-auto max-lg:hidden"><Turn /></div>}
           </div>
           <div className={beside ? "absolute right-32 top-3" : "absolute right-3 top-1 lg:hidden"}><Turn /></div>
           <div className="absolute right-0 top-5 max-lg:hidden"><Sizes /></div>
@@ -77,12 +79,12 @@ function Test({ garment, note, store = false }: { garment: Garment; note?: strin
                 </p>
               );
             })}
-            {!ready && !failed && <p className="text-center text-lg leading-8" role="status">Dressing the dummy…</p>}
+            {!ready && !failed && <p className={clsx("text-center text-lg leading-8", beside && "pl-[40%] pr-[18%]")} role="status">Dressing the dummy…</p>}
           </div>
         </div>
         <div ref={bar} className="relative px-5 pb-4 pt-2 sm:px-8 lg:absolute lg:inset-x-0 lg:bottom-0 lg:pb-5">
           <div className="mb-2 lg:hidden"><Sizes row /></div>
-          <Transport brief={store} />
+          <Transport />
           {marks === "rings" && <p className="mt-2 text-[0.85rem] font-medium">Rings are printed on the cloth. Round is easy, oval is stretched, red pulls. Drawn up to {EXAGGERATED} times larger than real.</p>}
         </div>
       </div>
@@ -90,9 +92,10 @@ function Test({ garment, note, store = false }: { garment: Garment; note?: strin
         <div className="space-y-12 bg-paper px-5 py-8 sm:px-8">
           {note && <p className="border-l-4 border-ink bg-mist p-4 font-semibold">{note}</p>}
           <Verdict made={garment.fabricId} />
+          <BodyQuestion />
           <TryOn />
-          <Measurements />
-          <SizeTable made={garment.fabricId} />
+          <Fabrics made={garment.fabricId} />
+          <Fold title="Every size, every move"><SizeTable /></Fold>
           <SaveCard made={garment.fabricId} />
 
           {cloth === garment.fabricId && <Ask />}
