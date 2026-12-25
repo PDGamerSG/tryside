@@ -70,7 +70,8 @@ const CLOTHS: Record<GarmentKind, string[]> = {
   trousers: ["rigid-denim", "stretch-denim", "wool-suiting", "linen"], shirt: ["cotton-poplin", "linen", "cotton-jersey"], tee: ["cotton-jersey", "rib-knit", "linen"], dress: ["silk-satin", "cotton-jersey", "linen"],
 };
 
-export function SizeTable() {
+/** `bare` leaves out the title, where the fold around it already says it. */
+export function SizeTable({ bare = false }: { bare?: boolean }) {
   const { garment, body, size, move, results, early, report, select } = useLab(), rating = useRating();
   if (!garment) return null;
   const answer = report ?? early, fabric = getFabric(garment.fabricId)!;
@@ -85,8 +86,8 @@ export function SizeTable() {
 
   return (
     <section aria-label="Test report">
-      <h2 className="text-2xl">Every size, every move</h2>
-      <div className="mt-3 overflow-x-auto">
+      {!bare && <h2 className="mb-3 text-2xl">Every size, every move</h2>}
+      <div className="overflow-x-auto">
         <table className="w-full border-collapse text-[0.92rem]">
           <thead><tr className="border-b-[1.5px] border-ink text-left"><th scope="col" className="py-2 font-semibold"><span className="sr-only">Size</span></th>{MOVES.map((m) => <th key={m} scope="col" className="px-1 py-2 text-center font-semibold">{MOVE_LABEL[m]}</th>)}</tr></thead>
           <tbody>

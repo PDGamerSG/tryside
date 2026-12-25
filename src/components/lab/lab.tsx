@@ -95,7 +95,7 @@ function Test({ garment, note, store = false }: { garment: Garment; note?: strin
           <BodyQuestion />
           <TryOn />
           <Fabrics made={garment.fabricId} />
-          <Fold title="Every size, every move"><SizeTable /></Fold>
+          <Fold title="Every size, every move"><SizeTable bare /></Fold>
           <SaveCard made={garment.fabricId} />
 
           {cloth === garment.fabricId && <Ask />}
