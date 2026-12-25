@@ -82,6 +82,16 @@ it("lets straight trousers fall from the knee without touching the thigh", () =>
 it("keeps folds out of the seat", () => {
   const p = new Float32Array([0, 0.3, -0.36, 0.1, 0.449, -0.36, 0.5, 0.3, 0]);
   clearOfDrum(p, 0.45, 0.24, -0.36);
-  expect(Math.hypot(p[3], p[5] + 0.36) >= 0.239 || p[4] > 0.45).toBe(true);
+  // Outside the seat, or on the curve where the cloth bends over its rim.
+  expect(Math.hypot(p[3], p[5] + 0.36) >= 0.21 || p[4] > 0.42).toBe(true);
   expect(p.slice(6)).toEqual(new Float32Array([0.5, 0.3, 0]));
+});
+
+it("bends cloth over the rim of the seat without parting neighbours", () => {
+  // A strip of cloth running through the seat from its middle to below its rim.
+  const n = 200, p = Float32Array.from({ length: n * 3 }, (_, i) => { const t = Math.floor(i / 3) / (n - 1); return [0.05 + 0.18 * t, 0.44 - 0.2 * t * t, 0][i % 3]; });
+  clearOfDrum(p, 0.45, 0.24, 0);
+  let most = 0;
+  for (let i = 1; i < n; i++) most = Math.max(most, Math.hypot(p[i * 3] - p[i * 3 - 3], p[i * 3 + 1] - p[i * 3 - 2]));
+  expect(most).toBeLessThan(0.01);
 });

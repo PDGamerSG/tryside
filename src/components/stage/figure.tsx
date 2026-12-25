@@ -1,7 +1,7 @@
 "use client";
 import { useLoader } from "@react-three/fiber";
 import { Suspense, useMemo, type RefObject } from "react";
-import { FileLoader } from "three";
+import { FileLoader, Vector2 } from "three";
 import type { BodySex, Garment, GarmentTemplate } from "@/contracts";
 import { getFabric } from "@/fit/fabrics";
 import { SEAT, type LabResult } from "@/lab/protocol";
@@ -23,10 +23,11 @@ function Prop({ result, skirt }: { result: LabResult; skirt: boolean }) {
   if (y === null) return null;
   const paint = <meshStandardMaterial color="#f7f5ee" roughness={0.7} />;
   if (move === "sit") {
-    const top = Math.max(0.1, y - 0.004), r = SEAT.radius - (skirt ? 0.05 : 0.008); // A skirt bends over the rim in steps, and the rim must not show between them.
+    const top = Math.max(0.1, y - 0.004), r = SEAT.radius - (skirt ? 0.05 : 0.008); // A skirt bends over the rim in steps, and the rim must not show between them, so under one it is smaller and rounded off.
     return (
       <group position={[0, 0, -SEAT.back * scale]}>
-        <mesh position={[0, top / 2, 0]} castShadow receiveShadow><cylinderGeometry args={[r, r, top, 72]} />{paint}</mesh>
+        {skirt ? <mesh castShadow receiveShadow><latheGeometry args={[[[0, top - 0.004], [r - 0.07, top - 0.004], [r - 0.02, top - 0.03], [r, top - 0.075], [r, 0]].map(([x, y]) => new Vector2(x, y)).reverse(), 72]} />{paint}</mesh>
+          : <mesh position={[0, top / 2, 0]} castShadow receiveShadow><cylinderGeometry args={[r, r, top, 72]} />{paint}</mesh>}
         <mesh position={[0, 0.03, 0]}><cylinderGeometry args={[r + 0.001, r + 0.001, 0.05, 72, 1, true]} /><meshStandardMaterial color="#101b3b" roughness={0.6} /></mesh>
       </group>
     );

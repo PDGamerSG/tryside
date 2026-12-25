@@ -12,7 +12,7 @@ import { Ring } from "./ring";
 
 const WIDE = "(min-width: 1024px)";
 const listen = (f: () => void) => { const m = window.matchMedia(WIDE); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
-const ROOM = { wide: { left: 0.4, right: 0.02, top: 0.07, bottom: 0.16, turn: 0.5 }, phone: { left: 0.02, right: 0.02, top: 0.02, bottom: 0.2, turn: 0.5 } };
+const ROOM = { wide: { left: 0.4, right: 0.02, top: 0.07, bottom: 0.16, turn: 0.85 }, phone: { left: 0.02, right: 0.02, top: 0.02, bottom: 0.2, turn: 0.85 } };
 const SMALL = "M", LARGE = "L";
 /** Middle frame of the sitting move. */
 const OPENING = 45;
