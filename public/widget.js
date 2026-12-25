@@ -15,6 +15,8 @@
   };
   addEventListener("message", async (e) => {
     const frame = dialog?.querySelector("iframe");
+    // The shopper pressed the button that takes the advised size.
+    if (e.origin === origin && e.source === frame?.contentWindow && e.data?.type === "tryside:choose" && typeof e.data.size === "string") { advice = e.data.size.slice(0, 12); dialog.close(); return; }
     // The size it advised, and nothing about the shopper's body.
     if (e.origin === origin && e.source === frame?.contentWindow && e.data?.type === "tryside:advice" && typeof e.data.size === "string") { advice = e.data.size.slice(0, 12); return; }
     if (e.origin !== origin || e.source !== frame?.contentWindow || e.data?.type !== "tryside:ready") return;

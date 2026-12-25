@@ -35,7 +35,7 @@ export function StoreWidget() {
     window.parent.postMessage({ type: "tryside:ready" }, "*");
     return () => { live = false; window.removeEventListener("message", hear); };
   }, []);
-  if (garment) return <Lab garment={garment} />;
+  if (garment) return <Lab garment={garment} store />;
   return (
     <div className="grid min-h-svh place-items-center p-8 text-center" role="status">
       {problem ? <div className="max-w-[40ch]"><h1 className="text-2xl">This button needs a change</h1><p className="mt-3 text-lg">{problem}</p></div> : <p className="text-lg font-semibold">Getting the garment ready…</p>}

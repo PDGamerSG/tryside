@@ -42,7 +42,7 @@ export default function Stores() {
       </div>
       <div className="mx-auto grid max-w-[100rem] gap-x-16 gap-y-14 px-5 py-20 sm:px-8 lg:grid-cols-2">
         <section className="min-w-0 space-y-4"><h2 className="text-3xl">Put it on a product page</h2><p className="max-w-[60ch] text-quiet">The button opens the test in a window over your page. Your shopper never leaves. Sizes are the garment&apos;s own measurements all the way round, in centimetres. Many size charts list the body instead, which would make every size look too small. If you have widths laid flat, double them.</p><Code>{EMBED}</Code>
-          <p className="max-w-[60ch] text-quiet">When the shopper closes the test, the button receives a <code>tryside:advice</code> event with the advised size, so your page can select it. Their measurements stay in their browser.</p>
+          <p className="max-w-[60ch] text-quiet">When the shopper chooses a size or closes the test, the button receives a <code>tryside:advice</code> event with the advised size, so your page can select it. Their measurements stay in their browser.</p>
           <p className="max-w-[60ch] text-quiet">Works for tees, shirts, trousers and dresses. Fabrics: {FABRICS.map((f) => f.id).join(", ")}.</p></section>
         <section className="min-w-0 space-y-4"><h2 className="text-3xl">Save ratings from your system</h2><p className="max-w-[60ch] text-quiet">Store a finished report and fetch it later by garment. Send the same id again and it is saved once.</p><Code>{SAVE}</Code></section>
       </div>

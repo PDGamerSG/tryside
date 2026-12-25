@@ -7,5 +7,5 @@ import { getGarment } from "@/lib/catalog";
 export default async function Widget({ params }: { params: Promise<{ id: string }> }) {
   const garment = getGarment((await params).id);
   if (!garment) notFound();
-  return <main className="bg-ground"><PreloadTest garment={garment} /><Lab garment={garment} /></main>;
+  return <main className="bg-ground"><PreloadTest garment={garment} /><Lab garment={garment} store /></main>;
 }

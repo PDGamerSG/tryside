@@ -14,17 +14,19 @@ import { useRating } from "./rate";
 import { SizeTable, Verdict } from "./report";
 import { Similar } from "./similar";
 import { Sizes } from "./sizes";
+import { StorePanel } from "./store-panel";
 import { Transport } from "./transport";
 import { SaveCard } from "./card";
 import { TryOn, useLook } from "./tryon";
 import { useDesk, useRoomForPhoto } from "./wide";
 
-export function Lab(props: { garment: Garment; note?: string }) {
+/** `store` is the window on a store's page: it asks one question first and ends in choosing a size. */
+export function Lab(props: { garment: Garment; note?: string; store?: boolean }) {
   // A new garment starts from an empty stage, never from the last one's clothes.
   return <Test key={props.garment.id} {...props} />;
 }
 
-function Test({ garment, note }: { garment: Garment; note?: string }) {
+function Test({ garment, note, store = false }: { garment: Garment; note?: string; store?: boolean }) {
   const { open, results, size, against, move, marks } = useLab();
   useEffect(() => {
     // Our sample body meets the pair of sizes that tells most. Two dummies need a wide screen.
@@ -44,52 +46,57 @@ function Test({ garment, note }: { garment: Garment; note?: string }) {
     if (bar.current) measure.observe(bar.current);
     return () => measure.disconnect();
   }, []);
-  const room = useMemo(() => (desk ? { left: beside ? 0.4 : 0.02, right: beside ? 0.06 : 0.1, top: beside ? 0.13 : 0.1, bottom: cover + 0.07, turn: 0.42 } : { left: 0, right: 0, top: 0.1, bottom: 0.1, turn: 0.42 }), [desk, cover, beside]);
+  const room = useMemo(() => (desk ? { left: beside ? 0.4 : 0.02, right: beside ? 0.06 : 0.1, top: beside ? 0.14 : 0.12, bottom: cover + 0.07, turn: 0.42 } : { left: 0, right: 0, top: 0.13, bottom: 0.1, turn: 0.42 }), [desk, cover, beside]);
   // The cloth can be ready long before the dummy has arrived over a slow line.
   const [drawn, setDrawn] = useState(false);
   const onDrawn = useCallback(() => setDrawn(true), []);
   const ready = drawn && Boolean(results[key(size, move)]) && (!against || Boolean(results[key(against, move)]));
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] 2xl:grid-cols-[minmax(0,1fr)_31rem]">
+    <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_27rem] 2xl:grid-cols-[minmax(0,1fr)_31rem]">
       {/* Red has to stand out from the blue here, so it is darker than on white. */}
       <div id="stage" ref={stage} className="relative flex h-[92svh] min-h-[42rem] flex-col bg-ground [--color-strain:#a51d00] lg:sticky lg:top-0 lg:h-[calc(100svh-var(--bar,0px))] lg:max-h-[76rem] lg:min-h-[34rem]">
         <div className="relative min-h-0 flex-1 lg:absolute lg:inset-0">
-          <Stage of={garment.id} labels={names} onDrawn={onDrawn} room={room} broken={<p className="absolute inset-x-0 top-[38%] px-8 text-center text-lg font-semibold">The 3D view could not start here. The size results still work.</p>} />
-          <div className={clsx("pointer-events-none absolute left-5 top-3 sm:left-8 lg:top-5", beside && "flex w-[36%] flex-col")} style={beside ? { bottom: `${cover * 100}%` } : undefined}>
-            <h1 className={clsx("max-w-[80vw] text-[1.45rem] sm:text-3xl lg:max-w-[26rem]", beside && "line-clamp-2 shrink-0 lg:text-2xl")}>{garment.title.replace(/-/g, "\u2011")}</h1>
-            <p className="mt-1 shrink-0 font-semibold">{getFabric(cloth)?.label}</p>
+          <div className={clsx("absolute inset-0 transition-opacity duration-300", drawn && !ready && "opacity-35 delay-200")}><Stage of={garment.id} labels={names} onDrawn={onDrawn} room={room} broken={<p className="absolute inset-x-0 top-[38%] px-8 text-center text-lg font-semibold">The 3D view could not start here. The size results still work.</p>} /></div>
+          <div className={clsx("pointer-events-none absolute left-5 top-3 sm:left-8", beside ? "flex w-[36%] flex-col lg:top-5" : "max-lg:right-32 lg:flex lg:items-center lg:gap-4")} style={beside ? { bottom: `${cover * 100}%` } : undefined}>
+            <h1 className={clsx("text-[1.45rem] sm:text-3xl lg:text-2xl", beside ? "line-clamp-2 shrink-0" : "lg:whitespace-nowrap")}>{garment.title.replace(/-/g, "\u2011")}</h1>
+            <p className={clsx("shrink-0 font-semibold", beside ? "mt-1" : "mt-1 lg:mt-0.5")}>{getFabric(cloth)?.label}</p>
             {beside ? <div className="pointer-events-auto mt-4 min-h-0 flex-1"><Look made={garment.fabricId} /></div> : <div className="pointer-events-auto max-lg:hidden"><Turn /></div>}
           </div>
-          <div className={beside ? "absolute bottom-[calc(var(--cover)+0.25rem)] right-6" : "absolute bottom-2 right-3 lg:hidden"} style={{ "--cover": `${cover * 100}%` } as React.CSSProperties}><Turn /></div>
+          <div className={beside ? "absolute right-32 top-3" : "absolute right-3 top-1 lg:hidden"}><Turn /></div>
           <div className="absolute right-0 top-5 max-lg:hidden"><Sizes /></div>
           {beside && <h2 className="pointer-events-none absolute left-[44%] top-5 text-2xl">How it moves</h2>}
-          {ready && !failed && (against ? [size, against] : [size]).map((label, i) => {
-            const r = rating(label, move);
-            return (
-              <p key={i} ref={(el) => { names.current[i] = el; }} data-follow className="pointer-events-none absolute left-1/2 top-3/4 -translate-x-1/2 whitespace-nowrap text-center font-semibold">
-                <span className="display mr-1.5 text-2xl">{label}</span>{r && (r.verdict === "good" ? "moves freely" : `${r.verdict === "snug" ? "is snug" : r.verdict === "tight" ? "pulls" : "is too small"}${r.tightestZone ? ` at the ${ZONE_LABEL[r.tightestZone]}` : ""}`)}
-              </p>
-            );
-          })}
-          {!ready && !failed && <p className="absolute inset-x-0 top-[38%] text-center text-lg font-semibold" role="status">Dressing the dummy…</p>}
+          {/* One fixed row for what is said about each dummy, between the stage and the controls, so nothing can lie over it. */}
+          <div className="pointer-events-none absolute inset-x-0 h-8 font-semibold" style={{ bottom: desk ? `calc(${cover * 100}% - 0.25rem)` : 0 }}>
+            {ready && !failed && (against ? [size, against] : [size]).map((label, i) => {
+              const r = rating(label, move);
+              return (
+                <p key={i} ref={(el) => { names.current[i] = el; }} className="absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap leading-8">
+                  <span className="display mr-1.5 text-2xl">{label}</span>{r && (r.verdict === "good" ? "moves freely" : `${r.verdict === "snug" ? "is snug" : r.verdict === "tight" ? "pulls" : "is too small"}${r.tightestZone ? ` at the ${ZONE_LABEL[r.tightestZone]}` : ""}`)}
+                </p>
+              );
+            })}
+            {!ready && !failed && <p className="text-center text-lg leading-8" role="status">Dressing the dummy…</p>}
+          </div>
         </div>
         <div ref={bar} className="relative px-5 pb-4 pt-2 sm:px-8 lg:absolute lg:inset-x-0 lg:bottom-0 lg:pb-5">
           <div className="mb-2 lg:hidden"><Sizes row /></div>
-          <Transport />
+          <Transport brief={store} />
           {marks === "rings" && <p className="mt-2 text-[0.85rem] font-medium">Rings are printed on the cloth. Round is easy, oval is stretched, red pulls. Drawn up to {EXAGGERATED} times larger than real.</p>}
         </div>
       </div>
-      <div className="space-y-12 bg-paper px-5 py-8 sm:px-8">
-        {note && <p className="border-l-4 border-ink bg-mist p-4 font-semibold">{note}</p>}
-        <Verdict made={garment.fabricId} />
-        <Measurements />
-        <TryOn />
-        <SizeTable made={garment.fabricId} />
-        <SaveCard made={garment.fabricId} />
+      {store ? <StorePanel made={garment.fabricId} /> : (
+        <div className="space-y-12 bg-paper px-5 py-8 sm:px-8">
+          {note && <p className="border-l-4 border-ink bg-mist p-4 font-semibold">{note}</p>}
+          <Verdict made={garment.fabricId} />
+          <TryOn />
+          <Measurements />
+          <SizeTable made={garment.fabricId} />
+          <SaveCard made={garment.fabricId} />
 
-        {cloth === garment.fabricId && <Ask />}
-        {cloth === garment.fabricId && <Similar />}
-      </div>
+          {cloth === garment.fabricId && <Ask />}
+          {cloth === garment.fabricId && <Similar />}
+        </div>
+      )}
     </div>
   );
 }
