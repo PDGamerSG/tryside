@@ -34,7 +34,7 @@ export function Product({ garment }: { garment: Garment }) {
             <svg viewBox="0 0 50 24" className="h-4 w-auto" fill="none" stroke="currentColor" strokeWidth="3.5" aria-hidden><circle cx="10" cy="12" r="7.75" /><ellipse cx="35.5" cy="12" rx="12.5" ry="6.6" /></svg>
             Can I sit down in it?
           </button>
-          <p className="mt-3 min-h-6 font-semibold" role="status">{advised ? `Tryside advises ${advised} for your measurements.${size === advised ? " It is selected." : ""}` : ""}</p>
+          <p className="mt-3 min-h-6 font-semibold" role="status">{advised ? `Tryside advises ${advised}.${size === advised ? " It is selected." : ""}` : ""}</p>
           <button disabled={!size} onClick={() => setBag(bag + 1)} className="mt-4 min-h-14 w-full bg-ink text-lg font-semibold text-paper disabled:opacity-40">{size ? `Add ${size} to bag` : "Choose a size"}</button>
         </div>
       </main>

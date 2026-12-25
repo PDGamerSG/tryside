@@ -1,0 +1,38 @@
+[
+ {
+  "size": "XS",
+  "standing": 93,
+  "sitting": 88,
+  "stretch": 93
+ },
+ {
+  "size": "S",
+  "standing": 97,
+  "sitting": 92,
+  "stretch": 97
+ },
+ {
+  "size": "M",
+  "standing": 102,
+  "sitting": 97,
+  "stretch": 102
+ },
+ {
+  "size": "L",
+  "standing": 108,
+  "sitting": 103,
+  "stretch": 108
+ },
+ {
+  "size": "XL",
+  "standing": 115,
+  "sitting": 110,
+  "stretch": 116
+ },
+ {
+  "size": "XXL",
+  "standing": 124,
+  "sitting": 119,
+  "stretch": 125
+ }
+]

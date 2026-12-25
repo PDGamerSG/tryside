@@ -25,9 +25,14 @@ export function Verdict({ made, brief = false }: { made: string; brief?: boolean
   const seen = down ? rating(down, move) : null, bad = seen?.verdict === "tight" ? "pulls" : seen?.verdict === "fail" ? "is too small" : null;
   // The report's own sentence about the smaller size comes late, because it may name its hem. The move on the stage is known at once.
   const smaller = down && (answer?.reasons.slice(1).find((r) => r.startsWith(`${down} `)) ?? (bad && `${down} ${bad}${seen?.tightestZone ? ` at the ${ZONE_LABEL[seen.tightestZone]}` : ""} ${WHEN[move]}.`));
+  const waist = !!best && snugWaist(garment, best, body);
+  // A size that is not their usual letter needs a reason they can check with a tape measure.
+  const letter = whose.kind === "usual" && best && best !== whose.size ? garment.sizes.find((x) => x.label === whose.size) : undefined;
+  const at = letter && (["hip", "bust", "waist"] as const).filter((z) => letter.girths[z] && body.girths[z]).sort((x, y) => body.girths[y]! / letter.girths[y]! - body.girths[x]! / letter.girths[x]!)[0];
+  const differs = letter && at && `You usually wear ${letter.label}. Here ${letter.label} measures ${Math.round(letter.girths[at]!)} cm at the ${ZONE_LABEL[at]}, and a usual ${letter.label} body about ${Math.round(body.girths[at]!)}, before it moves.`;
   // How far the cloth has to stretch does not depend on the fabric, so another fabric can be judged from the same runs.
   const runs = Object.values(measured).map((r) => ({ ...r, rideUpCm: 0 }));
-  const other = none && runs.length === total ? CLOTHS[garment.kind].filter((id) => id !== garment.fabricId).map((id) => ({ id, size: buildReport(garment, body, getFabric(id)!, runs).recommended })).find((x) => x.size) : undefined;
+  const other = none && runs.length === total ? CLOTHS[garment.kind].filter((id) => id !== garment.fabricId).map((id) => ({ id, size: buildReport(garment, body, getFabric(id)!, runs, whose.kind === "usual" ? whose.size : undefined).recommended })).find((x) => x.size) : undefined;
   return (
     <section aria-label="Size advice" aria-live="polite" className="min-h-[10.5rem]">
       {error ? (
@@ -38,8 +43,9 @@ export function Verdict({ made, brief = false }: { made: string; brief?: boolean
           <h2 className={clsx("[font-variation-settings:'wdth'_110]", best ? "text-[4.25rem]" : "text-5xl")}>{best ? `${whose.kind === "own" ? "Get" : "Size"} ${best}` : none ? "None of these fits" : "Not sure"}</h2>
           {whose.kind === "sample" && <p className="mt-3">For our sample body: {about}. Set yours below.</p>}
           {whose.kind === "usual" && <p className="mt-3">Estimated for someone who usually wears {whose.size}{brief ? "" : `: ${about}`}. A tape measure makes it surer.</p>}
-          <p className={clsx("text-lg font-semibold leading-snug", whose.kind === "own" ? "mt-3" : "mt-1")}>{none ? answer.reasons[1] ?? answer.reasons[0] : answer.reasons[0]}{brief && smaller && ` ${smaller}`}</p>
-          {best && snugWaist(garment, best, body) && <p className="mt-3 border-l-4 border-ink bg-mist px-3 py-2">The waistband of {best} may feel tight when you sit. Real waists grow by 1% to 8%, and our dummy&apos;s does not.</p>}
+          <p className={clsx("text-lg font-semibold leading-snug", whose.kind === "own" ? "mt-3" : "mt-1")}>{none ? answer.reasons[1] ?? answer.reasons[0] : waist && answer.reasons[0] === freely(best!) ? `${best} moves freely, but its waistband may feel tight when you sit.` : answer.reasons[0]}{brief && smaller && ` ${smaller}`}</p>
+          {differs && <p className="mt-2">{differs}</p>}
+          {waist && <p className="mt-2 text-quiet">Real waists grow by 1% to 8% when people sit, and our dummy&apos;s does not.</p>}
           {other && <button className="btn btn-line mt-3 min-h-11 text-left" onClick={() => setFabric(other.id)}>In {getFabric(other.id)!.label.toLowerCase()}, {other.size} would work</button>}
         </>
       ) : (
@@ -51,6 +57,8 @@ export function Verdict({ made, brief = false }: { made: string; brief?: boolean
     </section>
   );
 }
+
+const freely = (label: string) => `${label} moves freely in every move we tested.`;
 
 /** Whether a waistband would have to stretch past comfort if this waist grew as much as the widest study found. */
 function snugWaist(garment: Garment, label: string, body: BodyMeasurements) {
@@ -92,11 +100,12 @@ export function SizeTable({ made }: { made: string }) {
                   <th scope="row" className={clsx("display pl-2 text-left", best ? "text-3xl" : "text-lg")}>{s.label}</th>
                   {MOVES.map((m) => {
                     const v = rating(s.label, m), on = s.label === size && m === move, bad = v?.verdict === "tight" || v?.verdict === "fail";
+                    const doubt = m === "sit" && v?.verdict === "good" && snugWaist(garment, s.label, body);
                     return (
                       <td key={m} className="p-0">
-                        <button onClick={() => show(s.label, m)} aria-pressed={on} aria-label={`Size ${s.label}, ${MOVE_LABEL[m]}: ${v ? VERDICT_WORD[v.verdict] : "testing"}`}
+                        <button onClick={() => show(s.label, m)} aria-pressed={on} aria-label={`Size ${s.label}, ${MOVE_LABEL[m]}: ${v ? VERDICT_WORD[v.verdict] : "testing"}${doubt ? ", but the waistband may feel tight" : ""}`}
                           className={clsx("flex w-full flex-col items-center justify-center gap-0.5 px-0.5 text-[0.8rem] font-semibold leading-tight hover:bg-ink/6", best ? "h-18" : "h-13", bad && "text-strain", on && "shadow-[inset_0_0_0_2px_var(--color-ink)]")}>
-                          {v ? <><Ring verdict={v.verdict} />{VERDICT_WORD[v.verdict]}</> : <span className="h-4 w-7 animate-pulse bg-mist" />}
+                          {v ? <><Ring verdict={v.verdict} />{doubt ? "Waist?" : VERDICT_WORD[v.verdict]}</> : <span className="h-4 w-7 animate-pulse bg-mist" />}
                         </button>
                       </td>
                     );

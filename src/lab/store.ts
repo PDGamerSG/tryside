@@ -74,7 +74,7 @@ if (typeof Worker !== "undefined") labPool().warm();
 
 export const useLab = create<LabState>((set, get) => {
   const start = () => {
-    const { garment, body, size, move, against } = get();
+    const { garment, body, size, move, against, whose } = get(), usual = whose.kind === "usual" ? whose.size : undefined;
     if (!garment) return;
     const group = String(++run);
     labPool().drop(String(run - 1));
@@ -88,7 +88,7 @@ export const useLab = create<LabState>((set, get) => {
       const { measured, results } = get();
       return Object.entries(measured).map(([k, r]) => ({ ...r, rideUpCm: results[k]?.summary.rideUpCm }));
     };
-    const early = () => earlyAnswer(garment, body, fabric, known());
+    const early = () => earlyAnswer(garment, body, fabric, known(), usual);
     let settled = false;
     /** Brings the advised size onto the stage, once for each test. */
     const settle = (answer: EarlyAnswer | null) => {
@@ -112,7 +112,7 @@ export const useLab = create<LabState>((set, get) => {
         const answer = early();
         set({ early: answer });
         settle(answer);
-        const wait = answer ? null : decidingSize(garment, body, fabric, known());
+        const wait = answer ? null : decidingSize(garment, body, fabric, known(), usual);
         if (wait) labPool().hurry((j) => "move" in j && j.size.label === wait);
       })
       .catch((e: Error) => group === String(run) && set({ error: e.message }));
@@ -126,7 +126,7 @@ export const useLab = create<LabState>((set, get) => {
           const wide = Object.values(results);
           set({
             results,
-            report: all ? buildReport(garment, body, fabric, wide.map((x) => ({ ...x.summary, positions: EMPTY, strain: EMPTY }))) : null,
+            report: all ? buildReport(garment, body, fabric, wide.map((x) => ({ ...x.summary, positions: EMPTY, strain: EMPTY })), usual) : null,
           });
           if (!all && !get().early) set({ early: early() });
           settle(get().report ?? get().early);

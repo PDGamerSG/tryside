@@ -148,7 +148,7 @@ function describe(rating: SizeRating, sex: BodyMeasurements["sex"]): string {
 }
 
 export function buildReport(
-  garment: Garment, body: BodyMeasurements, fabric: Fabric, results: RunSummary[],
+  garment: Garment, body: BodyMeasurements, fabric: Fabric, results: RunSummary[], usual?: string,
 ): FitReport {
   const sizes = garment.sizes.map((size) => rateSize(garment, size, body, fabric, results));
   const report = (recommended: string | null, confidence: Confidence, reasons: string[]): FitReport => ({
@@ -175,7 +175,8 @@ export function buildReport(
   const fitted = tested.filter((s) => wearable(s) && !s.baggy);
   const good = fitted.filter((s) => s.verdict === "good");
   const byScore = [...fitted].sort((a, b) => b.score - a.score);
-  let pick: SizeRating | undefined = good.find((s) => s.score >= RELAXED) ?? [...good].sort((a, b) => b.score - a.score)[0];
+  // Someone who buys by letter keeps their letter wherever it really works. Another is advised only when theirs fails.
+  let pick: SizeRating | undefined = good.find((s) => s.size === usual) ?? good.find((s) => s.score >= RELAXED) ?? [...good].sort((a, b) => b.score - a.score)[0];
 
   if (!pick && byScore.length > 1 && byScore[0].score - byScore[1].score < TOO_CLOSE) {
     const [a, b] = byScore;
@@ -186,7 +187,9 @@ export function buildReport(
   if (!pick) {
     const loose = tested.find((s) => wearable(s) && s.baggy);
     if (!loose) {
-      const best = [...tested].sort((a, b) => b.score - a.score)[0];
+      // Several sizes can be so small that all score nothing. The one that has to stretch least is the closest.
+      const most = (s: SizeRating) => Math.max(...s.moves.map((m) => m.peakStrain));
+      const best = [...tested].sort((a, b) => b.score - a.score || most(a) - most(b))[0];
       return notSure(NONE_FIT, describe(best, body.sex).replace(`${best.size} `, `${best.size} comes closest, but it `));
     }
     if (loose === tested[0]) return notSure(`Even ${loose.size}, the smallest size, is much larger than your measurements.`);
