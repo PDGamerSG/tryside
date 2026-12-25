@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { BodyMeasurements, Zone } from "@/contracts";
+import clsx from "clsx";
+import { SAMPLE_BODIES } from "@/lab/defaults";
 import { useLab } from "@/lab/store";
 
 const FIELDS: { id: "height" | Zone; label: string; f: [number, number]; m: [number, number] }[] = [
@@ -12,7 +14,7 @@ const FIELDS: { id: "height" | Zone; label: string; f: [number, number]; m: [num
 const IN = 2.54;
 
 export function Measurements() {
-  const { body, setBody } = useLab();
+  const { body, mine, setBody } = useLab();
   const [draft, setDraft] = useState(body);
   const [seen, setSeen] = useState(body);
   if (seen !== body) { setSeen(body); setDraft(body); }
@@ -48,6 +50,19 @@ export function Measurements() {
             </label>
           );
         })}
+      </div>
+      <div role="group" aria-label="Sample bodies" className="mt-5">
+        <p className="text-[0.95rem] text-quiet">No tape measure? Try one of these.</p>
+        <div className="mt-2 grid grid-cols-4 gap-1.5">
+          {SAMPLE_BODIES[body.sex].map((b) => {
+            const on = !mine && b.heightCm === body.heightCm && b.girths.hip === body.girths.hip;
+            return (
+              <button key={b.heightCm} aria-pressed={on} onClick={() => setBody(b, false)} className={clsx("min-h-13 rounded-sm px-1 text-[0.85rem] font-semibold leading-tight", on ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>
+                {inches ? `${Math.round(b.heightCm / IN)} in` : `${b.heightCm} cm`}<br /><span className="font-medium">hip {inches ? Math.round((b.girths.hip ?? 0) / IN) : b.girths.hip}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

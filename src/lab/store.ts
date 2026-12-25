@@ -42,7 +42,10 @@ interface LabState {
   frame: number;
   /** Starts testing every size. `first` is the size and move to show, and so to work out, before the rest. */
   open: (garment: Garment, body?: BodyMeasurements, first?: { size: string; move: Move; against?: string; frame?: number }) => void;
-  setBody: (body: BodyMeasurements) => void;
+  /** `mine` is false for one of our sample bodies. */
+  setBody: (body: BodyMeasurements, mine?: boolean) => void;
+  /** Tests the same cut in another fabric. */
+  setFabric: (fabricId: string) => void;
   select: (size: string, move: Move) => void;
   set: (part: Partial<Pick<LabState, "playing" | "slow" | "marks" | "frame" | "against" | "person" | "finish" | "empty" | "turned">>) => void;
 }
@@ -130,7 +133,8 @@ export const useLab = create<LabState>((set, get) => {
       set({ garment, body: body ?? (get().body.sex === sex ? get().body : DEFAULT_BODY[sex]), size: first?.size ?? mid, move: first?.move ?? (garment.kind === "trousers" ? "sit" : "reach"), frame: first?.frame ?? (calm() ? restFrame(first?.move ?? (garment.kind === "trousers" ? "sit" : "reach")) : 0), against: first?.against ?? null });
       start();
     },
-    setBody: (body) => { set({ body, mine: true }); start(); },
+    setFabric: (fabricId) => { const { garment } = get(); if (garment && fabricId !== garment.fabricId) { set({ garment: { ...garment, fabricId } }); start(); } },
+    setBody: (body, mine = true) => { set({ body, mine }); start(); },
     select: (size, move) => {
       set({ size, move, against: get().against === size ? null : get().against, frame: get().playing ? 0 : restFrame(move, get().results[key(size, move)]) });
       const { against, results } = get();

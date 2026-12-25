@@ -16,9 +16,11 @@ type Phase =
 
 /** One photo serves every garment in the visit, so it is uploaded only once. */
 interface Photo { id: string; file: Blob }
-const usePhoto = create<{ photo: Photo | null; consent: boolean }>(() => ({ photo: null, consent: false }));
+/** What the photo try-on is doing. The stage shows it beside the dummy, so it is shared. */
+export const useLook = create<{ phase: Phase }>(() => ({ phase: { at: "idle" } }));
+export const usePhoto = create<{ photo: Photo | null; consent: boolean }>(() => ({ photo: null, consent: false }));
 
-const clock = () => performance.now();
+export const clock = () => performance.now();
 
 /** Shrinks the photo in the browser. Re-encoding also drops location data stored by the camera. */
 async function shrink(file: File): Promise<Blob> {
@@ -54,7 +56,7 @@ async function sendPhoto(file: Blob, garmentId: string, check: () => void) {
   return photo;
 }
 
-const VERDICT = {
+export const COLOUR = {
   match: "Colour matches the product photo",
   close: "Colour is close to the product photo",
   off: "Colour differs from the product photo",
@@ -72,7 +74,7 @@ function TryOnFor({ garment }: { garment: Garment }) {
   const [on, setOn] = useState<boolean | null>(null);
   const { photo, consent } = usePhoto();
   const setConsent = (consent: boolean) => usePhoto.setState({ consent });
-  const [phase, setPhase] = useState<Phase>({ at: "idle" });
+  const phase = useLook((l) => l.phase), setPhase = (phase: Phase) => useLook.setState({ phase });
   const [seconds, setSeconds] = useState(0);
   const [worn, setWorn] = useState<Garment[]>([garment]);
   const input = useRef<HTMLInputElement>(null);
@@ -81,7 +83,7 @@ function TryOnFor({ garment }: { garment: Garment }) {
   useEffect(() => {
     fetch("/api/status").then((r) => r.json()).then((s) => setOn(s.tryon.state === "ready")).catch(() => setOn(false));
   }, []);
-  useEffect(() => () => { live.current = -1; }, []);
+  useEffect(() => { useLook.setState({ phase: { at: "idle" } }); return () => { live.current = -1; useLook.setState({ phase: { at: "idle" } }); }; }, []);
   // Our own product picture can go ahead of the click. The shopper's photo never does.
   useEffect(() => {
     if (on && !garment.id.startsWith("own_")) fetch("/api/garment/ready", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ garmentId: garment.id }) }).catch(() => {});
@@ -164,7 +166,7 @@ function TryOnFor({ garment }: { garment: Garment }) {
       {on === false && <p className="mt-3 bg-mist p-4 text-quiet">Photo try-on is switched off on this server. The movement test above still works.</p>}
       {on !== false && phase.at !== "done" && (
         <div className="mt-3 space-y-4">
-          <p className="text-quiet">Add a full-length photo. Clothsy AI puts this garment on you.</p>
+          <p className="text-quiet">Add a full-length photo. Clothsy AI puts this garment on you, and the picture stands beside the test.</p>
           <label className="flex items-start gap-3">
             <input type="checkbox" checked={consent} disabled={phase.at === "working"} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-6 shrink-0 accent-ink" />
             <span>I am 18 or over, this is a photo of me, and I agree to it being sent to Clothsy AI to make this picture. <a href="/privacy" className="link">How photos are used</a></span>
@@ -183,11 +185,11 @@ function TryOnFor({ garment }: { garment: Garment }) {
       {phase.at === "done" && phase.view.resultUrl && (
         <figure className="mt-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, and optimising would strip the AI label in the file */}
-          <img src={phase.view.resultUrl} alt={`AI-generated preview of you wearing the ${worn.map((g) => g.title).join(" and the ")}`} className="w-full bg-mist" />
+          <img src={phase.view.resultUrl} alt={`AI-generated preview of you wearing the ${worn.map((g) => g.title).join(" and the ")}`} className="w-full bg-mist lg:hidden" />
           <figcaption className="mt-2 text-quiet">
             {phase.view.testServer ? "Test server picture, not a real try-on." : "AI-generated try-on by Clothsy AI. Real fit, colour and drape may differ."}
             {` Ready in ${(phase.tookMs / 1000).toFixed(1)} s.`}
-            {phase.view.verify && ` ${VERDICT[phase.view.verify.verdict]}${phase.view.verify.colour.deltaE00 !== null ? ` (difference ${phase.view.verify.colour.deltaE00.toFixed(1)})` : ""}.`}
+            {phase.view.verify && ` ${COLOUR[phase.view.verify.verdict]}${phase.view.verify.colour.deltaE00 !== null ? ` (difference ${phase.view.verify.colour.deltaE00.toFixed(1)})` : ""}.`}
           </figcaption>
           {goesWith.length > 0 && (
             <div className="mt-4">

@@ -1,7 +1,7 @@
 "use client";
 import clsx from "clsx";
 import Link from "next/link";
-import { MOVES } from "@/contracts";
+import { MOVES, type GarmentKind } from "@/contracts";
 import { getFabric } from "@/fit/fabrics";
 import { Ring } from "@/components/site/ring";
 import { key, useLab } from "@/lab/store";
@@ -33,8 +33,13 @@ export function Verdict() {
   );
 }
 
-export function SizeTable() {
-  const { garment, body, size, move, results, early, report, select } = useLab(), rating = useRating();
+/** Fabrics that a garment of each kind is really made in. */
+const CLOTHS: Record<GarmentKind, string[]> = {
+  trousers: ["rigid-denim", "stretch-denim", "wool-suiting", "linen"], shirt: ["cotton-poplin", "linen", "cotton-jersey"], tee: ["cotton-jersey", "rib-knit", "linen"], dress: ["silk-satin", "cotton-jersey", "linen"],
+};
+
+export function SizeTable({ made }: { made: string }) {
+  const { garment, body, size, move, results, early, report, select, setFabric } = useLab(), rating = useRating();
   if (!garment) return null;
   const answer = report ?? early, fabric = getFabric(garment.fabricId)!;
   const now = rating(size, move), hem = results[key(size, move)]?.summary.rideUpCm;
@@ -83,6 +88,13 @@ export function SizeTable() {
           <div><dt className="text-[0.92rem] text-quiet">Hem rides up</dt><dd className="text-xl font-semibold">{hem === undefined ? "Measuring…" : `${Math.max(0, hem).toFixed(1)} cm`}</dd></div>
         </dl>
       )}
+      <div role="group" aria-labelledby="cloth-h" className="mt-7">
+        <h3 id="cloth-h" className="text-xl">Same cut, other fabric</h3>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {[...new Set([made, ...CLOTHS[garment.kind]])].map((id) => <button key={id} aria-pressed={id === garment.fabricId} onClick={() => setFabric(id)} className={clsx("min-h-11 rounded-sm px-3 text-[0.92rem] font-semibold", id === garment.fabricId ? "bg-ink text-paper" : "bg-mist hover:bg-rule")}>{getFabric(id)?.label}</button>)}
+        </div>
+        {garment.fabricId !== made && <p className="mt-2 font-semibold">A what-if. This garment is sold in {getFabric(made)?.label.toLowerCase()}.</p>}
+      </div>
       <p className="mt-5 text-[0.92rem] text-quiet">
         An estimate for a body of {Math.round(body.heightCm)} cm in {fabric.label.toLowerCase()}, which gives {(fabric.comfortStretch * 100).toFixed(1).replace(".0", "")}% in comfort and {Math.round(fabric.maxStretch * 100)}% at most. <Link className="link" href="/accuracy">How it compares with real bodies</Link>
       </p>

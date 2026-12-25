@@ -6,12 +6,14 @@ import { Stage } from "@/components/stage/lazy";
 import { EXAGGERATED } from "@/lib/strain";
 import { key, useLab } from "@/lab/store";
 import { Ask } from "./ask";
+import { Look } from "./look";
 import { Measurements } from "./measurements";
 import { SizeTable, Verdict } from "./report";
 import { Similar } from "./similar";
 import { Sizes } from "./sizes";
 import { Transport } from "./transport";
-import { TryOn } from "./tryon";
+import { SaveCard } from "./card";
+import { TryOn, useLook } from "./tryon";
 
 const DESK = "(min-width: 1024px)";
 const listen = (f: () => void) => { const m = window.matchMedia(DESK); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
@@ -24,6 +26,8 @@ function Test({ garment, note }: { garment: Garment; note?: string }) {
   const { open, results, size, against, move, marks } = useLab();
   useEffect(() => open(garment), [garment, open]);
   const desk = useSyncExternalStore(listen, () => window.matchMedia(DESK).matches, () => true);
+  const cloth = useLab((l) => (l.garment?.id === garment.id ? l.garment.fabricId : garment.fabricId));
+  const beside = useLook((l) => l.phase.at === "working" || l.phase.at === "done");
   const failed = useLab((l) => l.unseen);
   // The controls lie over the stage on a wide screen. The body is framed in what they leave free, however many rows they take.
   const stage = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null), [cover, setCover] = useState(0.27);
@@ -33,7 +37,7 @@ function Test({ garment, note }: { garment: Garment; note?: string }) {
     if (bar.current) measure.observe(bar.current);
     return () => measure.disconnect();
   }, []);
-  const room = useMemo(() => (desk ? { left: 0.02, right: 0.1, top: 0.1, bottom: cover, turn: 0.42 } : { left: 0, right: 0, top: 0.1, bottom: 0.01, turn: 0.42 }), [desk, cover]);
+  const room = useMemo(() => (desk ? { left: beside ? 0.4 : 0.02, right: beside ? 0.06 : 0.1, top: beside ? 0.2 : 0.1, bottom: cover, turn: 0.42 } : { left: 0, right: 0, top: 0.1, bottom: 0.01, turn: 0.42 }), [desk, cover, beside]);
   // The cloth can be ready long before the dummy has arrived over a slow line.
   const [drawn, setDrawn] = useState(false);
   const onDrawn = useCallback(() => setDrawn(true), []);
@@ -46,11 +50,13 @@ function Test({ garment, note }: { garment: Garment; note?: string }) {
           <Stage of={garment.id} onDrawn={onDrawn} room={room} broken={<p className="absolute inset-x-0 top-[38%] px-8 text-center text-lg font-semibold">The 3D view could not start here. The size results still work.</p>} />
           <div className="pointer-events-none absolute left-5 top-3 sm:left-8 lg:top-5">
             <h1 className="max-w-[80vw] pr-[var(--close,0px)] text-[1.45rem] sm:text-3xl lg:max-w-[26rem]">{garment.title.replace(/-/g, "\u2011")}</h1>
-            <p className="mt-1 font-semibold">{getFabric(garment.fabricId)?.label}</p>
-            <div className="pointer-events-auto max-lg:hidden"><Turn /></div>
+            <p className="mt-1 font-semibold">{getFabric(cloth)?.label}</p>
+            {!beside && <div className="pointer-events-auto max-lg:hidden"><Turn /></div>}
           </div>
-          <div className="absolute bottom-2 right-3 lg:hidden"><Turn /></div>
+          <div className={beside ? "absolute bottom-2 right-3 lg:bottom-[calc(var(--cover)+0.25rem)] lg:right-6" : "absolute bottom-2 right-3 lg:hidden"} style={{ "--cover": `${cover * 100}%` } as React.CSSProperties}><Turn /></div>
           <div className="absolute right-0 top-5 max-lg:hidden"><Sizes /></div>
+          {beside && desk && <div className="absolute left-8 top-[6.5rem] w-[36%]" style={{ bottom: `${cover * 100}%` }}><Look /></div>}
+          {beside && desk && <h2 className="pointer-events-none absolute left-[46%] top-[6.5rem] text-2xl">How it moves</h2>}
           {!ready && !failed && <p className="absolute inset-x-0 top-[38%] text-center text-lg font-semibold" role="status">Dressing the dummy…</p>}
         </div>
         <div ref={bar} className="relative px-5 pb-4 pt-2 sm:px-8 lg:absolute lg:inset-x-0 lg:bottom-0 lg:pb-5">
@@ -63,10 +69,12 @@ function Test({ garment, note }: { garment: Garment; note?: string }) {
         {note && <p className="border-l-4 border-ink bg-mist p-4 font-semibold">{note}</p>}
         <Verdict />
         <Measurements />
-        <SizeTable />
         <TryOn />
+        <SizeTable made={garment.fabricId} />
+        <SaveCard made={garment.fabricId} />
+
         <Ask />
-        <Similar />
+        {cloth === garment.fabricId && <Similar />}
       </div>
     </div>
   );
