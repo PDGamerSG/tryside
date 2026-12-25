@@ -5,10 +5,17 @@ export const DEFAULT_BODY: Record<BodySex, BodyMeasurements> = {
   m: { sex: "m", heightCm: 176, girths: { bust: 100, waist: 86, hip: 100 } },
 };
 
-const f = (heightCm: number, bust: number, waist: number, hip: number): BodyMeasurements => ({ sex: "f", heightCm, girths: { bust, waist, hip } });
-const m = (heightCm: number, bust: number, waist: number, hip: number): BodyMeasurements => ({ sex: "m", heightCm, girths: { bust, waist, hip } });
-/** Ready bodies for anyone without a tape measure to hand. The first is the default. */
-export const SAMPLE_BODIES: Record<BodySex, BodyMeasurements[]> = {
-  f: [DEFAULT_BODY.f, f(155, 84, 66, 90), f(168, 104, 88, 114), f(178, 96, 78, 104)],
-  m: [DEFAULT_BODY.m, m(168, 92, 78, 92), m(180, 112, 100, 110), m(190, 104, 90, 104)],
+/** Middle of the bust or chest range for each letter code in the European standard EN 13402-3, centimetres. */
+const CHEST: Record<BodySex, [string, number][]> = {
+  f: [["XS", 78], ["S", 86], ["M", 94], ["L", 102.5], ["XL", 113], ["XXL", 125]],
+  m: [["XS", 82], ["S", 90], ["M", 98], ["L", 106], ["XL", 114], ["XXL", 123.5]],
 };
+/**
+ * A body for someone who knows only the letter they usually buy. The standard gives the chest. Waist and hip are
+ * our own estimate, spread out from the dummy's proportions, so the page asks for a tape measure to be sure.
+ */
+export const usualBody = (sex: BodySex, chest: number, heightCm: number): BodyMeasurements => ({
+  sex, heightCm,
+  girths: sex === "f" ? { bust: Math.round(chest), waist: Math.round(74 + (chest - 92) * 0.9), hip: Math.round(100 + (chest - 92) * 0.9) } : { bust: Math.round(chest), waist: Math.round(chest - 14), hip: Math.round(100 + (chest - 100) * 0.7) },
+});
+export const USUAL = CHEST;

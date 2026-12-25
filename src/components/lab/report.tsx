@@ -1,18 +1,26 @@
 "use client";
 import clsx from "clsx";
 import Link from "next/link";
-import { MOVES, type GarmentKind } from "@/contracts";
+import { useEffect } from "react";
+import { MOVES, type BodyMeasurements, type Garment, type GarmentKind } from "@/contracts";
 import { getFabric } from "@/fit/fabrics";
+import { buildReport, NONE_FIT, snugLimit } from "@/fit/rate";
 import { Ring } from "@/components/site/ring";
 import { key, useLab } from "@/lab/store";
 import { MOVE_LABEL, VERDICT_WORD, ZONE_LABEL } from "@/lib/words";
 import { useRating } from "./rate";
 
 export function Verdict({ made }: { made: string }) {
-  const { garment, body, early, report, error, results, mine } = useLab();
+  const { garment, body, early, report, error, results, measured, whose, setFabric } = useLab(), answer = report ?? early;
+  const best = answer?.recommended ?? null, none = answer?.reasons[0] === NONE_FIT;
+  // On a store's page, the store hears which size was advised, and nothing about the body.
+  useEffect(() => { if (window.parent !== window && best && whose.kind !== "sample") window.parent.postMessage({ type: "tryside:advice", size: best }, "*"); }, [best, whose]);
   if (!garment) return null;
-  const answer = report ?? early, total = garment.sizes.length * MOVES.length, done = Object.keys(results).length;
+  const total = garment.sizes.length * MOVES.length, done = Object.keys(results).length;
   const about = `${Math.round(body.heightCm)} cm tall, chest ${Math.round(body.girths.bust ?? 0)}, waist ${Math.round(body.girths.waist ?? 0)}, hip ${Math.round(body.girths.hip ?? 0)}`;
+  // How far the cloth has to stretch does not depend on the fabric, so another fabric can be judged from the same runs.
+  const runs = Object.values(measured).map((r) => ({ ...r, rideUpCm: 0 }));
+  const other = none && runs.length === total ? CLOTHS[garment.kind].filter((id) => id !== garment.fabricId).map((id) => ({ id, size: buildReport(garment, body, getFabric(id)!, runs).recommended })).find((x) => x.size) : undefined;
   return (
     <section aria-label="Size advice" aria-live="polite" className="min-h-[10.5rem]">
       {error ? (
@@ -20,9 +28,11 @@ export function Verdict({ made }: { made: string }) {
       ) : answer ? (
         <>
           {garment.fabricId !== made && <p className="mb-2 border-l-4 border-ink bg-mist px-3 py-2 font-semibold">If it were {getFabric(garment.fabricId)!.label.toLowerCase()}. It is sold in {getFabric(made)!.label.toLowerCase()}.</p>}
-          <h2 className="text-[4.25rem] [font-variation-settings:'wdth'_110]">{answer.recommended ? `${mine ? "Get" : "Size"} ${answer.recommended}` : "Not sure"}</h2>
-          {!mine && <p className="mt-3">For our sample body: {about}. Set yours below.</p>}
-          <p className={clsx("text-lg font-semibold leading-snug", mine ? "mt-3" : "mt-1")}>{answer.reasons[0]}</p>
+          <h2 className={clsx("[font-variation-settings:'wdth'_110]", best ? "text-[4.25rem]" : "text-5xl")}>{best ? `${whose.kind === "own" ? "Get" : "Size"} ${best}` : none ? "None of these fits" : "Not sure"}</h2>
+          {whose.kind === "sample" && <p className="mt-3">For our sample body: {about}. Set yours below.</p>}
+          {whose.kind === "usual" && <p className="mt-3">Estimated for someone who usually wears {whose.size}: {about}. A tape measure makes it surer.</p>}
+          <p className={clsx("text-lg font-semibold leading-snug", whose.kind === "own" ? "mt-3" : "mt-1")}>{none ? answer.reasons[1] ?? answer.reasons[0] : answer.reasons[0]}</p>
+          {other && <button className="btn btn-line mt-3 min-h-11 text-left" onClick={() => setFabric(other.id)}>In {getFabric(other.id)!.label.toLowerCase()}, {other.size} would work</button>}
         </>
       ) : (
         <>
@@ -33,6 +43,14 @@ export function Verdict({ made }: { made: string }) {
     </section>
   );
 }
+
+/** Whether a waistband would have to stretch past comfort if this waist grew as much as the widest study found. */
+function snugWaist(garment: Garment, label: string, body: BodyMeasurements) {
+  const cloth = garment.sizes.find((s) => s.label === label)?.girths.waist, skin = body.girths.waist;
+  return !!cloth && !!skin && (garment.kind === "trousers" || garment.kind === "dress") && (skin * 1.08 + 0.6) / cloth - 1 > getFabric(garment.fabricId)!.comfortStretch;
+}
+
+const percent = (x: number) => `${(x * 100).toFixed(1).replace(".0", "")}%`;
 
 /** Fabrics that a garment of each kind is really made in. */
 const CLOTHS: Record<GarmentKind, string[]> = {
@@ -89,6 +107,7 @@ export function SizeTable({ made }: { made: string }) {
           <div><dt className="text-[0.92rem] text-quiet">Hem rides up</dt><dd className="text-xl font-semibold">{hem === undefined ? "Measuring…" : `${Math.max(0, hem).toFixed(1)} cm`}</dd></div>
         </dl>
       )}
+      {snugWaist(garment, answer?.recommended ?? size, body) && <p className="mt-4 border-l-4 border-ink bg-mist px-3 py-2">The waistband of {answer?.recommended ?? size} may feel tighter than we say. Real waists grow by 1% to 8% when people sit, and our dummy&apos;s does not.</p>}
       <div role="group" aria-labelledby="cloth-h" className="mt-7">
         <h3 id="cloth-h" className="text-xl">Same cut, other fabric</h3>
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -97,7 +116,7 @@ export function SizeTable({ made }: { made: string }) {
         {garment.fabricId !== made && <p className="mt-2 font-semibold">A what-if. This garment is sold in {getFabric(made)?.label.toLowerCase()}.</p>}
       </div>
       <p className="mt-5 text-[0.92rem] text-quiet">
-        An estimate for a body of {Math.round(body.heightCm)} cm in {fabric.label.toLowerCase()}, which gives {(fabric.comfortStretch * 100).toFixed(1).replace(".0", "")}% in comfort and {Math.round(fabric.maxStretch * 100)}% at most. <Link className="link" href="/accuracy">How it compares with real bodies</Link>
+        An estimate for a body of {Math.round(body.heightCm)} cm. {fabric.label} is easy up to {percent(fabric.comfortStretch)} of stretch, pulls past {percent(snugLimit(fabric))}, and gives {percent(fabric.maxStretch)} at most. <Link className="link" href="/accuracy">How it compares with real bodies</Link>
       </p>
     </section>
   );

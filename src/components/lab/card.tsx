@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { getFabric } from "@/fit/fabrics";
+import { NONE_FIT } from "@/fit/rate";
 import { useLab } from "@/lab/store";
 import { VERDICT_WORD } from "@/lib/words";
 import { useRating } from "./rate";
@@ -23,7 +24,7 @@ function solid(stage: HTMLCanvasElement) {
 
 /** Puts the dummy as it stands now, the advice and every size's result on one picture to send to a friend. */
 export function SaveCard({ made }: { made: string }) {
-  const { garment, size, against, move, report, early, body, mine } = useLab(), rating = useRating(), [busy, setBusy] = useState(false);
+  const { garment, size, against, move, report, early, body, whose } = useLab(), rating = useRating(), [busy, setBusy] = useState(false);
   const answer = report ?? early;
   if (!garment || !answer) return null;
 
@@ -46,7 +47,7 @@ export function SaveCard({ made }: { made: string }) {
     g.fillStyle = "#9fc3de"; g.fillRect(0, 0, W, H);
     const cloth = garment.fabricId === made ? "" : `, if it were ${getFabric(garment.fabricId)!.label.toLowerCase()}`;
     let y = write(garment.title + cloth, 72, 120, `760 44px ${page}`);
-    y = write(answer.recommended ? `${mine ? "Get" : "Size"} ${answer.recommended}` : "Not sure", 72, y + 86, `760 132px ${page}`);
+    y = write(answer.recommended ? `${whose.kind === "own" ? "Get" : "Size"} ${answer.recommended}` : answer.reasons[0] === NONE_FIT ? "None fits" : "Not sure", 72, y + 86, `760 132px ${page}`);
     const from = write(answer.reasons[0] ?? "", 72, y - 64, `600 36px ${text}`);
     const stage = document.querySelector<HTMLCanvasElement>("#stage canvas");
     if (stage?.width) {

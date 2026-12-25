@@ -28,7 +28,10 @@ export function earlyAnswer(garment: Garment, body: BodyMeasurements, fabric: Fa
     if (answer && answer.recommended !== recommended) return null;
     answer = { recommended, reasons: answer ? answer.reasons.filter((x) => reasons.includes(x)) : reasons };
   }
-  return answer?.reasons.length ? answer : null;
+  if (!answer?.reasons.length) return null;
+  // The sentence about the advised size may be the one still open. Never lead with a sentence about another.
+  const { recommended, reasons } = answer;
+  return recommended && !reasons[0].startsWith(`${recommended} `) ? { recommended, reasons: [`${recommended} is our pick. We are still checking its hem.`, ...reasons] } : answer;
 }
 
 /** The size the advice hangs on while it is still open, so its cloth can be worked out first. */
