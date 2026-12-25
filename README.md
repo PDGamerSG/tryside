@@ -17,7 +17,9 @@ Built for HackTheFashion Global'26, Try-On Commerce track.
 - **Compare two sizes** side by side in the same move, and drag along the stretch trace to any moment.
 - **Swap the dummy for a 3D person** if you prefer.
 - **Use a photo of any garment.** The colour and print are cut out of your picture and put on the 3D cloth. Add the size chart and every size is tested.
-- **See it on yourself.** One consented photo, reused for every garment. Each result shows how long it took and how closely its colour matches the product photo.
+- **See it on yourself, beside the test.** The Clothsy picture stands next to the moving dummy: how it looks, and how it moves. A slider compares it with your own photo. One consented photo is reused for every garment. Each result shows how long it took and how closely its colour matches the product photo.
+- **Try a sample body** if you have no tape measure, or **another fabric** in the same cut, to see why rigid and stretch denim need different sizes.
+- **Keep the result** as one picture to save or send.
 - **Ask about the fit,** by typing or speaking, in English and ten Indian languages.
 - **Add it to a store** with one button and one script tag. The button carries the garment's own measurements, fabric and photo, so nothing has to be set up first. Ratings can be saved through the API.
 
