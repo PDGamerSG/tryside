@@ -92,7 +92,7 @@ export default function Home() {
       <section className="bg-ground">
         <div className="mx-auto grid max-w-[100rem] gap-x-16 gap-y-10 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.15fr] lg:py-28">
           <div>
-            <h2 className="text-5xl sm:text-6xl">Next to published measurements</h2>
+            <h2 className="text-[2rem] min-[22rem]:text-[2.4rem] sm:text-6xl">Next to published measurements</h2>
             <p className="mt-6 max-w-[44ch] text-lg">Our ratings depend on how much a body grows as it moves. Here is ours beside bodies that researchers measured, where we are off included.</p>
             <Link href="/accuracy" className="link mt-6 inline-flex min-h-11 items-center text-lg">See every number and study</Link>
           </div>
@@ -105,7 +105,7 @@ export default function Home() {
           <h2 className="max-w-[16ch] text-5xl sm:text-6xl">Put the test beside your size picker</h2>
           <p className="mt-6 max-w-[52ch] text-lg text-quiet">One button on a product page. It needs a size chart, the fabric and one photo. No 3D scans.</p>
         </div>
-        <Link href="/stores" className="btn btn-ink">See it on a store page</Link>
+        <div className="flex flex-wrap items-center gap-x-7 gap-y-3"><Link href="/stores/demo" className="btn btn-ink">See it on a store page</Link><Link href="/stores" className="link flex min-h-11 items-center">How to add it</Link></div>
       </section>
       </main>
       <Footer />
